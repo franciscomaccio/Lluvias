@@ -1226,7 +1226,7 @@
 
     el.submitBtn.disabled = true;
     const { error } = await client.from('rain_entries').upsert({
-      date, mm, note: note || null, user_id: currentSession.user.id, updated_at: new Date().toISOString(),
+      date, mm, note: note || null, user_id: currentSession.user.id, source: 'manual', updated_at: new Date().toISOString(),
     });
     el.submitBtn.disabled = false;
     if (error) {

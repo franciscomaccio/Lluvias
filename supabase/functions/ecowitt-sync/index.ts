@@ -22,7 +22,7 @@ function todayInTz(d: Date): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
 }
 
-Deno.serve(async () => {
+Deno.serve(async (req: Request) => {
   const appKey = Deno.env.get("ECOWITT_APPLICATION_KEY");
   const apiKey = Deno.env.get("ECOWITT_API_KEY");
   const mac = Deno.env.get("ECOWITT_MAC");
@@ -95,7 +95,11 @@ Deno.serve(async () => {
     if (rainErr) return json({ ok: false, error: rainErr.message }, 500);
   }
 
-  return json({ ok: true, observed_at: reading.observed_at });
+  // ?debug muestra qué grupos de datos manda la estación (sin claves).
+  const debug = new URL(req.url).searchParams.has("debug")
+    ? Object.fromEntries(Object.entries(d).map(([k, v]) => [k, Object.keys(v as object)]))
+    : undefined;
+  return json({ ok: true, reading, debug });
 });
 
 function json(data: unknown, status = 200) {

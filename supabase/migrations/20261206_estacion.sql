@@ -32,10 +32,6 @@ alter publication supabase_realtime add table station_readings;
 -- Origen de cada registro de lluvia. Todo lo existente queda como 'manual'.
 alter table rain_entries add column if not exists source text not null default 'manual';
 
--- Necesario para el "on conflict" de abajo. No cambia datos: si ya existe una
--- clave equivalente, solo agrega un índice.
-create unique index if not exists rain_entries_user_date_key on rain_entries (user_id, date);
-
 -- Carga la lluvia diaria de la estación sin pisar nunca un registro manual.
 -- Si p_user es null, usa el perfil marcado como predeterminado.
 create or replace function sync_station_rain(p_user uuid, p_date date, p_mm numeric)
