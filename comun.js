@@ -3,7 +3,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '1.8';
+  const VERSION = '1.9';
   const VERSION_DATE = '6 de diciembre de 2026';
 
   const PAGES = [

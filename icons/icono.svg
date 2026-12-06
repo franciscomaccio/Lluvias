@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#12324a"/>
+      <stop offset="0.7" stop-color="#0c1820"/>
+    </linearGradient>
+    <linearGradient id="drop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a9dbf5"/>
+      <stop offset="1" stop-color="#4fa6d6"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <!-- Sol detrás de la gota -->
+  <circle cx="318" cy="196" r="62" fill="#f4c56a"/>
+  <!-- Gota -->
+  <path d="M236 118c-46 64-82 112-82 152a82 82 0 0 0 164 0c0-40-36-88-82-152z" fill="url(#drop)" stroke="#0c1820" stroke-width="14" stroke-linejoin="round"/>
+  <path d="M200 276a38 38 0 0 0 30 38" fill="none" stroke="#e8f6fd" stroke-width="12" stroke-linecap="round" opacity=".8"/>
+  <!-- Línea de horizonte -->
+  <path d="M150 396h212" stroke="#7cc4ec" stroke-width="12" stroke-linecap="round" opacity=".55"/>
+</svg>
