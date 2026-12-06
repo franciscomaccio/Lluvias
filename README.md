@@ -64,3 +64,23 @@ El sitio está publicado con GitHub Pages en
 **https://franciscomaccio.github.io/Lluvias/**, servido directo desde la
 rama `master`. Cualquier push a `master` (o el merge de un PR) actualiza
 el sitio en un par de minutos.
+
+## Estación meteorológica (Ecowitt)
+
+`estacion.html` muestra la estación en vivo en una tarjeta vertical 9:16
+pensada para historias de Instagram (botón **Compartir**, o `?historia`
+para verla a pantalla completa).
+
+- `supabase/functions/ecowitt-sync`: Edge Function que consulta la API de
+  Ecowitt y guarda cada lectura en `station_readings`. Si llovió, carga la
+  lluvia del día en `rain_entries` con `source = 'estacion'`, sin pisar
+  nunca un registro cargado a mano.
+- `supabase/migrations/20261206_estacion.sql`: tabla nueva, columna
+  `source` (todo lo existente queda como `manual`) y la función
+  `sync_station_rain`.
+- `supabase/migrations/20261206_estacion_cron.sql`: corre la función cada
+  5 minutos con `pg_cron`.
+
+Secretos de la Edge Function (Dashboard > Edge Functions > Secrets):
+`ECOWITT_APPLICATION_KEY`, `ECOWITT_API_KEY`, `ECOWITT_MAC` y
+`STATION_USER_ID` (tu id de usuario, para la carga automática de lluvia).
