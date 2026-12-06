@@ -36,7 +36,7 @@
   const rgb = (c, a = 1) => 'rgba(' + c.join(',') + ',' + a + ')';
   const longDate = (s) => {
     const t = new Date(s + 'T12:00:00-03:00').toLocaleDateString('es-AR', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
-    return t.charAt(0) + t.slice(1);
+    return t.charAt(0).toUpperCase() + t.slice(1);
   };
 
   // Color continuo entre clases (para que el mapa se vea como mapa de calor).
@@ -167,10 +167,10 @@
     const f = fwiAt(grids[day], HOME.lon, HOME.lat);
     const cls = classOf(f);
 
-    $('c-date').textContent = (dayIdx === 0 ? 'Peligro para hoy, ' : 'Pronóstico para mañana, ') + longDate(day);
+    $('c-date').textContent = (dayIdx === 0 ? '' : 'Pronóstico · ') + longDate(day);
     const ageH = computedAt ? (Date.now() - new Date(computedAt).getTime()) / 3600000 : 99;
     $('c-upd').classList.toggle('stale', ageH > 14);
-    $('c-age').textContent = computedAt ? 'calculado ' + new Date(computedAt).toLocaleTimeString('es-AR', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }) + ' h' : '—';
+    $('c-age').textContent = computedAt ? new Date(computedAt).toLocaleTimeString('es-AR', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }) + ' h' : '—';
 
     $('h-label').textContent = 'Peligro ' + (dayIdx === 0 ? 'hoy' : 'mañana') + ' en ' + HOME.name;
     $('v-class').textContent = cls.name;

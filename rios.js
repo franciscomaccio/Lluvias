@@ -128,8 +128,9 @@
         : 'Sin crecidas';
       const riser = [...live].sort((a, b) => b.d6 - a.d6)[0];
       const high = [...live].sort((a, b) => b.over - a.over)[0];
-      $('v-l1').innerHTML = riser && riser.d6 > 0.005 ? 'Sube más <b>' + esc(riser.river) + ' ' + cm(riser.d6) + '</b>' : 'Ninguno sube';
-      $('v-l2').innerHTML = high ? 'Más alto <b>' + esc(high.river) + ' ' + cm(high.over) + '</b>' : '&nbsp;';
+      // Solo se nombra un río si el cambio es apreciable.
+      $('v-l1').innerHTML = riser && riser.d6 >= MOV_M ? 'Sube más <b>' + esc(riser.river) + ' ' + cm(riser.d6) + '</b>' : 'Ninguno sube';
+      $('v-l2').innerHTML = high && high.over >= 0.1 ? 'Más alto <b>' + esc(high.river) + ' ' + cm(high.over) + '</b>' : 'Todos cerca de lo normal';
     }
 
     $('grid').innerHTML = rivers.map((r, i) => {
@@ -155,7 +156,7 @@
 
   // Mini curva de las últimas 48 h.
   function spark(r, uid) {
-    const W = 200, H = 96, t1 = r.last.t, t0 = t1 - 48 * 3600000;
+    const W = 200, H = 110, t1 = r.last.t, t0 = t1 - 48 * 3600000;
     const pts = r.data.filter(p => p.t >= t0);
     if (pts.length < 2) return '';
     let lo = Math.min(...pts.map(p => p.v), r.base), hi = Math.max(...pts.map(p => p.v), r.base);

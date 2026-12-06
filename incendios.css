@@ -40,3 +40,4 @@
 .f-val small { font-size: .5em; color: #ffb27a; margin-left: 2px; letter-spacing: 0; }
 .f-val.sm { font-size: 70px; }
 .f-val.sm small { color: var(--ink-soft); font-size: .5em; }
+.card.fires .c-live { white-space: nowrap; }
