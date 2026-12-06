@@ -5,7 +5,7 @@
 // Secretos requeridos (Supabase > Edge Functions > Secrets):
 //   ECOWITT_APPLICATION_KEY, ECOWITT_API_KEY, ECOWITT_MAC
 // Opcional:
-//   STATION_USER_ID  usuario de Lluvias al que se le carga la lluvia diaria
+//   STATION_USER_ID  usuario al que se le carga la lluvia (por defecto, el perfil predeterminado)
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const TZ = "America/Argentina/Cordoba";
@@ -86,10 +86,9 @@ Deno.serve(async () => {
   const { error } = await supabase.from("station_readings").upsert(reading);
   if (error) return json({ ok: false, error: error.message }, 500);
 
-  const userId = Deno.env.get("STATION_USER_ID");
-  if (userId && reading.rain_daily_mm && reading.rain_daily_mm > 0) {
+  if (reading.rain_daily_mm && reading.rain_daily_mm > 0) {
     const { error: rainErr } = await supabase.rpc("sync_station_rain", {
-      p_user: userId,
+      p_user: Deno.env.get("STATION_USER_ID") ?? null,
       p_date: todayInTz(ts),
       p_mm: reading.rain_daily_mm,
     });

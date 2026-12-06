@@ -82,5 +82,5 @@ para verla a pantalla completa).
   5 minutos con `pg_cron`.
 
 Secretos de la Edge Function (Dashboard > Edge Functions > Secrets):
-`ECOWITT_APPLICATION_KEY`, `ECOWITT_API_KEY`, `ECOWITT_MAC` y
-`STATION_USER_ID` (tu id de usuario, para la carga automática de lluvia).
+`ECOWITT_APPLICATION_KEY`, `ECOWITT_API_KEY` y `ECOWITT_MAC`. Opcional:
+`STATION_USER_ID`; si no está, la lluvia se carga al perfil predeterminado.
