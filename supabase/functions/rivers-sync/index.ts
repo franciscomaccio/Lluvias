@@ -13,7 +13,8 @@ Deno.serve(async (req: Request) => {
   // ?dias=30 carga más historia (por ejemplo la primera vez).
   const days = Math.min(60, Math.max(1, Number(url.searchParams.get("dias")) || 3));
 
-  const { data: stations, error } = await db.from("river_stations").select("series_id").eq("active", true);
+  // Sincroniza todas, también las inactivas: así una estación nueva ya tiene historia cuando se activa.
+  const { data: stations, error } = await db.from("river_stations").select("series_id");
   if (error) return json({ ok: false, error: error.message }, 500);
 
   const end = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
