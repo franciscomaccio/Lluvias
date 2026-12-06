@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Incendios en Córdoba · Historia</title>
+<meta name="theme-color" content="#0f1b24">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%94%A5%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="estacion.css?v=202612062200">
+<link rel="stylesheet" href="diques.css?v=202612062200">
+<link rel="stylesheet" href="incendios.css?v=202612062200">
+</head>
+<body>
+<main class="wrap">
+  <nav class="toolbar">
+    <div class="toolbar-links">
+      <a href="./" class="tlink">Estación</a>
+      <a href="pluviometro.html" class="tlink">Pluviómetro</a>
+    </div>
+    <div class="toolbar-actions">
+      <button type="button" id="mode-btn" class="tbtn">Modo historia</button>
+      <button type="button" id="share-btn" class="tbtn primary">Compartir</button>
+    </div>
+  </nav>
+
+  <!-- La tarjeta se dibuja siempre en 1080×1920 y se escala a la pantalla. -->
+  <div class="stage" id="stage">
+    <article class="card fires" id="card">
+      <div class="wx-layer" aria-hidden="true"><div class="ember-glow"></div></div>
+      <header class="c-head">
+        <div>
+          <div class="c-place">Incendios en Córdoba</div>
+          <div class="c-date" id="c-date">—</div>
+        </div>
+        <div class="c-live" id="c-upd"><span class="dot"></span><span id="c-age">—</span></div>
+      </header>
+
+      <section class="f-hero">
+        <div>
+          <div class="c-hero-label" id="h-label">Peligro en Malagueño</div>
+          <div class="f-main" id="v-class">—</div>
+        </div>
+        <div class="d-hero-side">
+          <div class="c-line" id="v-l1">&nbsp;</div>
+          <div class="c-line" id="v-l2">&nbsp;</div>
+        </div>
+      </section>
+
+      <section class="f-body">
+        <div class="f-map" id="map"></div>
+        <aside class="f-side">
+          <div class="f-days" id="days">
+            <button type="button" class="f-day on" data-d="0">Hoy</button>
+            <button type="button" class="f-day" data-d="1">Mañana</button>
+          </div>
+          <div class="f-legend" id="legend"></div>
+          <div class="f-key"><span class="f-dot"></span>Foco de calor<br><small>satélite, últimas 48 h</small></div>
+        </aside>
+      </section>
+
+      <section class="f-tiles">
+        <div class="f-tile"><div class="t-label">Focos 24 h</div><div class="f-val" id="v-f24">—</div><div class="t-sub" id="v-f48">&nbsp;</div></div>
+        <div class="f-tile"><div class="t-label">Alto o más</div><div class="f-val" id="v-high">—</div><div class="t-sub">del territorio</div></div>
+        <div class="f-tile"><div class="t-label">Mediodía</div><div class="f-val sm" id="v-wx">—</div><div class="t-sub" id="v-wx2">&nbsp;</div></div>
+      </section>
+
+      <footer class="d-foot">
+        <div>Peligro estimado (FWI), no oficial · Open-Meteo · NASA FIRMS</div>
+        <div>climatejas.pages.dev</div>
+      </footer>
+    </article>
+  </div>
+
+  <p class="status" id="status" role="status"></p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
+<script src="config.js?v=5bde630"></script>
+<script src="cordoba-geo.js?v=202612062200"></script>
+<script src="incendios.js?v=202612062200"></script>
+<script src="comun.js?v=202612062200"></script>
+</body>
+</html>

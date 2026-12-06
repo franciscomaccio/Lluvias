@@ -1,18 +1,20 @@
-// Comportamiento compartido por las tarjetas (Estación y Diques):
+// Comportamiento compartido por las tarjetas (Estación, Diques, Ríos e Incendios):
 // deslizar para pasar de una a otra, puntitos de página y botón de info.
 (() => {
   'use strict';
 
-  const VERSION = '1.7';
+  const VERSION = '1.8';
   const VERSION_DATE = '6 de diciembre de 2026';
 
   const PAGES = [
     { href: './', name: 'Estación' },
-    { href: 'diques.html', name: 'Diques' },
+    { href: 'diques.html', name: 'Diques', card: 'dams' },
+    { href: 'rios.html', name: 'Ríos', card: 'rivers' },
+    { href: 'incendios.html', name: 'Incendios', card: 'fires' },
   ];
   // Cloudflare sirve diques.html como /diques, así que se mira la tarjeta y no la URL.
-  const isDiques = !!document.querySelector('.card.dams');
-  const current = isDiques ? 1 : 0;
+  const found = PAGES.findIndex(p => p.card && document.querySelector('.card.' + p.card));
+  const current = found < 0 ? 0 : found;
   const stage = document.getElementById('stage');
   if (!stage) return;
 
@@ -123,6 +125,8 @@
     '<dt>Clima</dt><dd>Datos relevados por mi estación meteorológica, ubicada en Malagueño, Córdoba, Argentina.</dd>' +
     '<dt>Estación</dt><dd>Equipo y plataforma de datos de <a href="https://www.ecowitt.com/" target="_blank" rel="noopener">Ecowitt</a>.</dd>' +
     '<dt>Diques</dt><dd>Niveles obtenidos de <a href="https://www.diquesdecordoba.com.ar/" target="_blank" rel="noopener">diquesdecordoba.com.ar</a> (APRHI Córdoba).</dd>' +
+    '<dt>Ríos</dt><dd>Alturas de la Red Hidrológica Nacional, publicadas por el <a href="https://alerta.ina.gob.ar/" target="_blank" rel="noopener">INA</a> (Sistema de Información y Alerta Hidrológico).</dd>' +
+    '<dt>Incendios</dt><dd>Peligro estimado con el índice FWI canadiense, calculado con datos de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). No es el índice oficial: ver el del <a href="https://www.smn.gob.ar/" target="_blank" rel="noopener">SMN</a>. Focos de calor de <a href="https://firms.modaps.eosdis.nasa.gov/" target="_blank" rel="noopener">NASA FIRMS</a> (VIIRS).</dd>' +
     '<dt>Versión</dt><dd>' + VERSION + ' · ' + VERSION_DATE + '</dd>' +
     '</dl>' +
     '<p class="info-copy">© 2026 Francisco Macció</p>';

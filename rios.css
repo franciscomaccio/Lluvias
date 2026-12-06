@@ -1,0 +1,35 @@
+/* Tarjeta de ríos: reutiliza estacion.css y diques.css. */
+.card.rivers { background: linear-gradient(170deg, #0f5a63 0%, #0d3540 45%, #08171c 78%); padding-bottom: 64px; }
+.river-flow { position: absolute; inset: -200px; opacity: .5; transform: rotate(-8deg);
+  background: repeating-linear-gradient(180deg, rgba(124,220,230,0) 0 90px, rgba(124,220,230,.07) 90px 94px); }
+
+.r-hero { margin: 56px 0 44px; }
+.r-main { font: 400 150px/0.95 var(--font-display); letter-spacing: -0.04em; margin-top: 18px; white-space: nowrap; }
+.r-main.ok { color: var(--ink); }
+.r-main.sube { color: #ffd479; }
+.r-main.crecida { color: #ff8a6b; }
+.r-main.num { font-size: 200px; display: flex; align-items: flex-start; }
+.r-main .unit { font: 400 0.42em/1.2 var(--font-display); color: var(--accent); margin-left: 8px; letter-spacing: 0; }
+
+.r-tile { color: #7cdbe6; }
+.r-tile .t-label, .r-tile .d-sub, .r-tile .r-place { color: var(--ink-soft); }
+.r-tile .t-label { text-transform: none; letter-spacing: -0.01em; font: 600 32px var(--font-body); color: var(--ink); }
+.r-place { font-size: 24px; margin-top: 2px; }
+.r-lvl { font: 400 96px/1 var(--font-display); letter-spacing: -0.03em; color: var(--ink); }
+.r-lvl small { font: 400 38px var(--font-display); color: var(--accent); margin-left: 4px; letter-spacing: 0; }
+.r-lvl.sm { font-size: 64px; margin-top: 8px; }
+.r-lvl.sm small { font-size: 28px; }
+.r-spark { width: 200px; height: 96px; flex: none; }
+.r-tile .d-mid { margin-top: 10px; }
+.r-tile .d-sub { font-size: 24px; }
+.r-chip { font: 500 21px var(--font-mono); padding: 5px 14px; border-radius: 999px; white-space: nowrap;
+  background: rgba(255,255,255,.08); color: var(--ink-soft); }
+.r-tile.s-sube { color: #ffd479; }
+.r-tile.s-sube .r-chip { background: rgba(255,212,121,.16); color: #ffd479; }
+.r-tile.s-baja .r-chip { background: rgba(124,219,230,.12); color: #7cdbe6; }
+.r-tile.s-crecida { color: #ff8a6b; border-color: rgba(255,138,107,.55); background: rgba(255,138,107,.10); }
+.r-tile.s-crecida .r-chip { background: #ff8a6b; color: #2a0d05; }
+.r-tile.s-stale, .r-tile.s-nodata { color: var(--ink-faint); }
+.r-tile.s-stale .r-lvl { color: var(--ink-soft); }
+.card.picked .r-tile .t-label { font-size: 24px; }
+.card.picked .r-chip, .card.picked .r-place { display: none; }
