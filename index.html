@@ -2,414 +2,64 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pluviómetro</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%A7%EF%B8%8F%3C/text%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Estación en vivo · Pluviómetro</title>
+<meta name="theme-color" content="#0f1b24">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%A1%EF%B8%8F%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="estacion.css">
 </head>
 <body>
-<div class="page">
-
-  <header class="topbar">
-    <div class="brand">
-      <svg viewBox="0 0 24 24" class="brand-drop"><path d="M12 2c-3.5 5-6 8.7-6 11.5A6 6 0 0 0 18 13.5C18 10.7 15.5 7 12 2z"/></svg>
-      <span>Pluviómetro</span>
+<main class="wrap">
+  <nav class="toolbar">
+    <div class="toolbar-links">
+      <a href="pluviometro.html" class="tlink">Pluviómetro</a>
+      <a href="https://www.ecowitt.net/home/share?authorize=0CT38Y" class="tlink" target="_blank" rel="noopener">Ecowitt ↗</a>
     </div>
-    <div class="topbar-right">
-      <div class="topbar-place">
-        <div class="place-name">
-          <svg viewBox="0 0 24 24" class="pin-icon"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="9" r="2.4" fill="currentColor"/></svg>
-          <select id="zone-select" class="zone-select"><option>Cargando zonas…</option></select>
-        </div>
-        <div class="place-date" id="topbar-date">&nbsp;</div>
-      </div>
-      <div class="topbar-weather-glyph" id="topbar-weather-glyph" title=""></div>
-      <div class="avatar-wrap">
-        <button type="button" class="avatar-btn" id="avatar-btn" aria-label="Cuenta">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="8.2" r="3.6"/><path d="M4.8 20c0-4 3.2-7.2 7.2-7.2s7.2 3.2 7.2 7.2"/></svg>
-        </button>
-        <div class="popover" id="avatar-popover" hidden>
-          <div id="popover-login">
-            <h3>Iniciar sesión</h3>
-            <p class="popover-hint">El historial es público. Para cargar o editar registros necesitás iniciar sesión.</p>
-            <form id="login-form">
-              <div class="field">
-                <label for="l-email">Email</label>
-                <input type="email" id="l-email" required autocomplete="username">
-              </div>
-              <div class="field">
-                <label for="l-password">Contraseña</label>
-                <input type="password" id="l-password" required autocomplete="current-password">
-              </div>
-              <div id="login-error" class="banner"></div>
-              <button type="submit" class="submit-btn">Iniciar sesión</button>
-            </form>
-            <button type="button" class="link-btn" id="open-signup-btn">¿No tenés cuenta? Registrate</button>
-          </div>
-          <div id="popover-account" hidden>
-            <h3>Tu cuenta</h3>
-            <p class="popover-account-email" id="popover-email"></p>
-            <button type="button" class="submit-btn ghost-btn" id="logout-btn">Cerrar sesión</button>
-          </div>
-        </div>
-      </div>
+    <div class="toolbar-actions">
+      <button type="button" id="mode-btn" class="tbtn">Modo historia</button>
+      <button type="button" id="share-btn" class="tbtn primary">Compartir</button>
     </div>
-  </header>
+  </nav>
 
-  <section class="greeting">
-    <div>
-      <h1>¡Hola!</h1>
-      <p>Acá podés ver el clima actual, los niveles de los diques de Córdoba y el historial de lluvias que se va registrando.</p>
-    </div>
-    <div class="greeting-actions">
-      <button type="button" class="submit-btn primary-cta" id="open-register-btn" style="display:none;">
-        <svg viewBox="0 0 24 24" class="plus-icon"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-        Registrar lluvia de hoy
-      </button>
-      <button type="button" class="submit-btn primary-cta ghost-btn" id="open-official-btn">
-        <svg viewBox="0 0 24 24" class="plus-icon" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 13a4.2 4.2 0 0 1-.3-8.38A5.3 5.3 0 0 1 16.3 3.8a4.2 4.2 0 0 1 .2 8.2H6.5z"/><line x1="8" y1="17" x2="7" y2="20"/><line x1="12" y1="17" x2="11" y2="20"/><line x1="16" y1="17" x2="15" y2="20"/></svg>
-        Ver lluvias oficiales de tu localidad
-      </button>
-      <a class="submit-btn primary-cta ghost-btn" href="estacion.html">
-        <svg viewBox="0 0 24 24" class="plus-icon" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0z"/></svg>
-        Estación en vivo
-      </a>
-      <div class="visit-counter" id="visit-counter" title="Visitas a la página">
-        <svg viewBox="0 0 24 24"><path d="M1.5 12S5 5 12 5s10.5 7 10.5 7-3.5 7-10.5 7S1.5 12 1.5 12z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
-        <span id="visit-counter-value">—</span>
-      </div>
-    </div>
-  </section>
-
-  <div id="banner" class="banner page-banner"></div>
-
-  <div class="official-bar" id="official-bar" hidden>
-    <svg viewBox="0 0 24 24" class="mini-icon"><path d="M6.5 13a4.2 4.2 0 0 1-.3-8.38A5.3 5.3 0 0 1 16.3 3.8a4.2 4.2 0 0 1 .2 8.2H6.5z"/></svg>
-    <span>Mostrando lluvias oficiales de <b id="official-place-name">—</b></span>
-    <button type="button" class="link-btn" id="official-change-btn">Cambiar localidad</button>
-    <button type="button" class="link-btn" id="official-exit-btn">Volver a mis registros</button>
-  </div>
-
-  <section class="stats-grid">
-    <div class="stat weather-stat">
-      <div class="label">Clima actual</div>
-      <div class="weather-main">
-        <div class="weather-icon" id="weather-icon"></div>
+  <!-- La tarjeta se dibuja siempre en 1080×1920 y se escala a la pantalla. -->
+  <div class="stage" id="stage">
+    <article class="card" id="card">
+      <header class="c-head">
         <div>
-          <div class="weather-temp" id="weather-temp">—</div>
-          <div class="weather-cond" id="weather-cond">Cargando…</div>
+          <div class="c-place" id="c-place">Estación meteorológica</div>
+          <div class="c-date" id="c-date">—</div>
         </div>
-      </div>
-      <div class="weather-sub">
-        <div><svg viewBox="0 0 24 24" class="mini-icon"><path d="M12 2c-3.5 5-6 8.7-6 11.5A6 6 0 0 0 18 13.5C18 10.7 15.5 7 12 2z"/></svg>Humedad <b id="weather-hum">—</b></div>
-        <div><svg viewBox="0 0 24 24" class="mini-icon" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 8h9.2a2.4 2.4 0 1 0-2.4-2.4"/><path d="M3 12.2h12.6a2.4 2.4 0 1 1-2.4 2.4"/><path d="M3 16.4h6.8a2 2 0 1 1-2 2"/></svg>Viento <b id="weather-wind">—</b></div>
-        <div><svg viewBox="0 0 24 24" class="mini-icon" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="13" r="7.5"/><line x1="12" y1="13" x2="15" y2="9.2" stroke-linecap="round"/><line x1="12" y1="3.5" x2="12" y2="1.8" stroke-linecap="round"/></svg>Presión <b id="weather-pressure">—</b></div>
-      </div>
-      <div class="weather-next-rain" id="weather-next-rain">
-        <svg viewBox="0 0 24 24" class="mini-icon"><path d="M12 2c-3.5 5-6 8.7-6 11.5A6 6 0 0 0 18 13.5C18 10.7 15.5 7 12 2z"/></svg>
-        <span id="weather-next-rain-text">Cargando pronóstico…</span>
-      </div>
-    </div>
+        <div class="c-live"><span class="dot"></span><span id="c-age">en vivo</span></div>
+      </header>
 
-    <div class="stat">
-      <div class="label">Lluvia hoy</div>
-      <div class="stat-icon-row">
-        <svg viewBox="0 0 24 24" class="stat-icon" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M17.5 19a4.5 4.5 0 0 0-.4-9A5.5 5.5 0 0 0 6.6 8 4.5 4.5 0 0 0 6.5 17H17z"/></svg>
-        <div class="value" id="stat-today">— <span class="unit">mm</span></div>
-      </div>
-      <div class="sub" id="stat-today-sub">&nbsp;</div>
-    </div>
+      <section class="c-hero">
+        <div class="c-hero-label" id="h-label">Temperatura</div>
+        <div class="c-main"><span id="v-main">—</span><span class="unit" id="v-unit">°</span></div>
+        <div class="c-line" id="v-line1">&nbsp;</div>
+        <div class="c-line" id="v-line2">&nbsp;</div>
+      </section>
 
-    <div class="stat">
-      <div class="label">Última lluvia</div>
-      <div class="stat-icon-row">
-        <svg viewBox="0 0 24 24" class="stat-icon" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M17.5 19a4.5 4.5 0 0 0-.4-9A5.5 5.5 0 0 0 6.6 8 4.5 4.5 0 0 0 6.5 17H17z"/></svg>
-        <div class="value" id="stat-last-rain">— <span class="unit">mm</span></div>
-      </div>
-      <div class="sub" id="stat-last-rain-sub">&nbsp;</div>
-    </div>
+      <section class="c-chart">
+        <div class="c-chart-title" id="chart-title">Últimas 24 h</div>
+        <div id="chart" class="chart"></div>
+      </section>
 
-    <div class="stat">
-      <div class="label">Lluvia este año</div>
-      <div class="stat-icon-row">
-        <svg viewBox="0 0 24 24" class="stat-icon" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="5" y1="20" x2="5" y2="12"/><line x1="12" y1="20" x2="12" y2="5.5"/><line x1="19" y1="20" x2="19" y2="15"/></svg>
-        <div class="value" id="stat-year">— <span class="unit">mm</span></div>
-      </div>
-      <div class="sub" id="stat-year-sub">&nbsp;</div>
-    </div>
+      <!-- Tocá una tarjeta para que pase a ser el dato principal. -->
+      <section class="c-grid" id="grid"></section>
 
-    <div class="stat">
-      <div class="label">Días sin lluvia</div>
-      <div class="stat-icon-row">
-        <svg viewBox="0 0 24 24" class="stat-icon" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.2" y="5" width="17.6" height="15.5" rx="2"/><line x1="3.2" y1="9.3" x2="20.8" y2="9.3"/><line x1="8" y1="3" x2="8" y2="7" stroke-linecap="round"/><line x1="16" y1="3" x2="16" y2="7" stroke-linecap="round"/></svg>
-        <div class="value" id="stat-dry-days">—</div>
-      </div>
-      <div class="sub" id="stat-dry-days-sub">&nbsp;</div>
-    </div>
-  </section>
-
-  <section class="card quote-card">
-    <svg viewBox="0 0 24 24" class="quote-icon"><path d="M17.5 19a4.5 4.5 0 0 0-.4-9A5.5 5.5 0 0 0 6.6 8 4.5 4.5 0 0 0 6.5 17H17z"/></svg>
-    <p id="quote-text">&nbsp;</p>
-  </section>
-
-  <div class="grid-mid">
-    <section class="card chart-card">
-      <div class="chart-head">
-        <h2>Totales mensuales</h2>
-        <div class="chart-controls">
-          <div class="year-nav" id="recent-year-nav">
-            <button type="button" id="recent-year-prev" aria-label="Año anterior">‹</button>
-            <span id="recent-year-label">—</span>
-            <button type="button" id="recent-year-next" aria-label="Año siguiente">›</button>
-          </div>
-          <div class="period-toggle" id="totals-tabs">
-            <button type="button" data-tab="monthly" class="active">Mensual</button>
-            <button type="button" data-tab="yearly">Por año</button>
-          </div>
-        </div>
-      </div>
-
-      <div id="totals-tab-monthly">
-        <div id="recent-chart-wrap"></div>
-      </div>
-
-      <div id="totals-tab-yearly" hidden>
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Año</th>
-              <th class="num">Total (mm)</th>
-              <th class="num">Días con lluvia</th>
-              <th class="num">Máxima en un día</th>
-            </tr>
-          </thead>
-          <tbody id="totals-body"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="card calendar-card">
-      <div class="chart-head">
-        <h2 id="calendar-title">—</h2>
-        <div class="year-nav">
-          <button type="button" id="cal-prev" aria-label="Mes anterior">‹</button>
-          <button type="button" id="cal-next" aria-label="Mes siguiente">›</button>
-        </div>
-      </div>
-      <div class="cal-weekdays">
-        <span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span>
-      </div>
-      <div class="cal-grid" id="cal-grid"></div>
-      <div class="cal-legend">
-        <span><i class="dot tier-0"></i>0 mm</span>
-        <span><i class="dot tier-1"></i>&gt;0 mm</span>
-        <span><i class="dot tier-2"></i>≥10 mm</span>
-        <span><i class="dot tier-3"></i>≥30 mm</span>
-      </div>
-    </section>
+      <footer class="c-foot">franciscomaccio.github.io/Lluvias</footer>
+    </article>
   </div>
 
-  <section class="card history-card">
-      <div class="chart-head">
-        <h2>Historial de lluvias</h2>
-        <div class="period-toggle" id="history-tabs">
-          <button type="button" data-tab="grid" class="active">Grilla anual</button>
-          <button type="button" data-tab="cumulative">Acumulado anual</button>
-          <button type="button" data-tab="records">Registros</button>
-        </div>
-      </div>
-
-      <div id="history-tab-records" hidden>
-        <div class="history-year-row">
-          <select id="history-year" class="year-select"></select>
-        </div>
-        <div class="history-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Fecha</th>
-                <th class="num">Lluvia (mm)</th>
-                <th>Observaciones</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody id="history-body"></tbody>
-          </table>
-        </div>
-        <div class="empty-history" id="empty-history" style="display:none;">Todavía no hay registros.</div>
-      </div>
-
-      <div id="history-tab-grid">
-        <div class="cal-legend grid-legend">
-          <span><i class="dot tier-0"></i>0 mm</span>
-          <span><i class="dot tier-1"></i>&gt;0 mm</span>
-          <span><i class="dot tier-2"></i>≥10 mm</span>
-          <span><i class="dot tier-3"></i>≥30 mm</span>
-        </div>
-        <div class="grid-year-scroll" id="grid-year-wrap"></div>
-      </div>
-
-      <div id="history-tab-cumulative" hidden>
-        <div class="cumulative-stats" id="cumulative-stats"></div>
-        <div id="cumulative-chart-wrap"></div>
-        <div class="cumulative-legend" id="cumulative-legend"></div>
-        <div class="cumulative-note" id="cumulative-note"></div>
-      </div>
-    </section>
-
-  <section class="card dams-card">
-    <div class="chart-head">
-      <h2>Diques de Córdoba</h2>
-      <div class="period-toggle" id="dams-tabs">
-        <button type="button" data-tab="levels" class="active">Niveles actuales</button>
-        <button type="button" data-tab="history">Evolución</button>
-      </div>
-    </div>
-
-    <div id="dams-tab-levels">
-      <div class="dams-updated-row">
-        <span class="dams-updated" id="dams-updated">—</span>
-      </div>
-      <div class="dam-tanks-grid" id="dam-tanks-grid"></div>
-      <div class="dam-tanks-legend">
-        <span>▾ Cota vertedero (máx.)</span>
-        <span><i class="dot tank-dot"></i>Cota actual</span>
-        <span>% Porcentaje de llenado</span>
-      </div>
-      <div class="dams-source">Fuente: <a href="https://www.diquesdecordoba.com.ar/" target="_blank" rel="noopener">diquesdecordoba.com.ar</a> (APRHI Córdoba / Omixon SRL)</div>
-    </div>
-
-    <div id="dams-tab-history" hidden>
-      <div class="chart-controls dam-history-controls">
-        <select id="dam-select" class="year-select"></select>
-        <select id="dam-history-year" class="year-select"></select>
-        <div class="period-toggle" id="dam-period-toggle">
-          <button type="button" data-period="day" class="active">Día a día</button>
-          <button type="button" data-period="month">Mes a mes</button>
-        </div>
-      </div>
-      <div class="chart-sub" id="dam-history-sub">Diferencia respecto a la cota vertedero (m). La línea en 0 representa el vertedero.</div>
-      <div id="dam-history-chart-wrap"></div>
-    </div>
-  </section>
-
-  <footer class="note">
-    <p>Clima en tiempo real vía Open-Meteo</p>
-    <p>Desarrollado por Francisco Macció</p>
-    <p class="footer-visits" id="visit-counter-footer">—</p>
-    <div class="contact-row">
-      <a class="contact-link" href="mailto:francisco.maccio@gmail.com" aria-label="Email a Francisco Maccio: francisco.maccio@gmail.com" title="francisco.maccio@gmail.com">
-        <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.5 6.5 12 13 20.5 6.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </a>
-      <a class="contact-link" href="https://wa.me/5493512408316" target="_blank" rel="noopener" aria-label="WhatsApp a Francisco Maccio: 351 240-8316" title="WhatsApp: 351 240-8316">
-        <svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8A2.5 2.5 0 0 1 17.5 16H9l-4 4v-4H6.5A2.5 2.5 0 0 1 4 13.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="8.3" cy="9.8" r="1" fill="currentColor"/><circle cx="12" cy="9.8" r="1" fill="currentColor"/><circle cx="15.7" cy="9.8" r="1" fill="currentColor"/></svg>
-      </a>
-    </div>
-  </footer>
-</div>
-
-<div class="modal-backdrop" id="modal-backdrop" hidden>
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-    <div class="modal-head">
-      <h2 id="modal-title">Registrar lluvia de hoy</h2>
-      <button type="button" class="icon-btn modal-close" id="modal-close" aria-label="Cerrar">✕</button>
-    </div>
-    <form id="entry-form">
-      <div class="field">
-        <label for="f-date">Fecha</label>
-        <input type="date" id="f-date" required>
-      </div>
-      <div class="field">
-        <label for="f-mm">Milímetros</label>
-        <input type="number" id="f-mm" min="0" max="500" step="0.1" placeholder="0.0" required>
-      </div>
-      <div class="field">
-        <label for="f-note-preset">Observaciones (opcional)</label>
-        <select id="f-note-preset" class="note-preset">
-          <option value="">Elegir una opción…</option>
-          <option>Lluvia leve</option>
-          <option>Lluvia moderada</option>
-          <option>Lluvia intensa</option>
-          <option>Llovizna</option>
-          <option>Chaparrón</option>
-          <option>Tormenta eléctrica</option>
-          <option>Granizo</option>
-          <option>Viento fuerte</option>
-          <option>Lluvia con viento</option>
-          <option>Lluvia por la mañana</option>
-          <option>Lluvia por la tarde</option>
-          <option>Lluvia por la noche</option>
-          <option>Lluvia durante todo el día</option>
-          <option>Niebla</option>
-        </select>
-        <textarea id="f-note" maxlength="140" placeholder="Agregá más detalle si querés..."></textarea>
-      </div>
-      <button type="submit" class="submit-btn" id="submit-btn">Guardar registro</button>
-    </form>
-  </div>
-</div>
-
-<div class="modal-backdrop" id="signup-modal-backdrop" hidden>
-  <div class="modal signup-modal" role="dialog" aria-modal="true" aria-labelledby="signup-modal-title">
-    <div class="modal-head">
-      <h2 id="signup-modal-title">Crear cuenta</h2>
-      <button type="button" class="icon-btn modal-close" id="signup-modal-close" aria-label="Cerrar">✕</button>
-    </div>
-    <form id="signup-form">
-      <div class="field">
-        <label for="s-name">Tu nombre</label>
-        <input type="text" id="s-name" required maxlength="60" placeholder="Cómo te vamos a mostrar en el selector">
-      </div>
-      <div class="field">
-        <label for="s-email">Email</label>
-        <input type="email" id="s-email" required autocomplete="username">
-      </div>
-      <div class="field">
-        <label for="s-password">Contraseña</label>
-        <input type="password" id="s-password" required minlength="6" autocomplete="new-password">
-      </div>
-      <div class="field">
-        <label>Tu zona de lluvia</label>
-        <p class="field-hint">Usá tu ubicación actual o marcá el punto en el mapa.</p>
-        <button type="button" class="ghost-btn small-btn" id="use-geo-btn">📍 Usar mi ubicación actual</button>
-        <div id="signup-map" class="signup-map"></div>
-        <input type="text" id="s-location-label" maxlength="80" placeholder="Nombre de la zona (ej: Malagueño, Córdoba)" required>
-      </div>
-      <div id="signup-error" class="banner"></div>
-      <div id="signup-success" class="banner banner-success">¡Listo! Te enviamos un email para confirmar tu cuenta. Una vez confirmada, iniciá sesión desde el avatar.</div>
-      <button type="submit" class="submit-btn" id="signup-submit-btn">Crear cuenta</button>
-    </form>
-  </div>
-</div>
-
-<div class="modal-backdrop" id="official-modal-backdrop" hidden>
-  <div class="modal official-modal" role="dialog" aria-modal="true" aria-labelledby="official-modal-title">
-    <div class="modal-head">
-      <h2 id="official-modal-title">Elegí una localidad</h2>
-      <button type="button" class="icon-btn modal-close" id="official-modal-close" aria-label="Cerrar">✕</button>
-    </div>
-    <p class="field-hint">Buscá una localidad o hacé clic directamente en el mapa.</p>
-    <button type="button" class="official-geo-btn" id="official-use-geo-btn">
-      <svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="9" r="2.4" fill="currentColor"/></svg>
-      <span id="official-use-geo-label">Usar mi ubicación actual</span>
-    </button>
-    <div class="official-search-field">
-      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><line x1="16.3" y1="16.3" x2="21" y2="21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-      <input type="text" id="official-search-input" placeholder="Buscá una localidad (ej: Malagueño, Córdoba)" autocomplete="off" aria-label="Localidad">
-    </div>
-    <div id="official-map" class="official-map"></div>
-    <div class="official-search-results" id="official-search-results"></div>
-  </div>
-</div>
+  <p class="status" id="status" role="status"></p>
+</main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
 <script src="config.js"></script>
-<script src="app.js"></script>
+<script src="estacion.js"></script>
 </body>
 </html>

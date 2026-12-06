@@ -16,7 +16,8 @@
   new ResizeObserver(fit).observe(stage);
 
   // ---------- Formato ----------
-  const fmt = (v, d = 0) => (v === null || v === undefined || isNaN(v)) ? '—'
+  const isNum = (v) => v !== null && v !== undefined && v !== '' && !isNaN(v);
+  const fmt = (v, d = 0) => !isNum(v) ? '—'
     : Number(v).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
   const dateLabel = (d) => {
     const s = d.toLocaleDateString('es-AR', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' });
@@ -24,11 +25,12 @@
   };
   const timeLabel = (d) => d.toLocaleTimeString('es-AR', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const dayKey = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);
+  const MONTHS = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
 
   const DIRS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSO', 'SO', 'OSO', 'O', 'ONO', 'NO', 'NNO'];
-  const cardinal = (deg) => (deg === null || deg === undefined) ? '' : DIRS[Math.round(deg / 22.5) % 16];
+  const cardinal = (deg) => !isNum(deg) ? '' : DIRS[Math.round(deg / 22.5) % 16];
   function uvLabel(uv) {
-    if (uv === null || uv === undefined) return '';
+    if (!isNum(uv)) return '';
     if (uv < 3) return 'Bajo';
     if (uv < 6) return 'Moderado';
     if (uv < 8) return 'Alto';
@@ -38,7 +40,7 @@
 
   // ---------- Datos ----------
   let readings = []; // últimas 24 h, ascendente
-  let yearRain = null;
+  let yearRain = null; // { total, days, month, byMonth[12] }
 
   async function loadReadings() {
     const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
@@ -58,17 +60,24 @@
     const def = (profiles || []).find(p => p.is_default) || (profiles || [])[0];
     if (!def) return;
     if (def.location_label) $('c-place').textContent = def.location_label;
-    const year = dayKey(new Date()).slice(0, 4);
+    const today = dayKey(new Date());
+    const year = today.slice(0, 4);
     const { data } = await client
       .from('rain_entries')
-      .select('mm')
+      .select('date, mm')
       .eq('user_id', def.id)
       .gte('date', year + '-01-01')
       .lte('date', year + '-12-31');
-    if (data) {
-      yearRain = { total: data.reduce((s, e) => s + Number(e.mm || 0), 0), days: data.filter(e => Number(e.mm) > 0).length };
-      render();
-    }
+    if (!data) return;
+    const byMonth = new Array(12).fill(0);
+    data.forEach(e => { byMonth[Number(e.date.slice(5, 7)) - 1] += Number(e.mm || 0); });
+    yearRain = {
+      total: byMonth.reduce((a, b) => a + b, 0),
+      days: data.filter(e => Number(e.mm) > 0).length,
+      month: byMonth[Number(today.slice(5, 7)) - 1],
+      byMonth,
+    };
+    render();
   }
 
   client
@@ -80,6 +89,99 @@
       render();
     })
     .subscribe();
+
+  // Mín/máx de una columna en las lecturas de hoy.
+  function todayRange(col) {
+    const today = dayKey(new Date());
+    const vals = readings
+      .filter(r => dayKey(new Date(r.observed_at)) === today && isNum(r[col]))
+      .map(r => Number(r[col]));
+    return vals.length ? { min: Math.min(...vals), max: Math.max(...vals) } : null;
+  }
+
+  function pressureTrend() {
+    const last = readings[readings.length - 1];
+    if (!last) return '';
+    const target = new Date(last.observed_at).getTime() - 3 * 3600 * 1000;
+    const past = readings.find(r => new Date(r.observed_at).getTime() >= target);
+    if (!past || past === last || !isNum(past.pressure_hpa) || !isNum(last.pressure_hpa)) return '';
+    const diff = last.pressure_hpa - past.pressure_hpa;
+    if (Math.abs(diff) < 0.8) return 'Estable';
+    return (diff > 0 ? 'Subiendo ' : 'Bajando ') + fmt(Math.abs(diff), 1) + ' en 3 h';
+  }
+
+  const b = (t) => '<b>' + t + '</b>';
+  const sep = '<span class="sep"></span>';
+  const minMax = (col, d, u) => {
+    const r = todayRange(col);
+    return r ? 'Máx ' + b(fmt(r.max, d) + u) + sep + 'Mín ' + b(fmt(r.min, d) + u) : '&nbsp;';
+  };
+
+  // ---------- Métricas ----------
+  // Cada una sabe mostrarse como dato principal (hero) y como tarjeta.
+  const METRICS = [
+    {
+      key: 'temperatura', label: 'Temperatura', unit: '°', deg: true, col: 'temp_c', dec: 1,
+      tileSub: (r) => 'Sensación ' + fmt(r.feels_like_c, 1) + '°',
+      line1: (r) => 'Sensación ' + b(fmt(r.feels_like_c, 1) + '°'),
+      line2: () => minMax('temp_c', 1, '°'),
+    },
+    {
+      key: 'lluvia', label: 'Lluvia hoy', unit: 'mm', col: 'rain_daily_mm', dec: 1,
+      tileSub: (r) => Number(r.rain_rate_mmh) > 0 ? 'Lloviendo · ' + fmt(r.rain_rate_mmh, 1) + ' mm/h'
+        : (Number(r.rain_daily_mm) > 0 ? 'Ya no llueve' : 'Sin lluvia'),
+      line1: (r) => Number(r.rain_rate_mmh) > 0 ? 'Lloviendo a ' + b(fmt(r.rain_rate_mmh, 1) + ' mm/h')
+        : (Number(r.rain_daily_mm) > 0 ? 'Ya no llueve' : 'Sin lluvia'),
+      line2: (r) => 'Este mes ' + b(fmt(yearRain ? yearRain.month : r.rain_monthly_mm, 1) + ' mm'),
+    },
+    {
+      key: 'humedad', label: 'Humedad', unit: '%', col: 'humidity', dec: 0,
+      tileSub: (r) => 'Punto de rocío ' + fmt(r.dew_point_c, 1) + '°',
+      line1: (r) => 'Punto de rocío ' + b(fmt(r.dew_point_c, 1) + '°'),
+      line2: () => minMax('humidity', 0, '%'),
+    },
+    {
+      key: 'viento', label: 'Viento', unit: 'km/h', col: 'wind_kmh', dec: 0,
+      tileSub: (r) => [cardinal(r.wind_dir), isNum(r.gust_kmh) ? 'ráfagas ' + fmt(r.gust_kmh) : ''].filter(Boolean).join(' · '),
+      line1: (r) => isNum(r.wind_dir) ? 'Del ' + b(cardinal(r.wind_dir)) + ' (' + fmt(r.wind_dir) + '°)' : '&nbsp;',
+      line2: (r) => {
+        const g = todayRange('gust_kmh');
+        return 'Ráfagas ' + b(fmt(r.gust_kmh) + ' km/h') + (g ? sep + 'Máx hoy ' + b(fmt(g.max) + ' km/h') : '');
+      },
+    },
+    {
+      key: 'presion', label: 'Presión', unit: 'hPa', col: 'pressure_hpa', dec: 0, heroDec: 1,
+      tileSub: () => pressureTrend(),
+      line1: () => pressureTrend() || '&nbsp;',
+      line2: () => minMax('pressure_hpa', 1, ''),
+    },
+    {
+      key: 'uv', label: 'Índice UV', unit: '', col: 'uvi', dec: 0,
+      tileSub: (r) => uvLabel(r.uvi),
+      line1: (r) => uvLabel(r.uvi) ? 'Nivel ' + b(uvLabel(r.uvi).toLowerCase()) : '&nbsp;',
+      line2: (r) => {
+        const u = todayRange('uvi');
+        return 'Radiación ' + b(fmt(r.solar_wm2) + ' W/m²') + (u ? sep + 'Máx hoy ' + b(fmt(u.max)) : '');
+      },
+    },
+    {
+      key: 'anual', label: 'Lluvia anual', unit: 'mm', dec: 0, yearly: true,
+      value: (r) => yearRain ? yearRain.total : r.rain_yearly_mm,
+      tileSub: () => yearRain ? yearRain.days + (yearRain.days === 1 ? ' día con lluvia' : ' días con lluvia') : '',
+      line1: () => yearRain ? b(yearRain.days) + (yearRain.days === 1 ? ' día con lluvia' : ' días con lluvia') : '&nbsp;',
+      line2: () => yearRain ? 'Este mes ' + b(fmt(yearRain.month, 1) + ' mm') : '&nbsp;',
+    },
+  ];
+  const byKey = Object.fromEntries(METRICS.map(m => [m.key, m]));
+  const valueOf = (m, r) => m.value ? m.value(r) : r[m.col];
+
+  let selected = byKey[location.hash.slice(1)] ? location.hash.slice(1) : 'temperatura';
+
+  function select(key) {
+    selected = key;
+    history.replaceState(null, '', key === 'temperatura' ? location.pathname + location.search : '#' + key);
+    render();
+  }
 
   // ---------- Render ----------
   function render() {
@@ -97,66 +199,60 @@
     live.classList.toggle('stale', ageMin > STALE_MIN);
     $('c-age').textContent = (ageMin > STALE_MIN ? 'actualizado ' : 'en vivo · ') + timeLabel(at);
 
-    $('v-temp').textContent = fmt(last.temp_c, 1);
-    $('v-feels').textContent = fmt(last.feels_like_c, 1) + '°';
+    const m = byKey[selected];
+    const mainText = fmt(valueOf(m, last), m.heroDec ?? m.dec);
+    $('h-label').textContent = m.label;
+    $('v-main').textContent = mainText;
+    const unit = $('v-unit');
+    unit.textContent = m.unit;
+    unit.className = 'unit' + (m.deg ? ' deg' : '');
+    const main = $('v-main').parentElement;
+    const len = mainText.length + (m.deg ? 0 : Math.ceil(m.unit.length / 2));
+    main.classList.toggle('mid', len >= 5 && len < 7);
+    main.classList.toggle('small', len >= 7);
+    $('v-line1').innerHTML = m.line1(last);
+    $('v-line2').innerHTML = m.line2(last);
 
-    const today = dayKey(now);
-    const todayTemps = readings.filter(r => dayKey(new Date(r.observed_at)) === today && r.temp_c !== null).map(r => Number(r.temp_c));
-    $('v-max').textContent = todayTemps.length ? fmt(Math.max(...todayTemps), 1) + '°' : '—';
-    $('v-min').textContent = todayTemps.length ? fmt(Math.min(...todayTemps), 1) + '°' : '—';
+    // Tarjetas: todas menos la seleccionada, en orden fijo.
+    $('grid').innerHTML = METRICS.filter(x => x.key !== selected).map(x =>
+      '<button type="button" class="tile" data-key="' + x.key + '" aria-label="Ver ' + x.label + ' como dato principal">' +
+      '<div class="t-label">' + x.label + '</div>' +
+      '<div class="t-val"><span>' + fmt(valueOf(x, last), x.dec) + '</span>' +
+      (x.unit ? '<small>' + x.unit + '</small>' : '') + '</div>' +
+      '<div class="t-sub">' + (x.tileSub(last) || '&nbsp;') + '</div></button>'
+    ).join('');
 
-    $('v-rain').textContent = fmt(last.rain_daily_mm, 1);
-    $('v-rain-sub').textContent = Number(last.rain_rate_mmh) > 0
-      ? 'Lloviendo · ' + fmt(last.rain_rate_mmh, 1) + ' mm/h'
-      : (Number(last.rain_daily_mm) > 0 ? 'Ya no llueve' : 'Sin lluvia');
-
-    $('v-hum').textContent = fmt(last.humidity);
-    $('v-dew').textContent = last.dew_point_c !== null ? 'Punto de rocío ' + fmt(last.dew_point_c, 1) + '°' : ' ';
-
-    $('v-wind').textContent = fmt(last.wind_kmh);
-    const dir = cardinal(last.wind_dir);
-    $('v-wind-sub').textContent = [dir, last.gust_kmh !== null ? 'ráfagas ' + fmt(last.gust_kmh) : ''].filter(Boolean).join(' · ') || ' ';
-
-    $('v-press').textContent = fmt(last.pressure_hpa);
-    $('v-press-sub').textContent = pressureTrend(at);
-
-    $('v-uv').textContent = fmt(last.uvi);
-    $('v-uv-sub').textContent = uvLabel(last.uvi) || ' ';
-
-    if (yearRain) {
-      $('v-year').textContent = fmt(yearRain.total);
-      $('v-year-sub').textContent = yearRain.days + (yearRain.days === 1 ? ' día con lluvia' : ' días con lluvia');
+    if (m.yearly) {
+      $('chart-title').textContent = 'Lluvia por mes · ' + dayKey(now).slice(0, 4);
+      renderMonthBars();
     } else {
-      $('v-year').textContent = fmt(last.rain_yearly_mm);
+      $('chart-title').textContent = m.label + ' · últimas 24 h';
+      renderLine(m);
     }
-
-    renderTempChart();
   }
 
-  function pressureTrend(at) {
-    const target = at.getTime() - 3 * 3600 * 1000;
-    const past = readings.find(r => new Date(r.observed_at).getTime() >= target);
-    const last = readings[readings.length - 1];
-    if (!past || past === last || past.pressure_hpa === null || last.pressure_hpa === null) return ' ';
-    const diff = last.pressure_hpa - past.pressure_hpa;
-    if (Math.abs(diff) < 0.8) return 'Estable';
-    return (diff > 0 ? 'Subiendo ' : 'Bajando ') + fmt(Math.abs(diff), 1) + ' en 3 h';
-  }
+  $('grid').addEventListener('click', (e) => {
+    const t = e.target.closest('.tile');
+    if (t) select(t.dataset.key);
+  });
 
-  // Línea única de temperatura con mín/máx rotulados y tooltip al pasar el dedo.
-  function renderTempChart() {
-    const wrap = $('chart-temp');
-    const pts = readings.filter(r => r.temp_c !== null);
+  // Línea única de la métrica elegida, con mín/máx rotulados y tooltip.
+  function renderLine(m) {
+    const wrap = $('chart');
+    const pts = readings.filter(r => isNum(r[m.col]));
     if (pts.length < 2) { wrap.innerHTML = ''; return; }
     const W = 912, H = 260, PAD_T = 44, PAD_B = 44;
+    const u = m.deg ? '°' : (m.unit ? ' ' + m.unit : '');
+    const dec = m.heroDec ?? m.dec;
     const t0 = new Date(pts[0].observed_at).getTime();
     const t1 = new Date(pts[pts.length - 1].observed_at).getTime();
-    const vals = pts.map(p => Number(p.temp_c));
+    const vals = pts.map(p => Number(p[m.col]));
     let lo = Math.min(...vals), hi = Math.max(...vals);
-    if (hi - lo < 2) { const m = (hi + lo) / 2; lo = m - 1; hi = m + 1; }
+    const minSpan = m.key === 'lluvia' || m.key === 'uv' ? 1 : 2;
+    if (hi - lo < minSpan) { const c = (hi + lo) / 2; lo = c - minSpan / 2; hi = c + minSpan / 2; }
     const x = (t) => ((t - t0) / Math.max(1, t1 - t0)) * W;
     const y = (v) => PAD_T + (1 - (v - lo) / (hi - lo)) * (H - PAD_T - PAD_B);
-    const xy = pts.map(p => [x(new Date(p.observed_at).getTime()), y(Number(p.temp_c))]);
+    const xy = pts.map(p => [x(new Date(p.observed_at).getTime()), y(Number(p[m.col]))]);
     const line = xy.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' ');
     const area = line + ' L' + W + ' ' + H + ' L0 ' + H + ' Z';
 
@@ -166,36 +262,62 @@
       const [px, py] = xy[i];
       const anchor = px < 60 ? 'start' : (px > W - 60 ? 'end' : 'middle');
       return '<circle cx="' + px + '" cy="' + py + '" r="8" fill="#7cc4ec" stroke="#0c1820" stroke-width="4"/>' +
-        '<text x="' + px + '" y="' + (above ? py - 20 : py + 40) + '" text-anchor="' + anchor + '" fill="#f2f6f8" font-size="28" font-family="IBM Plex Mono, monospace">' + fmt(vals[i], 1) + '°</text>';
+        '<text x="' + px + '" y="' + (above ? py - 20 : py + 40) + '" text-anchor="' + anchor + '" fill="#f2f6f8" font-size="28" font-family="IBM Plex Mono, monospace">' + fmt(vals[i], dec) + u + '</text>';
     };
 
     wrap.innerHTML =
-      '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="Temperatura de las últimas 24 horas, entre ' + fmt(vals[iMin], 1) + ' y ' + fmt(vals[iMax], 1) + ' grados">' +
+      '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' + m.label + ' de las últimas 24 horas, entre ' + fmt(vals[iMin], dec) + ' y ' + fmt(vals[iMax], dec) + u + '">' +
       '<defs><linearGradient id="tg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc4ec" stop-opacity=".28"/><stop offset="1" stop-color="#7cc4ec" stop-opacity="0"/></linearGradient></defs>' +
       '<line x1="0" y1="' + H + '" x2="' + W + '" y2="' + H + '" stroke="rgba(255,255,255,.12)" stroke-width="2"/>' +
       '<path d="' + area + '" fill="url(#tg)"/>' +
       '<path d="' + line + '" fill="none" stroke="#7cc4ec" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>' +
-      label(iMax, true) + (iMin !== iMax ? label(iMin, false) : '') +
+      label(iMax, true) + (iMin !== iMax && vals[iMin] !== vals[iMax] ? label(iMin, false) : '') +
       '<line class="xh" x1="0" x2="0" y1="0" y2="' + H + '" stroke="rgba(255,255,255,.4)" stroke-width="2" visibility="hidden"/>' +
       '</svg><div class="tip" hidden></div>';
 
     const svg = wrap.querySelector('svg');
     const xh = wrap.querySelector('.xh');
     const tip = wrap.querySelector('.tip');
-    const move = (clientX) => {
+    svg.addEventListener('pointermove', (e) => {
       const r = svg.getBoundingClientRect();
-      const fx = Math.min(1, Math.max(0, (clientX - r.left) / r.width));
+      const fx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
       let best = 0;
       xy.forEach((q, i) => { if (Math.abs(q[0] / W - fx) < Math.abs(xy[best][0] / W - fx)) best = i; });
       xh.setAttribute('x1', xy[best][0]); xh.setAttribute('x2', xy[best][0]);
       xh.setAttribute('visibility', 'visible');
       tip.hidden = false;
       tip.style.left = (xy[best][0] / W * 100) + '%';
-      tip.textContent = timeLabel(new Date(pts[best].observed_at)) + ' · ' + fmt(vals[best], 1) + '°';
-    };
-    const leave = () => { xh.setAttribute('visibility', 'hidden'); tip.hidden = true; };
-    svg.addEventListener('pointermove', (e) => move(e.clientX));
-    svg.addEventListener('pointerleave', leave);
+      tip.textContent = timeLabel(new Date(pts[best].observed_at)) + ' · ' + fmt(vals[best], dec) + u;
+    });
+    svg.addEventListener('pointerleave', () => { xh.setAttribute('visibility', 'hidden'); tip.hidden = true; });
+  }
+
+  // Barras de lluvia por mes del año en curso (desde el histórico).
+  function renderMonthBars() {
+    const wrap = $('chart');
+    if (!yearRain) { wrap.innerHTML = ''; return; }
+    const W = 912, H = 260, PAD_T = 40, PAD_B = 36, GAP = 14;
+    const max = Math.max(1, ...yearRain.byMonth);
+    const bw = (W - GAP * 11) / 12;
+    const nowMonth = Number(dayKey(new Date()).slice(5, 7)) - 1;
+    const bars = yearRain.byMonth.map((v, i) => {
+      const h = (v / max) * (H - PAD_T - PAD_B);
+      const x0 = i * (bw + GAP);
+      const y0 = H - PAD_B - h;
+      const r = Math.min(8, h / 2);
+      const fill = i === nowMonth ? '#7cc4ec' : 'rgba(124,196,236,.55)';
+      // Barra con las esquinas de arriba redondeadas y la base recta.
+      const path = h > 0
+        ? 'M' + x0 + ' ' + (H - PAD_B) + ' V' + (y0 + r) + ' Q' + x0 + ' ' + y0 + ' ' + (x0 + r) + ' ' + y0 +
+          ' H' + (x0 + bw - r) + ' Q' + (x0 + bw) + ' ' + y0 + ' ' + (x0 + bw) + ' ' + (y0 + r) + ' V' + (H - PAD_B) + ' Z'
+        : '';
+      return (path ? '<path d="' + path + '" fill="' + fill + '"><title>' + fmt(v, 1) + ' mm</title></path>' : '') +
+        (v > 0 ? '<text x="' + (x0 + bw / 2) + '" y="' + (y0 - 10) + '" text-anchor="middle" fill="#f2f6f8" font-size="24" font-family="IBM Plex Mono, monospace">' + fmt(v) + '</text>' : '') +
+        '<text class="bar-label" x="' + (x0 + bw / 2) + '" y="' + (H - 4) + '" text-anchor="middle">' + MONTHS[i] + '</text>';
+    }).join('');
+    wrap.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="Lluvia por mes del año en curso">' +
+      '<line x1="0" y1="' + (H - PAD_B) + '" x2="' + W + '" y2="' + (H - PAD_B) + '" stroke="rgba(255,255,255,.12)" stroke-width="2"/>' +
+      bars + '</svg>';
   }
 
   function setStatus(t) { $('status').textContent = t; }
@@ -208,8 +330,8 @@
     fit();
   }
   modeBtn.addEventListener('click', () => setStory(!document.body.classList.contains('story')));
-  // Tocar la tarjeta en modo historia vuelve al panel normal.
-  card.addEventListener('dblclick', () => setStory(false));
+  // Doble toque en la tarjeta en modo historia vuelve al panel normal.
+  card.addEventListener('dblclick', () => { if (document.body.classList.contains('story')) setStory(false); });
   if (new URLSearchParams(location.search).has('historia')) setStory(true);
 
   const shareBtn = $('share-btn');
@@ -245,6 +367,6 @@
   render();
   loadReadings();
   loadYearRain();
-  setInterval(render, 60 * 1000);        // refresca "hace cuánto"
+  setInterval(render, 60 * 1000);           // refresca "hace cuánto"
   setInterval(loadReadings, 5 * 60 * 1000); // por si se corta el tiempo real
 })();
