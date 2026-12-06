@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="estacion.css?v=5bde630">
+<link rel="stylesheet" href="estacion.css?v=202612061805">
 </head>
 <body>
 <main class="wrap">
@@ -27,6 +27,7 @@
   <!-- La tarjeta se dibuja siempre en 1080×1920 y se escala a la pantalla. -->
   <div class="stage" id="stage">
     <article class="card" id="card">
+      <div class="wx-layer" id="wx-layer" aria-hidden="true"></div>
       <header class="c-head">
         <div>
           <div class="c-place" id="c-place">Estación meteorológica</div>
@@ -36,6 +37,7 @@
       </header>
 
       <section class="c-hero">
+        <div class="wx-icon" id="wx-icon"></div>
         <div class="c-hero-label" id="h-label">Temperatura</div>
         <div class="c-main"><span id="v-main">—</span><span class="unit" id="v-unit">°</span></div>
         <div class="c-line" id="v-line1">&nbsp;</div>
@@ -60,6 +62,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
 <script src="config.js?v=5bde630"></script>
-<script src="estacion.js?v=5bde630"></script>
+<script src="estacion.js?v=202612061805"></script>
 </body>
 </html>

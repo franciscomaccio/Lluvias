@@ -59,8 +59,8 @@ body.story .card { border-radius: 0; }
 .c-hero { margin-top: 84px; }
 .c-hero-label { font-size: 28px; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .08em; }
 .c-main { font: 400 360px/0.9 var(--font-display); letter-spacing: -0.04em; display: flex; align-items: flex-start; margin-top: 18px; white-space: nowrap; }
-.c-main.mid { font-size: 290px; }
-.c-main.small { font-size: 230px; }
+.c-main.mid { font-size: 270px; }
+.c-main.small { font-size: 210px; }
 .c-main .unit { font: 400 64px/1 var(--font-body); color: var(--accent); margin: 0.35em 0 0 18px; letter-spacing: 0; }
 .c-main .unit.deg { font: 400 0.45em/1.2 var(--font-display); margin: 0 0 0 6px; }
 .c-line { font-size: 38px; color: var(--ink-soft); margin-top: 18px; }
@@ -87,3 +87,43 @@ body.story .card { border-radius: 0; }
 .t-sub { font-size: 24px; color: var(--ink-soft); margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .c-foot { margin-top: 48px; text-align: center; font: 400 26px var(--font-mono); color: var(--ink-faint); }
+
+/* ---------- Clima: fondo ambiente + ícono a color ---------- */
+.card > *:not(.wx-layer) { position: relative; z-index: 1; }
+.wx-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+.card { transition: background .6s; }
+.card.wx-sol { background: linear-gradient(170deg, #1d5378 0%, #12324a 45%, #0c1820 75%); }
+.card.wx-parcial { background: linear-gradient(170deg, #26506e 0%, #18303f 50%, #0d171e 78%); }
+.card.wx-nublado { background: linear-gradient(170deg, #3a4a56 0%, #1d2830 55%, #10171c 80%); }
+.card.wx-lluvia { background: linear-gradient(170deg, #22313d 0%, #121c24 55%, #0a1117 80%); }
+.card.wx-noche { background: linear-gradient(170deg, #0f1d3a 0%, #0a1426 55%, #060b15 85%); }
+
+.wx-layer .glow { position: absolute; width: 900px; height: 900px; right: -320px; top: -320px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,201,74,.55) 0%, rgba(255,170,60,.18) 35%, rgba(255,170,60,0) 65%); }
+.wx-layer .glow.dim { opacity: .55; }
+.wx-layer .cl { position: absolute; border-radius: 50%; background: rgba(255,255,255,.07); filter: blur(30px); }
+.wx-layer .c1 { width: 700px; height: 260px; top: 60px; right: -200px; }
+.wx-layer .c2 { width: 520px; height: 200px; top: 320px; left: -160px; background: rgba(255,255,255,.05); }
+.wx-layer .c3 { width: 600px; height: 220px; top: 820px; right: -240px; background: rgba(255,255,255,.04); }
+.wx-layer .streaks { position: absolute; inset: -200px; transform: rotate(14deg);
+  background: repeating-linear-gradient(90deg, rgba(124,196,236,0) 0 34px, rgba(124,196,236,.16) 34px 37px);
+  -webkit-mask: repeating-linear-gradient(180deg, #000 0 70px, transparent 70px 150px);
+          mask: repeating-linear-gradient(180deg, #000 0 70px, transparent 70px 150px); }
+.wx-layer .stars { position: absolute; inset: 0;
+  background-image:
+    radial-gradient(3px 3px at 120px 180px, rgba(255,255,255,.7), transparent),
+    radial-gradient(2px 2px at 380px 90px, rgba(255,255,255,.5), transparent),
+    radial-gradient(3px 3px at 640px 260px, rgba(255,255,255,.6), transparent),
+    radial-gradient(2px 2px at 860px 140px, rgba(255,255,255,.5), transparent),
+    radial-gradient(2px 2px at 260px 520px, rgba(255,255,255,.4), transparent),
+    radial-gradient(3px 3px at 940px 600px, rgba(255,255,255,.5), transparent),
+    radial-gradient(2px 2px at 520px 700px, rgba(255,255,255,.35), transparent),
+    radial-gradient(2px 2px at 80px 860px, rgba(255,255,255,.35), transparent); }
+.wx-layer .moonglow { position: absolute; width: 700px; height: 700px; right: -260px; top: -240px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(200,215,255,.22) 0%, rgba(200,215,255,0) 60%); }
+
+.c-hero { position: relative; }
+.wx-icon { position: absolute; right: 0; top: 30px; width: 260px; text-align: center; }
+.wx-icon:empty { display: none; }
+.wx-icon svg { width: 260px; height: 260px; }
+.wx-label { font: 500 32px var(--font-body); color: var(--ink-soft); margin-top: -6px; }
