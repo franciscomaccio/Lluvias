@@ -148,12 +148,24 @@ dialog.info a { color: var(--accent); }
 .info-copy { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font: 400 12px var(--font-mono); color: var(--ink-faint); }
 .info-close { position: absolute; top: 12px; right: 14px; background: none; border: 0; color: var(--ink-soft); font-size: 26px; line-height: 1; cursor: pointer; }
 
-/* Celulares angostos: los botones no se cortan; los links pasan arriba si no entran. */
+/* Barra superior: todo en una sola línea, también en celulares angostos. */
 .tbtn { white-space: nowrap; }
-.toolbar { flex-wrap: wrap; row-gap: 10px; }
-.toolbar-actions { margin-left: auto; }
+.toolbar { flex-wrap: nowrap; }
+.toolbar-links { align-items: center; gap: 12px; min-width: 0; }
+.toolbar-actions { margin-left: auto; align-items: center; flex: none; }
+.tlink { white-space: nowrap; }
+.icon-btn { width: 36px; height: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.icon-btn svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn svg .fill { fill: currentColor; stroke: none; }
+.icon-btn.primary svg circle { fill: currentColor; stroke: none; }
+a.icon-btn { color: var(--ink-soft); text-decoration: none; }
+a.icon-btn:hover { color: var(--ink); }
 @media (max-width: 440px) {
-  .toolbar-links { gap: 14px; }
+  .wrap { padding-left: 12px; padding-right: 12px; }
+  .toolbar { gap: 8px; }
+  .toolbar-links { gap: 10px; }
+  .toolbar-actions { gap: 6px; }
+  .tlink { font-size: 13px; }
   .tbtn { padding: 7px 12px; font-size: 13px; }
-  .info-btn { width: 32px; height: 32px; padding: 0; }
+  .info-btn, .icon-btn { width: 34px; height: 34px; padding: 0; }
 }
