@@ -67,9 +67,11 @@ el sitio en un par de minutos.
 
 ## Estación meteorológica (Ecowitt)
 
-`estacion.html` muestra la estación en vivo en una tarjeta vertical 9:16
+`index.html` (página de inicio) muestra la estación en vivo en una tarjeta vertical 9:16
 pensada para historias de Instagram (botón **Compartir**, o `?historia`
 para verla a pantalla completa).
+
+El pluviómetro (historial manual, gráficos, diques) está en `pluviometro.html`.
 
 - `supabase/functions/ecowitt-sync`: Edge Function que consulta la API de
   Ecowitt y guarda cada lectura en `station_readings`. Si llovió, carga la

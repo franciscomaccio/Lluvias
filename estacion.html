@@ -2,69 +2,9 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Estación en vivo · Pluviómetro</title>
-<meta name="theme-color" content="#0f1b24">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%A1%EF%B8%8F%3C/text%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="estacion.css">
+<title>Estación en vivo</title>
+<meta http-equiv="refresh" content="0; url=./">
+<script>location.replace('./' + location.search + location.hash);</script>
 </head>
-<body>
-<main class="wrap">
-  <nav class="toolbar">
-    <a href="./" class="back">← Pluviómetro</a>
-    <div class="toolbar-actions">
-      <button type="button" id="mode-btn" class="tbtn">Modo historia</button>
-      <button type="button" id="share-btn" class="tbtn primary">Compartir</button>
-    </div>
-  </nav>
-
-  <!-- La tarjeta se dibuja siempre en 1080×1920 y se escala a la pantalla. -->
-  <div class="stage" id="stage">
-    <article class="card" id="card">
-      <header class="c-head">
-        <div>
-          <div class="c-place" id="c-place">Estación meteorológica</div>
-          <div class="c-date" id="c-date">—</div>
-        </div>
-        <div class="c-live"><span class="dot"></span><span id="c-age">en vivo</span></div>
-      </header>
-
-      <section class="c-hero">
-        <div class="c-temp"><span id="v-temp">—</span><span class="deg">°</span></div>
-        <div class="c-feels">Sensación <b id="v-feels">—</b></div>
-        <div class="c-minmax">
-          <span>Máx <b id="v-max">—</b></span>
-          <span>Mín <b id="v-min">—</b></span>
-        </div>
-      </section>
-
-      <section class="c-chart">
-        <div class="c-chart-title">Temperatura · últimas 24 h</div>
-        <div id="chart-temp" class="chart"></div>
-      </section>
-
-      <section class="c-grid">
-        <div class="tile"><div class="t-label">Lluvia hoy</div><div class="t-val"><span id="v-rain">—</span><small>mm</small></div><div class="t-sub" id="v-rain-sub">&nbsp;</div></div>
-        <div class="tile"><div class="t-label">Humedad</div><div class="t-val"><span id="v-hum">—</span><small>%</small></div><div class="t-sub" id="v-dew">&nbsp;</div></div>
-        <div class="tile"><div class="t-label">Viento</div><div class="t-val"><span id="v-wind">—</span><small>km/h</small></div><div class="t-sub" id="v-wind-sub">&nbsp;</div></div>
-        <div class="tile"><div class="t-label">Presión</div><div class="t-val"><span id="v-press">—</span><small>hPa</small></div><div class="t-sub" id="v-press-sub">&nbsp;</div></div>
-        <div class="tile"><div class="t-label">Índice UV</div><div class="t-val"><span id="v-uv">—</span></div><div class="t-sub" id="v-uv-sub">&nbsp;</div></div>
-        <div class="tile"><div class="t-label">Lluvia anual</div><div class="t-val"><span id="v-year">—</span><small>mm</small></div><div class="t-sub" id="v-year-sub">&nbsp;</div></div>
-      </section>
-
-      <footer class="c-foot">franciscomaccio.github.io/Lluvias</footer>
-    </article>
-  </div>
-
-  <p class="status" id="status" role="status"></p>
-</main>
-
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
-<script src="config.js"></script>
-<script src="estacion.js"></script>
-</body>
+<body><a href="./">La estación ahora está en la página de inicio.</a></body>
 </html>
