@@ -38,6 +38,74 @@
     return 'Extremo';
   }
 
+  // ---------- Estado del clima (fondo e ícono) ----------
+  let LAT = -31.47, LON = -64.36; // Malagueño; se reemplaza por el perfil
+
+  // Elevación del sol en grados (aproximación NOAA, suficiente para día/noche).
+  function sunElevation(date) {
+    const rad = Math.PI / 180;
+    const d = (date.getTime() / 86400000) - 10957.5; // días desde J2000
+    const g = (357.529 + 0.98560028 * d) * rad;
+    const q = 280.459 + 0.98564736 * d;
+    const L = (q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * rad;
+    const e = (23.439 - 0.00000036 * d) * rad;
+    const dec = Math.asin(Math.sin(e) * Math.sin(L));
+    const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)) / rad;
+    const gmst = (18.697374558 + 24.06570982441908 * d) % 24;
+    const ha = ((gmst * 15 + LON - ra) % 360) * rad;
+    return Math.asin(Math.sin(LAT * rad) * Math.sin(dec) + Math.cos(LAT * rad) * Math.cos(dec) * Math.cos(ha)) / rad;
+  }
+
+  // sol | parcial | nublado | lluvia | noche
+  function weatherState() {
+    const last = readings[readings.length - 1];
+    if (!last) return null;
+    if (Number(last.rain_rate_mmh) > 0) return 'lluvia';
+    const at = new Date(last.observed_at);
+    const elev = sunElevation(at);
+    if (elev < 3) return 'noche';
+    // Radiación medida vs. la esperada con cielo despejado (promedio de las últimas 3 lecturas).
+    const recent = readings.slice(-3).filter(r => isNum(r.solar_wm2));
+    if (!recent.length) return 'sol';
+    const solar = recent.reduce((a, r) => a + Number(r.solar_wm2), 0) / recent.length;
+    const clear = 1000 * Math.pow(Math.sin(elev * Math.PI / 180), 1.15) * 0.82;
+    const ratio = solar / Math.max(40, clear);
+    if (ratio > 0.65) return 'sol';
+    if (ratio > 0.35) return 'parcial';
+    return 'nublado';
+  }
+
+  const CLOUD_PATH = 'M28 74h46a16 16 0 0 0 1-32 22 22 0 0 0-42-6 18 18 0 0 0-5 38z';
+  const sunSvg = (cx, cy, r, ray) => '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="#ffc94a"/>' +
+    [0, 45, 90, 135, 180, 225, 270, 315].map(a => '<line x1="' + cx + '" y1="' + (cy - r - ray - 6) + '" x2="' + cx + '" y2="' + (cy - r - 6) +
+      '" stroke="#ffc94a" stroke-width="5" stroke-linecap="round" transform="rotate(' + a + ' ' + cx + ' ' + cy + ')"/>').join('');
+  const WX = {
+    sol: { label: 'Soleado', svg: sunSvg(50, 50, 20, 10) },
+    parcial: { label: 'Parcialmente nublado', svg: sunSvg(62, 36, 15, 7) + '<path d="' + CLOUD_PATH + '" fill="#dfe8ee" transform="translate(-8,10) scale(.92)"/>' },
+    nublado: { label: 'Nublado', svg: '<path d="' + CLOUD_PATH + '" fill="#dfe8ee"/>' },
+    lluvia: { label: 'Lluvia', svg: '<path d="' + CLOUD_PATH + '" fill="#c9d6df" transform="translate(0,-12)"/>' +
+      [[34, 72], [50, 76], [66, 72]].map(([x, y]) => '<line x1="' + x + '" y1="' + y + '" x2="' + (x - 5) + '" y2="' + (y + 14) + '" stroke="#7cc4ec" stroke-width="5" stroke-linecap="round"/>').join('') },
+    noche: { label: 'Noche', svg: '<path d="M62 18a32 32 0 1 0 22 52A26 26 0 0 1 62 18z" fill="#e8eef7"/>' },
+  };
+  const LAYERS = {
+    sol: '<div class="glow"></div>',
+    parcial: '<div class="glow dim"></div><div class="cl c1"></div><div class="cl c3"></div>',
+    nublado: '<div class="cl c1"></div><div class="cl c2"></div><div class="cl c3"></div>',
+    lluvia: '<div class="streaks"></div><div class="cl c1"></div><div class="cl c2"></div>',
+    noche: '<div class="stars"></div><div class="moonglow"></div>',
+  };
+  let shownState = null;
+  function applyWeather() {
+    const st = weatherState();
+    if (!st || st === shownState) return;
+    shownState = st;
+    WX_STATES.forEach(k => card.classList.toggle('wx-' + k, k === st));
+    $('wx-layer').innerHTML = LAYERS[st];
+    $('wx-icon').innerHTML = '<svg viewBox="0 0 100 100" role="img" aria-label="' + WX[st].label + '">' + WX[st].svg + '</svg>' +
+      '<div class="wx-label">' + WX[st].label + '</div>';
+  }
+  const WX_STATES = Object.keys(WX);
+
   // ---------- Datos ----------
   let readings = []; // últimas 24 h, ascendente
   let yearRain = null; // { total, days, month, byMonth[12] }
@@ -56,10 +124,11 @@
   }
 
   async function loadYearRain() {
-    const { data: profiles } = await client.from('profiles').select('id, location_label, is_default');
+    const { data: profiles } = await client.from('profiles').select('id, location_label, is_default, lat, lon');
     const def = (profiles || []).find(p => p.is_default) || (profiles || [])[0];
     if (!def) return;
     if (def.location_label) $('c-place').textContent = def.location_label;
+    if (isNum(def.lat) && isNum(def.lon)) { LAT = Number(def.lat); LON = Number(def.lon); }
     const today = dayKey(new Date());
     const year = today.slice(0, 4);
     const { data } = await client
@@ -150,7 +219,7 @@
       },
     },
     {
-      key: 'presion', label: 'Presión', unit: 'hPa', col: 'pressure_hpa', dec: 0, heroDec: 1,
+      key: 'presion', label: 'Presión', unit: 'hPa', col: 'pressure_hpa', dec: 0,
       tileSub: () => pressureTrend(),
       line1: () => pressureTrend() || '&nbsp;',
       line2: () => minMax('pressure_hpa', 1, ''),
@@ -210,6 +279,7 @@
     const len = mainText.length + (m.deg ? 0 : Math.ceil(m.unit.length / 2));
     main.classList.toggle('mid', len >= 5 && len < 7);
     main.classList.toggle('small', len >= 7);
+    applyWeather();
     $('v-line1').innerHTML = m.line1(last);
     $('v-line2').innerHTML = m.line2(last);
 
@@ -243,7 +313,7 @@
     if (pts.length < 2) { wrap.innerHTML = ''; return; }
     const W = 912, H = 260, PAD_T = 44, PAD_B = 44;
     const u = m.deg ? '°' : (m.unit ? ' ' + m.unit : '');
-    const dec = m.heroDec ?? m.dec;
+    const dec = m.key === 'presion' ? 1 : m.dec;
     const t0 = new Date(pts[0].observed_at).getTime();
     const t1 = new Date(pts[pts.length - 1].observed_at).getTime();
     const vals = pts.map(p => Number(p[m.col]));
