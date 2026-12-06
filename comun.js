@@ -10,7 +10,8 @@
     { href: './', name: 'Estación' },
     { href: 'diques.html', name: 'Diques' },
   ];
-  const isDiques = /diques\.html$/.test(location.pathname);
+  // Cloudflare sirve diques.html como /diques, así que se mira la tarjeta y no la URL.
+  const isDiques = !!document.querySelector('.card.dams');
   const current = isDiques ? 1 : 0;
   const stage = document.getElementById('stage');
   if (!stage) return;
