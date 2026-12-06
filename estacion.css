@@ -127,3 +127,33 @@ body.story .card { border-radius: 0; }
 .wx-icon:empty { display: none; }
 .wx-icon svg { width: 260px; height: 260px; }
 .wx-label { font: 500 32px var(--font-body); color: var(--ink-soft); margin-top: -6px; }
+
+/* ---------- Puntitos de página (deslizar entre tarjetas) ---------- */
+.stage { user-select: none; -webkit-user-select: none; }
+.pager { display: flex; gap: 10px; justify-content: center; }
+.pager-dot { width: 9px; height: 9px; padding: 0; border-radius: 50%; border: 0; background: var(--ink-faint); opacity: .6; cursor: pointer; }
+.pager-dot.on { background: var(--ink); opacity: 1; width: 22px; border-radius: 999px; }
+body.story .pager { display: none; }
+
+/* ---------- Botón y cuadro de info ---------- */
+.info-btn { width: 36px; height: 36px; padding: 0; font: italic 600 17px var(--font-display); }
+dialog.info { width: min(440px, calc(100vw - 32px)); background: #12222d; color: var(--ink); border: 1px solid var(--line);
+  border-radius: 20px; padding: 24px 24px 20px; font-family: var(--font-body); }
+dialog.info::backdrop { background: rgba(4, 10, 14, .65); backdrop-filter: blur(3px); }
+dialog.info h2 { font: 600 22px var(--font-display); margin: 0 0 16px; }
+dialog.info dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; font-size: 14px; line-height: 1.45; }
+dialog.info dt { color: var(--ink-faint); text-transform: uppercase; letter-spacing: .06em; font-size: 11px; padding-top: 3px; }
+dialog.info dd { margin: 0; color: var(--ink-soft); }
+dialog.info a { color: var(--accent); }
+.info-copy { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font: 400 12px var(--font-mono); color: var(--ink-faint); }
+.info-close { position: absolute; top: 12px; right: 14px; background: none; border: 0; color: var(--ink-soft); font-size: 26px; line-height: 1; cursor: pointer; }
+
+/* Celulares angostos: los botones no se cortan; los links pasan arriba si no entran. */
+.tbtn { white-space: nowrap; }
+.toolbar { flex-wrap: wrap; row-gap: 10px; }
+.toolbar-actions { margin-left: auto; }
+@media (max-width: 440px) {
+  .toolbar-links { gap: 14px; }
+  .tbtn { padding: 7px 12px; font-size: 13px; }
+  .info-btn { width: 32px; height: 32px; padding: 0; }
+}
