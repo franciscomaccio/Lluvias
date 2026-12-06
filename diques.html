@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="estacion.css?v=202612061900">
-<link rel="stylesheet" href="diques.css?v=202612061900">
+<link rel="stylesheet" href="estacion.css?v=202612061930">
+<link rel="stylesheet" href="diques.css?v=202612061930">
 </head>
 <body>
 <main class="wrap">
@@ -39,7 +39,7 @@
 
       <section class="d-hero">
         <div>
-          <div class="c-hero-label">Llenado promedio</div>
+          <div class="c-hero-label" id="h-label">Llenado promedio</div>
           <div class="d-main"><span id="v-avg">—</span><span class="unit">%</span></div>
         </div>
         <div class="d-hero-side">
@@ -48,6 +48,12 @@
         </div>
       </section>
 
+      <section class="c-chart d-chart" id="chart-sec" hidden>
+        <div class="c-chart-title" id="chart-title">&nbsp;</div>
+        <div id="chart" class="chart"></div>
+      </section>
+
+      <!-- Tocá un dique para ver su evolución en el año; tocalo de nuevo para volver. -->
       <section class="d-grid" id="grid"></section>
 
       <footer class="d-foot">
@@ -63,6 +69,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
 <script src="config.js?v=5bde630"></script>
-<script src="diques.js?v=202612061900"></script>
+<script src="diques.js?v=202612061930"></script>
 </body>
 </html>

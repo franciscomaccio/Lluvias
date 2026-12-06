@@ -25,3 +25,18 @@
 .d-sub.spill, .d-sub.spill b { color: #9fe0ff; }
 
 .d-foot { margin-top: 36px; text-align: center; font: 400 23px/1.6 var(--font-mono); color: var(--ink-faint); }
+
+/* Tarjetas tocables y dique elegido */
+.d-tile { font: inherit; color: inherit; text-align: left; cursor: pointer; transition: background .15s, border-color .15s; }
+.d-tile:hover { background: rgba(255, 255, 255, 0.09); border-color: rgba(255, 255, 255, 0.18); }
+.d-tile:focus-visible { outline: 4px solid var(--accent); outline-offset: 4px; }
+.d-tile.on { background: rgba(124, 196, 236, 0.16); border-color: rgba(124, 196, 236, 0.55); }
+.card.picked .d-grid { grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.card.picked .d-tile { padding: 22px 22px 18px; border-radius: 26px; }
+.card.picked .t-label { font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.d-pct.sm { font-size: 76px; margin-top: 6px; }
+.d-pct.sm small { font-size: 32px; }
+.d-chart { margin-top: 0; }
+.d-chart .chart { height: 600px; }
+.d-empty { color: var(--ink-faint); font-size: 28px; padding-top: 240px; text-align: center; }
+.card.picked .c-hero-label { font: 600 40px var(--font-body); color: var(--ink); text-transform: none; letter-spacing: -0.01em; }
