@@ -130,7 +130,7 @@
       const high = [...live].sort((a, b) => b.over - a.over)[0];
       // Solo se nombra un río si el cambio es apreciable.
       $('v-l1').innerHTML = riser && riser.d6 >= MOV_M ? 'Sube más <b>' + esc(riser.river) + ' ' + cm(riser.d6) + '</b>' : 'Ninguno sube';
-      $('v-l2').innerHTML = high && high.over >= 0.1 ? 'Más alto <b>' + esc(high.river) + ' ' + cm(high.over) + '</b>' : 'Todos cerca de lo normal';
+      $('v-l2').innerHTML = high && high.over >= 0.1 ? 'Más alto <b>' + esc(high.river) + ' ' + cm(high.over) + '</b>' : 'Niveles normales';
     }
 
     $('grid').innerHTML = rivers.map((r, i) => {
@@ -143,20 +143,20 @@
       }
       const arrow = r.d6 >= MOV_M ? '▲ ' : r.d6 <= -MOV_M ? '▼ ' : '';
       return head +
-        '<div class="d-top"><div class="t-label">' + esc(r.river) + '</div><span class="r-chip">' + STATE_TXT[r.state] + '</span></div>' +
+        '<div class="t-label">' + esc(r.river) + '</div>' +
         '<div class="r-place">' + esc(r.place) + '</div>' +
-        '<div class="d-mid"><div class="r-lvl">' + fmt(r.last.v, 2) + '<small>m</small></div>' + spark(r, i) + '</div>' +
-        '<div class="d-sub">' + (r.state === 'stale' ? 'Último dato ' + ago(Date.now() - r.last.t)
-          : arrow + '<b>' + cm(r.d6) + '</b> en 6 h · normal ' + fmt(r.base, 2)) + '</div>' +
+        '<div class="r-lvl">' + fmt(r.last.v, 2) + '<small>m</small></div>' + spark(r, i) +
+        '<div class="r-state">' + (r.state === 'stale' ? 'Sin datos · ' + ago(Date.now() - r.last.t)
+          : '<b>' + STATE_TXT[r.state] + '</b> · ' + arrow + cm(r.d6) + ' en 6 h') + '</div>' +
         '</button>';
     }).join('');
     $('foot-note').textContent = sel ? 'Punteado: altura normal (mediana de 30 días)'
-      : 'Crecida: más de ' + fmt(CRECIDA_M * 100) + ' cm sobre lo normal de los últimos 30 días';
+      : 'Curvas: 48 h · crecida: +' + fmt(CRECIDA_M * 100) + ' cm sobre lo normal';
   }
 
   // Mini curva de las últimas 48 h.
   function spark(r, uid) {
-    const W = 200, H = 110, t1 = r.last.t, t0 = t1 - 48 * 3600000;
+    const W = 240, H = 62, t1 = r.last.t, t0 = t1 - 48 * 3600000;
     const pts = r.data.filter(p => p.t >= t0);
     if (pts.length < 2) return '';
     let lo = Math.min(...pts.map(p => p.v), r.base), hi = Math.max(...pts.map(p => p.v), r.base);
@@ -166,7 +166,7 @@
     const line = pts.map((p, i) => (i ? 'L' : 'M') + x(p.t).toFixed(1) + ' ' + y(p.v).toFixed(1)).join(' ');
     const area = line + ' L' + W + ' ' + H + ' L' + x(pts[0].t).toFixed(1) + ' ' + H + ' Z';
     const yb = y(r.base).toFixed(1);
-    return '<svg class="r-spark" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">' +
+    return '<svg class="r-spark" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">' +
       '<defs><linearGradient id="sg' + uid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".35"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>' +
       '<line x1="0" y1="' + yb + '" x2="' + W + '" y2="' + yb + '" stroke="rgba(255,255,255,.25)" stroke-width="2" stroke-dasharray="5 6"/>' +
       '<path d="' + area + '" fill="url(#sg' + uid + ')"/>' +
