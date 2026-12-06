@@ -613,7 +613,9 @@ svg.chart { width: 100%; height: auto; overflow: visible; }
 /* Dam levels */
 .dams-card, .dam-history-card, .totals-card, .quote-card, .history-card { margin-bottom: 16px; }
 .dams-updated { font-size: 0.78rem; color: var(--ink-soft); }
-.dams-updated-row { text-align: right; margin-bottom: 12px; }
+.dams-updated-row { display: flex; justify-content: flex-end; align-items: baseline; gap: 16px; margin-bottom: 12px; }
+.dams-story-link { font-size: 0.78rem; color: var(--accent); text-decoration: none; }
+.dams-story-link:hover { text-decoration: underline; }
 .dam-history-controls { margin-bottom: 16px; }
 .history-year-row { text-align: right; margin-bottom: 12px; }
 .data-table td.num.diff-up { color: var(--success); }

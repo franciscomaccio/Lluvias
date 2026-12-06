@@ -1,0 +1,137 @@
+// Comportamiento compartido por las tarjetas (Estación, Diques, Ríos e Incendios):
+// deslizar para pasar de una a otra, puntitos de página y botón de info.
+(() => {
+  'use strict';
+
+  const VERSION = '1.8';
+  const VERSION_DATE = '6 de diciembre de 2026';
+
+  const PAGES = [
+    { href: './', name: 'Estación' },
+    { href: 'diques.html', name: 'Diques', card: 'dams' },
+    { href: 'rios.html', name: 'Ríos', card: 'rivers' },
+    { href: 'incendios.html', name: 'Incendios', card: 'fires' },
+  ];
+  // Cloudflare sirve diques.html como /diques, así que se mira la tarjeta y no la URL.
+  const found = PAGES.findIndex(p => p.card && document.querySelector('.card.' + p.card));
+  const current = found < 0 ? 0 : found;
+  const stage = document.getElementById('stage');
+  if (!stage) return;
+
+  // ---------- Puntitos de página ----------
+  const dots = document.createElement('nav');
+  dots.className = 'pager';
+  dots.setAttribute('aria-label', 'Tarjetas');
+  dots.innerHTML = PAGES.map((p, i) =>
+    '<button type="button" class="pager-dot' + (i === current ? ' on' : '') + '" data-i="' + i + '" aria-label="' + p.name + '"' +
+    (i === current ? ' aria-current="page"' : '') + '></button>').join('');
+  stage.insertAdjacentElement('afterend', dots);
+  dots.addEventListener('click', (e) => {
+    const b = e.target.closest('.pager-dot');
+    if (b && +b.dataset.i !== current) go(+b.dataset.i);
+  });
+
+  // ---------- Navegación con animación ----------
+  function go(i, fromDrag) {
+    if (i < 0 || i >= PAGES.length || i === current) { snapBack(); return; }
+    const dir = i > current ? -1 : 1; // la tarjeta sale hacia la izquierda si avanzamos
+    sessionStorage.setItem('cardEnter', dir < 0 ? 'right' : 'left');
+    stage.style.transition = 'transform .22s ease-in, opacity .22s ease-in';
+    stage.style.transform = 'translateX(' + (dir * 110) + '%)';
+    stage.style.opacity = '0';
+    const keep = document.body.classList.contains('story') ? '?historia' : '';
+    setTimeout(() => { location.href = PAGES[i].href + keep; }, fromDrag ? 180 : 200);
+  }
+  function snapBack() {
+    stage.style.transition = 'transform .2s ease-out';
+    stage.style.transform = '';
+  }
+
+  // Al llegar desde un deslizamiento, la tarjeta entra desde el costado.
+  const enter = sessionStorage.getItem('cardEnter');
+  if (enter) {
+    sessionStorage.removeItem('cardEnter');
+    stage.style.transform = 'translateX(' + (enter === 'right' ? 60 : -60) + '%)';
+    stage.style.opacity = '0';
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      stage.style.transition = 'transform .28s ease-out, opacity .28s ease-out';
+      stage.style.transform = '';
+      stage.style.opacity = '';
+    }));
+  }
+
+  // ---------- Deslizar con el dedo o el mouse ----------
+  let start = null, dragging = false;
+  stage.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('.chart')) return; // en el gráfico el dedo recorre los valores
+    start = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    dragging = false;
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!start || e.pointerId !== start.id) return;
+    const dx = e.clientX - start.x, dy = e.clientY - start.y;
+    if (!dragging) {
+      if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.3) return;
+      dragging = true;
+      stage.setPointerCapture(e.pointerId);
+      stage.style.transition = 'none';
+    }
+    // Resistencia si no hay tarjeta hacia ese lado.
+    const edge = (dx > 0 && current === 0) || (dx < 0 && current === PAGES.length - 1);
+    stage.style.transform = 'translateX(' + (edge ? dx / 4 : dx) + 'px)';
+  });
+  function end(e) {
+    if (!start || e.pointerId !== start.id) return;
+    const dx = e.clientX - start.x;
+    const wasDragging = dragging;
+    start = null; dragging = false;
+    if (!wasDragging) return;
+    const w = stage.getBoundingClientRect().width;
+    if (Math.abs(dx) > Math.min(90, w * 0.22)) go(current + (dx < 0 ? 1 : -1), true);
+    else snapBack();
+    // Que el gesto no cuente como toque sobre una tarjeta.
+    const block = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+    stage.addEventListener('click', block, { capture: true, once: true });
+    setTimeout(() => stage.removeEventListener('click', block, { capture: true }), 50);
+  }
+  stage.addEventListener('pointerup', end);
+  stage.addEventListener('pointercancel', (e) => { if (start && e.pointerId === start.id) { start = null; dragging = false; snapBack(); } });
+  stage.style.touchAction = 'pan-y';
+  // Evita que el navegador arrastre imágenes o seleccione texto con el mouse.
+  stage.addEventListener('dragstart', (e) => e.preventDefault());
+
+  document.addEventListener('keydown', (e) => {
+    if (e.target.closest('input, select, textarea, dialog[open]')) return;
+    if (e.key === 'ArrowRight') go(current + 1);
+    if (e.key === 'ArrowLeft') go(current - 1);
+  });
+
+  // ---------- Botón de info ----------
+  const actions = document.querySelector('.toolbar-actions');
+  const infoBtn = document.createElement('button');
+  infoBtn.type = 'button';
+  infoBtn.className = 'tbtn info-btn';
+  infoBtn.setAttribute('aria-label', 'Información y créditos');
+  infoBtn.textContent = 'i';
+  actions.prepend(infoBtn);
+
+  const dlg = document.createElement('dialog');
+  dlg.className = 'info';
+  dlg.innerHTML =
+    '<form method="dialog"><button class="info-close" aria-label="Cerrar">×</button></form>' +
+    '<h2>Acerca de</h2>' +
+    '<dl>' +
+    '<dt>Desarrollo</dt><dd>Francisco Macció</dd>' +
+    '<dt>Clima</dt><dd>Datos relevados por mi estación meteorológica, ubicada en Malagueño, Córdoba, Argentina.</dd>' +
+    '<dt>Estación</dt><dd>Equipo y plataforma de datos de <a href="https://www.ecowitt.com/" target="_blank" rel="noopener">Ecowitt</a>.</dd>' +
+    '<dt>Diques</dt><dd>Niveles obtenidos de <a href="https://www.diquesdecordoba.com.ar/" target="_blank" rel="noopener">diquesdecordoba.com.ar</a> (APRHI Córdoba).</dd>' +
+    '<dt>Ríos</dt><dd>Alturas de la Red Hidrológica Nacional, publicadas por el <a href="https://alerta.ina.gob.ar/" target="_blank" rel="noopener">INA</a> (Sistema de Información y Alerta Hidrológico).</dd>' +
+    '<dt>Incendios</dt><dd>Peligro estimado con el índice FWI canadiense, calculado con datos de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). No es el índice oficial: ver el del <a href="https://www.smn.gob.ar/" target="_blank" rel="noopener">SMN</a>. Focos de calor de <a href="https://firms.modaps.eosdis.nasa.gov/" target="_blank" rel="noopener">NASA FIRMS</a> (VIIRS).</dd>' +
+    '<dt>Versión</dt><dd>' + VERSION + ' · ' + VERSION_DATE + '</dd>' +
+    '</dl>' +
+    '<p class="info-copy">© 2026 Francisco Macció</p>';
+  document.body.appendChild(dlg);
+  infoBtn.addEventListener('click', () => dlg.showModal());
+  // Tocar fuera del cuadro lo cierra.
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+})();

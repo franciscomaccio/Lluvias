@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ríos de Córdoba · Historia</title>
+<meta name="theme-color" content="#0f1b24">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8A%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="estacion.css?v=202612062200">
+<link rel="stylesheet" href="diques.css?v=202612062200">
+<link rel="stylesheet" href="rios.css?v=202612062200">
+</head>
+<body>
+<main class="wrap">
+  <nav class="toolbar">
+    <div class="toolbar-links">
+      <a href="./" class="tlink">Estación</a>
+      <a href="pluviometro.html" class="tlink">Pluviómetro</a>
+    </div>
+    <div class="toolbar-actions">
+      <button type="button" id="mode-btn" class="tbtn">Modo historia</button>
+      <button type="button" id="share-btn" class="tbtn primary">Compartir</button>
+    </div>
+  </nav>
+
+  <!-- La tarjeta se dibuja siempre en 1080×1920 y se escala a la pantalla. -->
+  <div class="stage" id="stage">
+    <article class="card rivers" id="card">
+      <div class="wx-layer" aria-hidden="true"><div class="water-glow"></div><div class="river-flow"></div></div>
+      <header class="c-head">
+        <div>
+          <div class="c-place">Ríos de Córdoba</div>
+          <div class="c-date" id="c-date">—</div>
+        </div>
+        <div class="c-live" id="c-upd"><span class="dot"></span><span id="c-age">—</span></div>
+      </header>
+
+      <section class="d-hero r-hero">
+        <div>
+          <div class="c-hero-label" id="h-label">Estado de los ríos</div>
+          <div class="r-main" id="v-state">—</div>
+        </div>
+        <div class="d-hero-side">
+          <div class="c-line" id="v-l1">&nbsp;</div>
+          <div class="c-line" id="v-l2">&nbsp;</div>
+        </div>
+      </section>
+
+      <section class="c-chart d-chart" id="chart-sec" hidden>
+        <div class="c-chart-title" id="chart-title">&nbsp;</div>
+        <div id="chart" class="chart"></div>
+      </section>
+
+      <!-- Tocá un río para ver su altura en los últimos 30 días; tocalo de nuevo para volver. -->
+      <section class="d-grid r-grid" id="grid"></section>
+
+      <footer class="d-foot">
+        <div id="foot-note"></div>
+        <div>Fuente: INA · Red Hidrológica Nacional · climatejas.pages.dev</div>
+      </footer>
+    </article>
+  </div>
+
+  <p class="status" id="status" role="status"></p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
+<script src="config.js?v=5bde630"></script>
+<script src="rios.js?v=202612062200"></script>
+<script src="comun.js?v=202612062200"></script>
+</body>
+</html>
