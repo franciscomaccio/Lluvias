@@ -2,7 +2,7 @@
 -- Se aplica después de desplegar la función y cargar los secretos.
 -- La clave es la anon key pública (la misma de config.js).
 create extension if not exists pg_cron;
-create extension if not exists pg_net;
+create extension if not exists pg_net with schema extensions;
 
 select cron.schedule(
   'ecowitt-sync',
