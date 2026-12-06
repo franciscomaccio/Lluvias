@@ -176,6 +176,8 @@ svg { display: block; }
   max-width: 46ch;
 }
 .primary-cta {
+  text-decoration: none;
+  box-sizing: border-box;
   width: auto;
   display: inline-flex;
   align-items: center;
