@@ -158,7 +158,39 @@
       '<path d="' + area + '" fill="url(#gin)"/>' +
       '<path d="' + dIn + '" class="l-in"/>' +
       label(pin[iMax], true) + (iMin !== iMax ? label(pin[iMin], false) : '') +
-      '</svg>';
+      '<line class="xh" x1="0" x2="0" y1="0" y2="' + H + '" stroke="rgba(255,255,255,.4)" stroke-width="2" visibility="hidden"/>' +
+      '<circle class="xp" r="9" fill="#f2b880" stroke="#14110f" stroke-width="4" visibility="hidden"/>' +
+      '</svg><div class="tip" hidden></div>';
+
+    // Al tocar o pasar el mouse: línea vertical con la hora, adentro y afuera en ese momento.
+    const svg = wrap.querySelector('svg');
+    const xh = wrap.querySelector('.xh');
+    const xp = wrap.querySelector('.xp');
+    const tip = wrap.querySelector('.tip');
+    const tIn = pin.map(p => new Date(p.observed_at).getTime());
+    const tOut = pout.map(p => new Date(p.observed_at).getTime());
+    const nearest = (arr, t) => {
+      let best = -1;
+      arr.forEach((v, i) => { if (best < 0 || Math.abs(v - t) < Math.abs(arr[best] - t)) best = i; });
+      return best;
+    };
+    function show(e) {
+      const r = svg.getBoundingClientRect();
+      const fx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+      const i = nearest(tIn, t0 + fx * (t1 - t0));
+      const px = x(tIn[i]), py = y(Number(pin[i].temp_c));
+      xh.setAttribute('x1', px); xh.setAttribute('x2', px); xh.setAttribute('visibility', 'visible');
+      xp.setAttribute('cx', px); xp.setAttribute('cy', py); xp.setAttribute('visibility', 'visible');
+      const j = nearest(tOut, tIn[i]);
+      const o = j >= 0 && Math.abs(tOut[j] - tIn[i]) < 15 * 60000 ? pout[j] : null;
+      tip.hidden = false;
+      tip.style.left = Math.min(88, Math.max(12, px / W * 100)) + '%';
+      tip.textContent = timeLabel(new Date(tIn[i])) + ' · adentro ' + fmt(pin[i].temp_c, 1) + '°' +
+        (o ? ' · afuera ' + fmt(o.temp_c, 1) + '°' : '');
+    }
+    svg.addEventListener('pointerdown', show);
+    svg.addEventListener('pointermove', show);
+    svg.addEventListener('pointerleave', () => { xh.setAttribute('visibility', 'hidden'); xp.setAttribute('visibility', 'hidden'); tip.hidden = true; });
   }
 
   // ---------- Modo historia ----------
