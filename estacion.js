@@ -203,7 +203,33 @@
   }
 
   // ---------- Datos ----------
-  let readings = []; // últimas 24 h, ascendente
+  let readings = []; // últimas 24 h, ascendente (historial cada 5 min + lo último al minuto)
+  let latest = null;  // fila de station_latest: se actualiza cada minuto
+
+  // Suma una lectura (o reemplaza la de la misma hora) y descarta lo de hace más de 24 h.
+  function addReading(r) {
+    if (!r || !r.observed_at) return;
+    const t = new Date(r.observed_at).getTime();
+    readings = readings.filter(x => new Date(x.observed_at).getTime() !== t);
+    readings.push(r);
+    readings.sort((a, b) => new Date(a.observed_at) - new Date(b.observed_at));
+    const cutoff = Date.now() - 24 * 3600 * 1000;
+    readings = readings.filter(x => new Date(x.observed_at).getTime() >= cutoff);
+  }
+
+  function applyLatest(r) {
+    if (!r || !r.observed_at) return;
+    if (latest && new Date(r.observed_at) < new Date(latest.observed_at)) return;
+    latest = r;
+    addReading(r);
+    render();
+  }
+
+  // Lo último (una sola fila). Si la tabla todavía no existe, no pasa nada.
+  async function loadLatest() {
+    const { data, error } = await client.from('station_latest').select('*').eq('id', 1).maybeSingle();
+    if (!error && data) applyLatest(data);
+  }
   let yearRain = null; // { total, days, month, byMonth[12] }
 
   async function loadReadings() {
@@ -216,6 +242,7 @@
       .limit(1000);
     if (error) { setStatus('No se pudieron cargar los datos de la estación.'); return; }
     readings = data || [];
+    if (latest) addReading(latest);
     render();
   }
 
@@ -253,10 +280,11 @@
   client
     .channel('station_readings_live')
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'station_readings' }, (payload) => {
-      readings.push(payload.new);
-      const cutoff = Date.now() - 24 * 3600 * 1000;
-      readings = readings.filter(r => new Date(r.observed_at).getTime() >= cutoff);
+      addReading(payload.new);
       render();
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'station_latest' }, (payload) => {
+      applyLatest(payload.new);
     })
     .subscribe();
 
@@ -543,7 +571,9 @@
   // ---------- Inicio ----------
   render();
   loadReadings();
+  loadLatest();
   loadYearRain();
   setInterval(render, 60 * 1000);           // refresca "hace cuánto"
-  setInterval(loadReadings, 5 * 60 * 1000); // por si se corta el tiempo real
+  setInterval(loadLatest, 60 * 1000);       // lo último, por si se corta el tiempo real
+  setInterval(loadReadings, 5 * 60 * 1000); // historial, ídem
 })();
