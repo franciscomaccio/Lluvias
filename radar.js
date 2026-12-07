@@ -5,7 +5,6 @@
   'use strict';
 
   const TZ = 'America/Argentina/Cordoba';
-  const HOME = { name: 'Malagueño', lon: -64.36, lat: -31.46 };
   const CITIES = [
     { name: 'Córdoba', lon: -64.18, lat: -31.41, right: true },
     { name: 'Jesús María', lon: -64.10, lat: -30.98, right: true },
@@ -24,7 +23,8 @@
   // Para probar con lluvia en otro lugar: radar.html?centro=-27.5,-58.9
   const qc = new URLSearchParams(location.search).get('centro');
   const CENTER = qc && /^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(qc)
-    ? { lat: +qc.split(',')[0], lon: +qc.split(',')[1] } : HOME;
+    ? { name: 'Prueba', lat: +qc.split(',')[0], lon: +qc.split(',')[1] } : null;
+  const HOME = CENTER || { name: 'Malagueño', lon: -64.36, lat: -31.46 };
 
   // ---------- Escalado de la tarjeta 1080×1920 ----------
   const stage = $('stage');
@@ -43,10 +43,10 @@
   const WORLD = 256 * 2 ** Z;
   const wx = (lon) => (lon + 180) / 360 * WORLD;
   const wy = (lat) => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * WORLD;
-  const OX = wx(CENTER.lon) - HALF, OY = wy(CENTER.lat) - HALF;
+  const OX = wx(HOME.lon) - HALF, OY = wy(HOME.lat) - HALF;
   const px = (lon) => wx(lon) - OX;
   const py = (lat) => wy(lat) - OY;
-  const KM_PX = 156543.03 * Math.cos(CENTER.lat * Math.PI / 180) / 2 ** Z / 1000; // km por píxel
+  const KM_PX = 156543.03 * Math.cos(HOME.lat * Math.PI / 180) / 2 ** Z / 1000; // km por píxel
   const HX = px(HOME.lon), HY = py(HOME.lat);
   const RADIUS_KM = Math.floor(HALF * KM_PX / 10) * 10;
 
@@ -166,7 +166,13 @@
   let radarHost = '';
   let radarError = false;
 
+  let radarBusy = false;
   async function loadRadar() {
+    if (radarBusy) return;
+    radarBusy = true;
+    try { await loadRadarFrames(); } finally { radarBusy = false; }
+  }
+  async function loadRadarFrames() {
     let list;
     try {
       const j = await fetch('https://api.rainviewer.com/public/weather-maps.json', { cache: 'no-store' }).then(r => r.json());
@@ -178,24 +184,27 @@
       render();
       return;
     }
-    const keep = [];
-    for (const f of list) {
+    // Se cargan primero los cuadros más nuevos, y se muestra cada uno apenas está listo.
+    const keep = frames.filter(fr => list.some(f => f.time * 1000 === fr.time));
+    if (keep.length !== frames.length) { frames = keep.slice(); shown = Math.max(0, frames.length - 1); }
+    for (const f of list.slice().reverse()) {
       const t = f.time * 1000;
-      let fr = frames.find(x => x.time === t);
-      if (!fr) {
+      if (frames.some(x => x.time === t)) continue;
+      {
         const c = newCanvas();
         const n = await drawTiles(c.getContext('2d'), 7, (x, y) => radarHost + f.path + '/512/7/' + x + '/' + y + '/2/1_1.png');
         if (!n) continue;
         let stats;
         try { stats = radarStats(c); } catch (e) { stats = { nearest: null, max30: 0, max80: 0, atHome: 0 }; }
-        fr = { time: t, canvas: c, stats };
+        const isNewest = !frames.length || t > frames[frames.length - 1].time;
+        frames.push({ time: t, canvas: c, stats });
+        frames.sort((a, b) => a.time - b.time);
+        if (isNewest) shown = frames.length - 1;
+        else if (frames[shown] && frames[shown].time > t) shown++;
+        buildBar();
+        render();
       }
-      keep.push(fr);
     }
-    const wasAtEnd = !frames.length || shown >= frames.length - 1;
-    frames = keep.sort((a, b) => a.time - b.time);
-    if (wasAtEnd || shown >= frames.length) shown = Math.max(0, frames.length - 1);
-    buildBar();
     render();
   }
 
@@ -225,8 +234,13 @@
     const d = im.data;
     const f = span / img.width;
     for (let k = 0, p = 0; k < d.length; k += 4, p++) {
-      const T = tempOf.get((d[k] << 16) | (d[k + 1] << 8) | d[k + 2]);
-      if (T === undefined || T > -8 || d[k + 3] === 0) { d[k + 3] = 0; continue; }
+      if (d[k + 3] === 0) continue;
+      // Los grises son la escala de -30 °C a +57 °C (la paleta de NASA repite algunos grises
+      // en los topes de -73 a -80 °C, pero es raro y así se evita confundir el suelo con nubes).
+      const T = (d[k] === d[k + 1] && d[k + 1] === d[k + 2])
+        ? 57.65 - 0.3846 * d[k]
+        : (tempOf.get((d[k] << 16) | (d[k + 1] << 8) | d[k + 2]) ?? -50);
+      if (T > -8) { d[k + 3] = 0; continue; }
       const a = Math.min(1, (-8 - T) / 42);
       let r = 228, g = 234, b = 244;
       if (T < -48) { const m = Math.min(1, (-48 - T) / 25); r -= 48 * m; g -= 70 * m; b += 11 * m; }
