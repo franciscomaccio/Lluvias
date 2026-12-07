@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Historial del clima - Tejas</title>
+<meta name="theme-color" content="#0a131a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%88%3C/text%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Clima Tejas">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="historial.css?v=202612072100">
+</head>
+<body>
+<main class="h-wrap">
+  <header class="h-top">
+    <a href="./" class="h-ib" aria-label="Volver a la Estación" title="Estación en vivo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <h1>Historial</h1>
+  </header>
+
+  <div class="h-seg" id="seg" role="tablist" aria-label="Período">
+    <button type="button" data-m="dia" role="tab">Día</button>
+    <button type="button" data-m="mes" role="tab">Mes</button>
+    <button type="button" data-m="anio" role="tab">Año</button>
+    <button type="button" data-m="todo" role="tab">Todo</button>
+  </div>
+
+  <div class="h-nav">
+    <button type="button" class="h-arrow" id="prev" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <label class="h-title" id="title-wrap"><span id="title">—</span><input type="date" id="pick" aria-label="Elegir fecha"></label>
+    <button type="button" class="h-arrow" id="next" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+
+  <div class="h-chips" id="chips" role="tablist" aria-label="Variable"></div>
+
+  <section class="h-tiles" id="tiles"></section>
+
+  <section class="h-card">
+    <div class="h-card-head"><h3 id="chart-title">&nbsp;</h3><span id="chart-action"></span></div>
+    <div class="h-chart" id="chart"></div>
+    <p class="h-hint" id="chart-hint"></p>
+  </section>
+
+  <section class="h-card" id="cum-card" hidden>
+    <h3>Lluvia acumulada en el año</h3>
+    <div class="h-chart" id="cum"></div>
+    <div class="h-legend" id="cum-legend"></div>
+  </section>
+
+  <section class="h-card" id="rain-card" hidden>
+    <h3 id="rain-title">Lluvias registradas</h3>
+    <div id="rain-list"></div>
+  </section>
+
+  <section class="h-card" id="counts-card" hidden>
+    <h3 id="counts-title">Días del período</h3>
+    <div id="counts"></div>
+  </section>
+
+  <section class="h-card">
+    <h3 id="records-title">Récords de la estación</h3>
+    <div id="records"></div>
+  </section>
+
+  <p class="h-status" id="status"></p>
+  <p class="h-foot">Datos de afuera de la estación Ecowitt, guardados cada 10 minutos · climatejas.pages.dev</p>
+</main>
+<div class="h-modal-bg" id="modal-bg" hidden>
+  <form class="h-modal" id="rain-form" autocomplete="off">
+    <h2 id="modal-title">Registrar lluvia</h2>
+    <label class="h-field"><span>Fecha</span><input type="date" id="f-date" required></label>
+    <label class="h-field"><span>Milímetros</span><input type="number" id="f-mm" min="0" step="0.1" inputmode="decimal" required></label>
+    <label class="h-field"><span>Nota (opcional)</span><input type="text" id="f-note" maxlength="140" placeholder="granizo, tormenta, llovizna…"></label>
+    <p class="h-err" id="f-err" hidden></p>
+    <div class="h-modal-actions">
+      <button type="button" class="h-btn danger" id="f-del" hidden>Borrar</button>
+      <span class="sp"></span>
+      <button type="button" class="h-btn" id="f-cancel">Cancelar</button>
+      <button type="submit" class="h-btn primary" id="f-save">Guardar</button>
+    </div>
+  </form>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js?v=5bde630"></script>
+<script src="historial.js?v=202612072100"></script>
+<script src="pwa.js?v=202612070100"></script>
+</body>
+</html>
