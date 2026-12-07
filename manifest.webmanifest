@@ -1,7 +1,7 @@
 {
   "name": "Clima en vivo - Tejas",
   "short_name": "Clima Tejas",
-  "description": "Estación meteorológica en vivo, diques, ríos e incendios de Córdoba.",
+  "description": "Estación meteorológica en vivo, radar, diques, ríos e incendios de Córdoba.",
   "lang": "es-AR",
   "id": "./",
   "start_url": "./",
