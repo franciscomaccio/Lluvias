@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Widget Clima Tejas</string>
+    <string name="widget_name">Clima Tejas</string>
+    <string name="widget_desc">Temperatura, humedad, viento y lluvia de la estación, cada 15 minutos.</string>
+    <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://climatejas.pages.dev\"}}, {\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://franciscomaccio.github.io\"}}]</string>
+</resources>
