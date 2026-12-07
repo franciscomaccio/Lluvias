@@ -55,12 +55,6 @@ body.story .card { border-radius: 0; }
   border: 1px solid var(--line); border-radius: 999px; padding: 12px 24px; }
 .dot { width: 16px; height: 16px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 6px rgba(79, 209, 139, .18); }
 .c-live.stale .dot { background: var(--ink-faint); box-shadow: none; }
-.c-head-r { display: flex; flex-direction: column; align-items: flex-end; gap: 14px; }
-.c-in { display: flex; align-items: center; gap: 12px; font: 500 28px var(--font-mono); color: var(--ink-soft);
-  border: 1px dashed var(--line); border-radius: 999px; padding: 10px 22px; }
-.c-in[hidden] { display: none; }
-.c-in svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.c-in b { color: var(--ink); font-weight: 600; }
 
 .c-hero { margin-top: 84px; }
 .c-hero-label { font-size: 28px; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .08em; }
