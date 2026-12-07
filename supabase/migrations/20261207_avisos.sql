@@ -15,6 +15,7 @@ create table if not exists push_subscriptions (
 );
 
 -- Estado de los avisos (para mandar cada uno una sola vez por evento).
+-- La fila 'vapid' guarda las claves de Web Push; la crea la función y solo la lee la service role.
 create table if not exists alert_state (
   id         text primary key,
   data       jsonb not null default '{}',
