@@ -29,6 +29,11 @@ Deno.serve(async (req: Request) => {
   const mac = m.slice(1).join(":").toUpperCase();
   const creds = { mac, app_key, api_key };
 
+  const db = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const { data: prev } = await db.from("stations").select("*").eq("owner", user.id).maybeSingle();
+  // La estación principal (Tejas) usa los secretos de ecowitt-sync, no se carga por acá.
+  if (prev?.builtin) return json({ ok: false, error: "Tu cuenta ya tiene la estación principal." }, 400);
+
   // Prueba real: si Ecowitt no devuelve datos con esas claves, no se guarda.
   const live = await ecowitt("real_time", creds);
   if (!live.ok) return json({ ok: false, error: live.error + ". Revisá las claves y la MAC." }, 400);
@@ -38,8 +43,6 @@ Deno.serve(async (req: Request) => {
   const lat = Number(d.latitude), lon = Number(d.longitude);
   const hasLoc = Number.isFinite(lat) && Number.isFinite(lon) && (lat !== 0 || lon !== 0);
 
-  const db = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-  const { data: prev } = await db.from("stations").select("*").eq("owner", user.id).maybeSingle();
   const name = String(body.name ?? "").trim().slice(0, 60) || prev?.name || String(d.name ?? "").trim().slice(0, 60) || "Mi estación";
   const row = {
     owner: user.id,
