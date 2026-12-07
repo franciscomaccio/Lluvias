@@ -1,13 +1,14 @@
-// Comportamiento compartido por las tarjetas (Estación, Diques, Ríos e Incendios):
+// Comportamiento compartido por las tarjetas (Estación, Radar, Diques, Ríos e Incendios):
 // deslizar para pasar de una a otra, puntitos de página y botón de info.
 (() => {
   'use strict';
 
-  const VERSION = '1.9';
+  const VERSION = '1.10';
   const VERSION_DATE = '6 de diciembre de 2026';
 
   const PAGES = [
     { href: './', name: 'Estación' },
+    { href: 'radar.html', name: 'Radar', card: 'radar' },
     { href: 'diques.html', name: 'Diques', card: 'dams' },
     { href: 'rios.html', name: 'Ríos', card: 'rivers' },
     { href: 'incendios.html', name: 'Incendios', card: 'fires' },
@@ -124,6 +125,7 @@
     '<dt>Desarrollo</dt><dd>Francisco Macció</dd>' +
     '<dt>Clima</dt><dd>Datos relevados por mi estación meteorológica, ubicada en Malagueño, Córdoba, Argentina.</dd>' +
     '<dt>Estación</dt><dd>Equipo y plataforma de datos de <a href="https://www.ecowitt.com/" target="_blank" rel="noopener">Ecowitt</a>.</dd>' +
+    '<dt>Radar</dt><dd>Lluvia del radar del <a href="https://www.smn.gob.ar/" target="_blank" rel="noopener">SMN</a> publicada por <a href="https://www.rainviewer.com/" target="_blank" rel="noopener">RainViewer</a>. Nubes del satélite GOES-19 (<a href="https://www.earthdata.nasa.gov/gibs" target="_blank" rel="noopener">NASA GIBS</a>). Mapa © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a> © OpenStreetMap. El granizo es una estimación propia con el radar y el pronóstico de Open-Meteo, no un dato medido.</dd>' +
     '<dt>Diques</dt><dd>Niveles obtenidos de <a href="https://www.diquesdecordoba.com.ar/" target="_blank" rel="noopener">diquesdecordoba.com.ar</a> (APRHI Córdoba).</dd>' +
     '<dt>Ríos</dt><dd>Alturas de la Red Hidrológica Nacional, publicadas por el <a href="https://alerta.ina.gob.ar/" target="_blank" rel="noopener">INA</a> (Sistema de Información y Alerta Hidrológico).</dd>' +
     '<dt>Incendios</dt><dd>Peligro estimado con el índice FWI canadiense, calculado con datos de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). No es el índice oficial: ver el del <a href="https://www.smn.gob.ar/" target="_blank" rel="noopener">SMN</a>. Focos de calor de <a href="https://firms.modaps.eosdis.nasa.gov/" target="_blank" rel="noopener">NASA FIRMS</a> (VIIRS).</dd>' +
