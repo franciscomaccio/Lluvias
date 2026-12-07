@@ -7,6 +7,7 @@
   const STALE_MIN = 20;
   const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   const $ = (id) => document.getElementById(id);
+  if (window.ClimaAvisos) window.ClimaAvisos.init(client);
 
   // ---------- Escalado de la tarjeta 1080×1920 ----------
   const stage = $('stage');
