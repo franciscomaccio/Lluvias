@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="estacion.css?v=202612070100">
+<link rel="stylesheet" href="estacion.css?v=202612070200">
 </head>
 <body>
 <main class="wrap">
@@ -48,6 +48,16 @@
         <div class="c-line" id="v-line2">&nbsp;</div>
       </section>
 
+      <!-- Pronóstico corto con los datos de la estación. Tocarlo explica el cálculo. -->
+      <button type="button" class="c-fc" id="fc" aria-haspopup="dialog" aria-label="Pronóstico de las próximas horas: ver cómo se calculó">
+        <span class="fc-icon" id="fc-icon" aria-hidden="true"></span>
+        <span class="fc-body">
+          <span class="fc-label">Próximas horas · estimación</span>
+          <span class="fc-text" id="fc-text">Calculando…</span>
+        </span>
+        <span class="fc-more" aria-hidden="true">?</span>
+      </button>
+
       <section class="c-chart">
         <div class="c-chart-title" id="chart-title">Últimas 24 h</div>
         <div id="chart" class="chart"></div>
@@ -66,7 +76,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
 <script src="config.js?v=5bde630"></script>
-<script src="estacion.js?v=202612070130"></script>
+<script src="pronostico.js?v=202612070200"></script>
+<script src="estacion.js?v=202612070200"></script>
 <script src="comun.js?v=202612070300"></script>
 <script src="pwa.js?v=202612070100"></script>
 </body>

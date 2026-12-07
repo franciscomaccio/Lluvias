@@ -106,6 +106,102 @@
   }
   const WX_STATES = Object.keys(WX);
 
+  // ---------- Pronóstico corto (pronostico.js) ----------
+  const FC_ICON = Object.assign({}, Object.fromEntries(Object.entries(WX).map(([k, v]) => [k, v.svg])), {
+    tormenta: '<path d="' + CLOUD_PATH + '" fill="#aab8c3" transform="translate(0,-12)"/>' +
+      '<path d="M54 60 40 82h10l-6 16 18-24H52l6-14z" fill="#ffc94a"/>',
+    nocheParcial: '<path d="M66 12a24 24 0 1 0 18 38A20 20 0 0 1 66 12z" fill="#e8eef7"/>' +
+      '<path d="' + CLOUD_PATH + '" fill="#dfe8ee" transform="translate(-8,10) scale(.92)"/>',
+  });
+  let fc = null;
+  function renderForecast() {
+    fc = window.pronosticoCorto ? window.pronosticoCorto(readings, { lon: LON }) : null;
+    const box = $('fc');
+    if (!fc) { box.hidden = true; return; }
+    box.hidden = false;
+    if (fc.pending) {
+      $('fc-icon').innerHTML = '';
+      $('fc-text').textContent = 'Hacen falta 3 h de datos';
+      return;
+    }
+    // De noche, el sol se cambia por la luna.
+    const night = sunElevation(fc.at) < 3;
+    const icon = night && fc.icon === 'sol' ? 'noche' : night && fc.icon === 'parcial' ? 'nocheParcial' : fc.icon;
+    $('fc-icon').innerHTML = '<svg viewBox="0 0 100 100">' + FC_ICON[icon] + '</svg>';
+    $('fc-text').textContent = fc.text;
+    if (fcDlg.open) fillForecastDialog();
+  }
+
+  // Modal que explica, con los datos reales, cómo salió el pronóstico.
+  const fcDlg = document.createElement('dialog');
+  fcDlg.className = 'info fc-dlg';
+  document.body.appendChild(fcDlg);
+  fcDlg.addEventListener('click', (e) => { if (e.target === fcDlg || e.target.closest('.info-close')) fcDlg.close(); });
+  $('fc').addEventListener('click', () => { fillForecastDialog(); fcDlg.showModal(); });
+
+  const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const sign = (v, d = 1) => (v > 0 ? '+' : v < 0 ? '−' : '') + fmt(Math.abs(v), d);
+  const hpa = (v, d = 1) => b(fmt(v, d) + ' hPa');
+  function fillForecastDialog() {
+    let html = '<button class="info-close" type="button" aria-label="Cerrar">×</button>' +
+      '<h2>¿Cómo se calcula el pronóstico?</h2>';
+    if (!fc || fc.pending) {
+      html += '<p class="fc-p">El pronóstico compara la presión de ahora con la de hace 3 horas. ' +
+        'Todavía no hay 3 horas de lecturas, así que hay que esperar un poco.</p>';
+      fcDlg.innerHTML = html;
+      return;
+    }
+    const tr = { sube: 'sube', baja: 'baja', estable: 'está estable' }[fc.trend];
+    const steps = [];
+    steps.push(['La presión del aire',
+      'Es el peso del aire sobre nosotros. Cuando baja, suele venir mal tiempo; cuando sube, suele mejorar. ' +
+      'A las ' + b(timeLabel(fc.at)) + ' la estación mide ' + hpa(fc.pNow) + ' y a las ' + b(timeLabel(fc.pastAt)) + ' medía ' +
+      hpa(fc.pPast) + ': cambió ' + b(sign(fc.pNow - fc.pPast) + ' hPa') + '.']);
+    steps.push(['La "marea" de la presión',
+      'Todos los días la presión sube y baja sola, un poco, dos veces: es más alta cerca de las 11 y las 23 y más baja cerca de las 5 y las 17. ' +
+      'Entre esas dos horas se esperaba un cambio de ' + b(sign(fc.tideChange) + ' hPa') + ' solo por eso. ' +
+      'Descontándolo, el cambio real en 3 h es ' + b(sign(fc.change) + ' hPa') + ', así que la presión ' + b(tr) +
+      ' <span class="fc-note">(se toma como cambio si supera 1,6 hPa).</span>']);
+    steps.push(['Lo normal para esta época',
+      'El método se inventó en Inglaterra, donde la presión normal es 1013 hPa. Acá en ' + MES[fc.at.getMonth()] + ' lo normal ronda los ' +
+      hpa(fc.normal, 0) + ', así que para comparar se ' + (fc.normalAdj >= 0 ? 'suman ' : 'restan ') + b(fmt(Math.abs(fc.normalAdj), 1) + ' hPa') + '.']);
+    steps.push(['El viento',
+      fc.windDir
+        ? 'En la última hora sopló en promedio a ' + b(fmt(fc.windSpeed) + ' km/h') + ' del ' + b(fc.windDir) + '. ' +
+          'Acá el viento del norte trae aire cálido y húmedo, que suele llegar antes de un frente; el del sur llega después y despeja. ' +
+          'Por eso el viento suma o resta a la presión: esta vez ' + b(sign(fc.windAdj) + ' hPa') + '.'
+        : 'En la última hora el viento estuvo casi calmo' + (isNum(fc.windSpeed) ? ' (' + b(fmt(fc.windSpeed) + ' km/h') + ' en promedio)' : '') +
+          ', así que no se tuvo en cuenta.']);
+    steps.push(['La época del año',
+      fc.seasonAdj
+        ? 'Es verano: los cambios de presión pesan más, porque traen tormentas o despejan rápido. Se ' +
+          (fc.seasonAdj > 0 ? 'suman ' : 'restan ') + b(fmt(Math.abs(fc.seasonAdj), 0) + ' hPa') + '.'
+        : fc.summer ? 'Es verano, pero como la presión está estable no se corrige nada.'
+          : 'No es verano, así que no se corrige nada.']);
+    steps.push(['La humedad',
+      'Ahora hay ' + b(fmt(fc.hum) + '%') + ' de humedad. ' +
+      (fc.humAdj ? 'Con el aire tan cargado de agua, la lluvia es más probable: se restan ' + b(fmt(Math.abs(fc.humAdj), 0) + ' hPa') + '.'
+        : 'Recién con más de 90% (o 80% si la presión baja) se inclina el resultado hacia lluvia, así que no cambia nada.')]);
+
+    // Escala de 950 a 1050 hPa con la presión medida y la ajustada.
+    const pos = (v) => Math.min(100, Math.max(0, (v - 950) / 100 * 100)).toFixed(1) + '%';
+    const scale = '<div class="fc-scale"><div class="fc-bar"></div>' +
+      '<span class="fc-mark med" style="left:' + pos(fc.pNow) + '"></span>' +
+      '<span class="fc-mark adj" style="left:' + pos(fc.adjusted) + '"></span></div>' +
+      '<div class="fc-scale-labels"><span>950 · tormenta</span><span>1050 · buen tiempo</span></div>' +
+      '<div class="fc-legend"><span><i class="med"></i>medida ' + fmt(fc.pNow, 1) + '</span><span><i class="adj"></i>con ajustes ' + fmt(fc.adjusted, 1) + '</span></div>';
+
+    html += '<p class="fc-p">Se usa el <b>método Zambretti</b>, una regla inventada en 1915 para los barómetros de las casas, adaptada a nuestro hemisferio. ' +
+      'Estos son los datos de tu estación que entraron en la cuenta:</p><ol class="fc-steps">' +
+      steps.map(([t, d]) => '<li><b class="fc-step-t">' + t + '</b><span>' + d + '</span></li>').join('') + '</ol>' +
+      '<h3 class="fc-h3">Resultado</h3>' + scale +
+      '<p class="fc-p">Con la presión ajustada en ' + hpa(fc.adjusted) + ' y la presión que ' + b(tr) +
+      ', la tabla de Zambretti da la letra ' + b(fc.letter) + ': <b class="fc-res">' + fc.text + '</b>.</p>' +
+      '<p class="fc-p fc-note">Vale para las próximas 6 a 12 horas y es una estimación simple con una sola estación: puede fallar. ' +
+      'Para algo oficial, mirá el pronóstico del <a href="https://www.smn.gob.ar/" target="_blank" rel="noopener">SMN</a>.</p>';
+    fcDlg.innerHTML = html;
+  }
+
   // ---------- Datos ----------
   let readings = []; // últimas 24 h, ascendente
   let yearRain = null; // { total, days, month, byMonth[12] }
@@ -280,6 +376,7 @@
     main.classList.toggle('mid', len >= 5 && len < 7);
     main.classList.toggle('small', len >= 7);
     applyWeather();
+    renderForecast();
     $('v-line1').innerHTML = m.line1(last);
     $('v-line2').innerHTML = m.line2(last);
 
