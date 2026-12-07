@@ -5,6 +5,10 @@
   const STALE_MIN = 20; // sin lecturas nuevas en este lapso, se marca como desactualizado
   const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   const $ = (id) => document.getElementById(id);
+  // Estación elegida en Configuración (estaciones.js). Vacío = la de Tejas, como siempre.
+  let STATION = null;
+  try { STATION = localStorage.getItem('climaEstacion') || null; } catch (e) { /* sin localStorage */ }
+  const volverATejas = () => { try { localStorage.removeItem('climaEstacion'); } catch (e) { /* nada */ } location.reload(); };
 
   // ---------- Escalado de la tarjeta 1080×1920 ----------
   const stage = $('stage');
@@ -227,16 +231,18 @@
 
   // Lo último (una sola fila). Si la tabla todavía no existe, no pasa nada.
   async function loadLatest() {
-    const { data, error } = await client.from('station_latest').select('*').eq('id', 1).maybeSingle();
+    const { data, error } = STATION
+      ? await client.from('station_live').select('*').eq('station_id', STATION).maybeSingle()
+      : await client.from('station_latest').select('*').eq('id', 1).maybeSingle();
     if (!error && data) applyLatest(data);
   }
   let yearRain = null; // { total, days, month, byMonth[12] }
 
   async function loadReadings() {
     const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
-    const { data, error } = await client
-      .from('station_readings')
-      .select('*')
+    let q = client.from(STATION ? 'station_history' : 'station_readings').select('*');
+    if (STATION) q = q.eq('station_id', STATION);
+    const { data, error } = await q
       .gte('observed_at', since)
       .order('observed_at', { ascending: true })
       .limit(1000);
@@ -247,6 +253,17 @@
   }
 
   async function loadYearRain() {
+    if (STATION) {
+      // Otra estación: nombre y ubicación de la tabla stations; la lluvia del año sale de la
+      // propia estación (rain_yearly_mm), sin el detalle por mes del pluviómetro.
+      const { data: st, error } = await client.from('stations').select('name, location_label, lat, lon').eq('id', STATION).maybeSingle();
+      if (!error && !st) { volverATejas(); return; } // ya no se ve (privada o borrada)
+      if (st) {
+        $('c-place').textContent = st.name;
+        if (isNum(st.lat) && isNum(st.lon)) { LAT = Number(st.lat); LON = Number(st.lon); }
+      }
+      return;
+    }
     const { data: profiles } = await client.from('profiles').select('id, location_label, is_default, lat, lon');
     const def = (profiles || []).find(p => p.is_default) || (profiles || [])[0];
     if (!def) return;
@@ -277,16 +294,25 @@
   if (window.ClimaPrivado) window.ClimaPrivado.watch(client);
   if (window.ClimaAvisos) window.ClimaAvisos.init(client);
 
-  client
-    .channel('station_readings_live')
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'station_readings' }, (payload) => {
-      addReading(payload.new);
-      render();
-    })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'station_latest' }, (payload) => {
-      applyLatest(payload.new);
-    })
-    .subscribe();
+  if (STATION) {
+    client
+      .channel('station_live_' + STATION)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'station_live', filter: 'station_id=eq.' + STATION }, (payload) => {
+        applyLatest(payload.new);
+      })
+      .subscribe();
+  } else {
+    client
+      .channel('station_readings_live')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'station_readings' }, (payload) => {
+        addReading(payload.new);
+        render();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'station_latest' }, (payload) => {
+        applyLatest(payload.new);
+      })
+      .subscribe();
+  }
 
   // Mín/máx de una columna en las lecturas de hoy.
   function todayRange(col) {
