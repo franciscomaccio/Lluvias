@@ -6,10 +6,14 @@
 <title>Incendios en Córdoba · Historia</title>
 <meta name="theme-color" content="#0f1b24">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%94%A5%3C/text%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Clima Tejas">
+<meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="estacion.css?v=202612070000">
+<link rel="stylesheet" href="estacion.css?v=202612070100">
 <link rel="stylesheet" href="diques.css?v=202612062200">
 <link rel="stylesheet" href="incendios.css?v=202612062200">
 </head>
@@ -17,11 +21,11 @@
 <main class="wrap">
   <nav class="toolbar">
     <div class="toolbar-links">
-      <a href="./" class="tlink">Estación</a>
+      <a href="./" class="tbtn icon-btn" aria-label="Estación" title="Estación"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0z"/><circle cx="12" cy="17.5" r="1.6" class="fill"/><path d="M12 15.9V9"/></svg></a>
       <a href="pluviometro.html" class="tbtn icon-btn" aria-label="Pluviómetro" title="Pluviómetro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10M8 4v14a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V4"/><path d="M8 10h3M8 14h3"/><path d="M14 9.5c0 0 -1.6 2 -1.6 3.1a1.6 1.6 0 0 0 3.2 0c0-1.1-1.6-3.1-1.6-3.1z" class="fill"/></svg></a>
     </div>
     <div class="toolbar-actions">
-      <button type="button" id="mode-btn" class="tbtn">Modo historia</button>
+      <button type="button" id="mode-btn" class="tbtn icon-btn" aria-label="Modo historia" title="Modo historia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
       <button type="button" id="share-btn" class="tbtn primary icon-btn" aria-label="Compartir" title="Compartir"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.8l7.4-4.4M8.3 13.2l7.4 4.4"/></svg></button>
     </div>
   </nav>
@@ -81,7 +85,8 @@
 <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
 <script src="config.js?v=5bde630"></script>
 <script src="cordoba-geo.js?v=202612062200"></script>
-<script src="incendios.js?v=202612062200"></script>
-<script src="comun.js?v=202612062200"></script>
+<script src="incendios.js?v=202612070130"></script>
+<script src="comun.js?v=202612070100"></script>
+<script src="pwa.js?v=202612070100"></script>
 </body>
 </html>

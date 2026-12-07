@@ -169,3 +169,6 @@ a.icon-btn:hover { color: var(--ink); }
   .tbtn { padding: 7px 12px; font-size: 13px; }
   .info-btn, .icon-btn { width: 34px; height: 34px; padding: 0; }
 }
+
+/* Botón "Instalar como app" (lo agrega pwa.js solo si se puede instalar). */
+.install-btn { color: var(--accent); border-color: rgba(124, 196, 236, .45); }
