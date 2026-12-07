@@ -219,3 +219,24 @@ dialog.fc-dlg h2 { padding-right: 24px; }
 .fc-legend i.med { background: var(--ink-faint); }
 .fc-legend i.adj { background: #fff; }
 .fc-res { color: var(--accent) !important; }
+
+/* ---------- Compartir con foto de fondo (foto.js) ---------- */
+/* Mientras se captura: sin fondo propio y con recuadros más oscuros para que se lean sobre la foto. */
+.card.con-foto { background: transparent !important; --tile: rgba(6, 12, 18, .42); --line: rgba(255, 255, 255, .16);
+  --ink-soft: #c9d7e1; --ink-faint: #a3b6c4; }
+.card.con-foto .wx-layer { display: none; }
+dialog.foto-dlg { width: min(400px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow-y: auto; padding: 18px 18px 16px; }
+dialog.foto-dlg h2 { margin-bottom: 12px; }
+.foto-prev { position: relative; width: min(100%, calc((100vh - 270px) * 9 / 16)); margin: 0 auto; aspect-ratio: 9 / 16;
+  border-radius: 12px; overflow: hidden; background: #0a131a; }
+.foto-prev canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+.foto-prev canvas:active { cursor: grabbing; }
+.foto-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: rgba(6, 12, 18, .55); color: var(--ink-soft); font-size: 14px; }
+.foto-wait[hidden] { display: none; }
+.foto-hint { margin: 8px 0 4px; text-align: center; font-size: 12.5px; color: var(--ink-faint); }
+.foto-row { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--ink-soft); margin-top: 6px; }
+.foto-row span { width: 72px; flex: none; }
+.foto-row input { flex: 1; accent-color: var(--accent); }
+.foto-actions { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; }
+.foto-actions .tbtn { flex: 1; padding: 10px 14px; }

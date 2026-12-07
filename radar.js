@@ -487,6 +487,18 @@
   card.addEventListener('dblclick', () => { if (document.body.classList.contains('story')) setStory(false); });
   if (new URLSearchParams(location.search).has('historia')) setStory(true);
 
+  // La imagen con foto de fondo (foto.js) también muestra el último cuadro del radar.
+  window.ClimaCaptura = {
+    antes() {
+      const wasPlaying = playing;
+      setPlaying(false);
+      shown = Math.max(0, frames.length - 1);
+      paint(frames[shown]);
+      updateBar();
+      return () => setPlaying(wasPlaying);
+    },
+  };
+
   // La imagen para compartir muestra el último cuadro del radar.
   const shareBtn = $('share-btn');
   shareBtn.addEventListener('click', async () => {
