@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css?v=202612070400">
+<link rel="stylesheet" href="style.css?v=202612071100">
 </head>
 <body>
 <div class="page">
@@ -51,9 +51,24 @@
                 <input type="password" id="l-password" required autocomplete="current-password">
               </div>
               <div id="login-error" class="banner"></div>
+              <div id="login-info" class="banner banner-success"></div>
               <button type="submit" class="submit-btn">Iniciar sesión</button>
             </form>
+            <button type="button" class="link-btn" id="forgot-btn">¿Olvidaste tu contraseña?</button>
             <button type="button" class="link-btn" id="open-signup-btn">¿No tenés cuenta? Registrate</button>
+          </div>
+          <!-- Se muestra al volver desde el link del email "restablecer contraseña". -->
+          <div id="popover-recovery" hidden>
+            <h3>Nueva contraseña</h3>
+            <p class="popover-hint">Elegí una contraseña nueva para tu cuenta.</p>
+            <form id="recovery-form">
+              <div class="field">
+                <label for="r-password">Contraseña nueva</label>
+                <input type="password" id="r-password" required minlength="6" autocomplete="new-password">
+              </div>
+              <div id="recovery-error" class="banner"></div>
+              <button type="submit" class="submit-btn">Guardar contraseña</button>
+            </form>
           </div>
           <div id="popover-account" hidden>
             <h3>Tu cuenta</h3>
@@ -412,7 +427,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=202612070400"></script>
+<script src="app.js?v=202612071100"></script>
 <script src="pwa.js?v=202612070100"></script>
 </body>
 </html>

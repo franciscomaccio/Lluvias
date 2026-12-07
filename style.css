@@ -817,6 +817,14 @@ svg.chart { width: 100%; height: auto; overflow: visible; }
 }
 /* Forms (shared: modal + popover) */
 form .field { margin-bottom: 14px; }
+/* Ojito para ver la contraseña */
+.pw-wrap { position: relative; }
+form .pw-wrap input { padding-right: 46px; }
+.pw-eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  width: 38px; height: 38px; display: grid; place-items: center;
+  background: none; border: none; color: var(--ink-faint); cursor: pointer; border-radius: 8px; }
+.pw-eye:hover, .pw-eye[aria-pressed="true"] { color: var(--ink); }
+.pw-eye svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 form label {
   display: block;
   font-size: 0.78rem;

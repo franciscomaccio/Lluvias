@@ -138,6 +138,12 @@
     loginError: document.getElementById('login-error'),
     logoutBtn: document.getElementById('logout-btn'),
     openSignupBtn: document.getElementById('open-signup-btn'),
+    loginInfo: document.getElementById('login-info'),
+    forgotBtn: document.getElementById('forgot-btn'),
+    popoverRecovery: document.getElementById('popover-recovery'),
+    recoveryForm: document.getElementById('recovery-form'),
+    rPassword: document.getElementById('r-password'),
+    recoveryError: document.getElementById('recovery-error'),
 
     signupBackdrop: document.getElementById('signup-modal-backdrop'),
     signupClose: document.getElementById('signup-modal-close'),
@@ -1092,9 +1098,15 @@
 
 
   // ---------- Avatar popover ----------
+  let recovering = false; // volvió desde el link de "restablecer contraseña"
   function openPopover() {
     el.popover.hidden = false;
-    if (currentSession) {
+    el.popoverRecovery.hidden = !recovering;
+    if (recovering) {
+      el.popoverLogin.hidden = true;
+      el.popoverAccount.hidden = true;
+      el.rPassword.focus();
+    } else if (currentSession) {
       el.popoverLogin.hidden = true;
       el.popoverAccount.hidden = false;
       el.popoverEmail.textContent = currentSession.user.email;
@@ -1131,6 +1143,78 @@
     el.lPassword.value = '';
     closePopover();
   });
+  // ---------- Olvidé mi contraseña ----------
+  el.forgotBtn.addEventListener('click', async () => {
+    el.loginError.classList.remove('show');
+    el.loginInfo.classList.remove('show');
+    const email = el.lEmail.value.trim();
+    if (!email || !el.lEmail.checkValidity()) {
+      el.loginError.textContent = 'Escribí tu email arriba y volvé a tocar "¿Olvidaste tu contraseña?".';
+      el.loginError.classList.add('show');
+      el.lEmail.focus();
+      return;
+    }
+    el.forgotBtn.disabled = true;
+    const { error } = await client.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.href.split('#')[0].split('?')[0],
+    });
+    el.forgotBtn.disabled = false;
+    if (error) {
+      el.loginError.textContent = /rate|seconds/i.test(error.message)
+        ? 'Ya se mandó un email hace poco. Esperá unos minutos y probá de nuevo.'
+        : 'No se pudo mandar el email. Probá de nuevo.';
+      el.loginError.classList.add('show');
+      return;
+    }
+    el.loginInfo.textContent = 'Listo: si ese email tiene cuenta, te llega un link para elegir una contraseña nueva.';
+    el.loginInfo.classList.add('show');
+  });
+
+  el.recoveryForm.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    el.recoveryError.classList.remove('show');
+    const { error } = await client.auth.updateUser({ password: el.rPassword.value });
+    if (error) {
+      el.recoveryError.textContent = /different|same/i.test(error.message)
+        ? 'Tiene que ser distinta de la anterior.'
+        : 'No se pudo guardar. Pedí un link nuevo y probá otra vez.';
+      el.recoveryError.classList.add('show');
+      return;
+    }
+    recovering = false;
+    el.recoveryForm.reset();
+    closePopover();
+  });
+
+  // ---------- Ojito para ver la contraseña ----------
+  const EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const EYE_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+  document.querySelectorAll('input[type="password"]').forEach((input) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'pw-wrap';
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pw-eye';
+    const setShown = (on) => {
+      input.type = on ? 'text' : 'password';
+      btn.innerHTML = on ? EYE_OFF : EYE;
+      btn.setAttribute('aria-pressed', String(on));
+      btn.setAttribute('aria-label', on ? 'Ocultar contraseña' : 'Mostrar contraseña');
+      btn.title = btn.getAttribute('aria-label');
+    };
+    setShown(false);
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation(); // el ícono se reemplaza: si sube el click, el popover cree que fue afuera y se cierra
+      setShown(input.type === 'password');
+      input.focus();
+    });
+    // Al enviar el formulario vuelve a ocultarse.
+    if (input.form) input.form.addEventListener('submit', () => setShown(false));
+    wrap.appendChild(btn);
+  });
+
   el.logoutBtn.addEventListener('click', async () => {
     await client.auth.signOut();
     closePopover();
@@ -1144,7 +1228,10 @@
     updateWriteAccess();
   }
   client.auth.getSession().then(({ data }) => applyAuthState(data.session));
-  client.auth.onAuthStateChange((_event, session) => applyAuthState(session));
+  client.auth.onAuthStateChange((event, session) => {
+    applyAuthState(session);
+    if (event === 'PASSWORD_RECOVERY') { recovering = true; openPopover(); }
+  });
 
   // ---------- Contador de visitas ----------
   const VISIT_SESSION_FLAG = 'pluviometro_visit_counted';

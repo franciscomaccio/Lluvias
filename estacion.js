@@ -245,6 +245,30 @@
     render();
   }
 
+  // ---------- Adentro (privado) ----------
+  // indoor_readings tiene RLS: solo devuelve filas a usuarios habilitados.
+  // Sin sesión, o con una cuenta no habilitada, no se muestra nada.
+  async function loadIndoor() {
+    const box = $('c-in');
+    const { data: { session } } = await client.auth.getSession();
+    if (!session) { box.hidden = true; return; }
+    const { data } = await client
+      .from('indoor_readings')
+      .select('observed_at, temp_c, humidity')
+      .order('observed_at', { ascending: false })
+      .limit(1);
+    const r = data && data[0];
+    if (!r || (Date.now() - new Date(r.observed_at).getTime()) > 6 * 3600 * 1000) { box.hidden = true; return; }
+    const parts = [];
+    if (isNum(r.temp_c)) parts.push('<b>' + fmt(r.temp_c, 1) + '°</b>');
+    if (isNum(r.humidity)) parts.push(fmt(r.humidity) + ' %');
+    $('c-in-val').innerHTML = 'Adentro ' + parts.join(' · ');
+    box.hidden = !parts.length;
+  }
+  client.auth.onAuthStateChange((event) => {
+    if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') loadIndoor();
+  });
+
   client
     .channel('station_readings_live')
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'station_readings' }, (payload) => {
@@ -252,6 +276,7 @@
       const cutoff = Date.now() - 24 * 3600 * 1000;
       readings = readings.filter(r => new Date(r.observed_at).getTime() >= cutoff);
       render();
+      loadIndoor();
     })
     .subscribe();
 
@@ -514,6 +539,7 @@
       const blob = await window.htmlToImage.toBlob(card, {
         width: 1080, height: 1920, pixelRatio: 1,
         style: { transform: 'none', borderRadius: '0' },
+        filter: (node) => node.id !== 'c-in', // lo de adentro es privado: no sale en la imagen
       });
       const file = new File([blob], 'estacion-' + dayKey(new Date()) + '.png', { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -540,5 +566,7 @@
   loadReadings();
   loadYearRain();
   setInterval(render, 60 * 1000);           // refresca "hace cuánto"
+  loadIndoor();
   setInterval(loadReadings, 5 * 60 * 1000); // por si se corta el tiempo real
+  setInterval(loadIndoor, 5 * 60 * 1000);
 })();
