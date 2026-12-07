@@ -249,36 +249,61 @@
       // Tope más frío cerca de casa (para la estimación de granizo).
       const mx = (tx * img.width + (p % img.width) + 0.5) * f - OX - HX;
       const my = (ty * img.height + Math.floor(p / img.width) + 0.5) * f - OY - HY;
-      if (Math.sqrt(mx * mx + my * my) * KM_PX <= 50 && (satColdest === null || T < satColdest)) satColdest = T;
+      if (trackCold && Math.sqrt(mx * mx + my * my) * KM_PX <= 50 && (satColdest === null || T < satColdest)) satColdest = T;
     }
     ctx.putImageData(im, 0, 0);
     return c;
   }
 
   const isoSlot = (ms) => new Date(ms).toISOString().slice(0, 17) + '00Z';
+  // Las nubes también se animan: se guardan las fotos de las últimas 2 horas.
+  // GIBS publica cada 10 minutos con unos 30–70 minutos de atraso.
+  const SAT_N = 12;
+  let satFrames = []; // { time, canvas } ya procesados y suavizados
+  let satBusy = false, trackCold = false;
+
+  async function satFrame(t) {
+    const c = newCanvas();
+    const n = await drawTiles(c.getContext('2d'), 6, (x, y) => GIBS + isoSlot(t) + '/GoogleMapsCompatible_Level6/6/' + y + '/' + x + '.png', cloudTile);
+    if (!n) return null;
+    // El satélite viene en píxeles grandes: se suaviza para que parezcan nubes.
+    const out = newCanvas();
+    const ctx = out.getContext('2d');
+    ctx.filter = 'blur(5px)';
+    ctx.drawImage(c, 0, 0);
+    ctx.filter = 'none';
+    return { time: t, canvas: out };
+  }
+
   async function loadSat() {
+    if (satBusy) return;
+    satBusy = true;
     try {
       if (!tempOf) await loadColormap();
-      // GIBS publica cada 10 minutos con unos 40–70 minutos de atraso: se busca el último disponible.
+      // Se busca la última foto disponible.
       const cx = Math.floor((OX + HALF) / 1024), cy = Math.floor((OY + HALF) / 1024);
       let t = Math.floor(Date.now() / 600000) * 600000;
-      let found = 0;
+      let latest = 0;
       for (let i = 0; i < 18 && t > satTime; i++, t -= 600000) {
-        if (await loadImg(GIBS + isoSlot(t) + '/GoogleMapsCompatible_Level6/6/' + cy + '/' + cx + '.png')) { found = t; break; }
+        if (await loadImg(GIBS + isoSlot(t) + '/GoogleMapsCompatible_Level6/6/' + cy + '/' + cx + '.png')) { latest = t; break; }
       }
-      if (!found) { render(); return; }
-      const c = newCanvas();
-      satColdest = null;
-      await drawTiles(c.getContext('2d'), 6, (x, y) => GIBS + isoSlot(found) + '/GoogleMapsCompatible_Level6/6/' + y + '/' + x + '.png', cloudTile);
-      const out = $('cv-sat').getContext('2d');
-      out.clearRect(0, 0, SIZE, SIZE);
-      // El satélite viene en píxeles grandes: se suaviza para que parezcan nubes.
-      out.filter = 'blur(5px)';
-      out.drawImage(c, 0, 0);
-      out.filter = 'none';
-      satTime = found;
+      if (!latest) return;
+      // Primero la más nueva (se ve enseguida), después las anteriores.
+      const want = [];
+      for (let i = 0; i < SAT_N; i++) want.push(latest - i * 600000);
+      satFrames = satFrames.filter(f => f.time >= want[want.length - 1]);
+      for (const wt of want) {
+        if (satFrames.some(f => f.time === wt)) continue;
+        if (wt === latest) { trackCold = true; satColdest = null; }
+        const fr = await satFrame(wt);
+        trackCold = false;
+        if (!fr) continue;
+        satFrames.push(fr);
+        satFrames.sort((x, y) => x.time - y.time);
+        if (wt === latest) { satTime = latest; render(); }
+      }
     } catch (e) { /* sin nubes: el radar sigue funcionando */ }
-    render();
+    finally { satBusy = false; render(); }
   }
 
   // ---------- Pronóstico (Open-Meteo) ----------
@@ -382,11 +407,26 @@
   }
 
   const rctx = $('cv-radar').getContext('2d');
+  const sctx = $('cv-sat').getContext('2d');
   function paint(a, b, mix) {
     rctx.clearRect(0, 0, SIZE, SIZE);
     if (a) { rctx.globalAlpha = 0.92 * (b ? 1 - mix : 1); rctx.drawImage(a.canvas, 0, 0); }
     if (b && mix > 0) { rctx.globalAlpha = 0.92 * mix; rctx.drawImage(b.canvas, 0, 0); }
     rctx.globalAlpha = 1;
+    paintSat(a ? frames.indexOf(a) + (b ? mix : 0) : 0);
+  }
+  // Las nubes avanzan junto con el radar: el primer cuadro del radar muestra la foto
+  // más vieja del satélite y el último, la más nueva (el satélite viene más atrasado).
+  function paintSat(pos) {
+    sctx.clearRect(0, 0, SIZE, SIZE);
+    const n = satFrames.length;
+    if (!n) return;
+    const q = frames.length > 1 ? Math.max(0, Math.min(1, pos / (frames.length - 1))) * (n - 1) : n - 1;
+    const i = Math.floor(q), m = q - i;
+    sctx.globalAlpha = m > 0 && satFrames[i + 1] ? 1 - m : 1;
+    sctx.drawImage(satFrames[i].canvas, 0, 0);
+    if (m > 0 && satFrames[i + 1]) { sctx.globalAlpha = m; sctx.drawImage(satFrames[i + 1].canvas, 0, 0); }
+    sctx.globalAlpha = 1;
   }
 
   const HOLD = 650, FADE = 550, HOLD_LAST = 2200;
