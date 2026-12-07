@@ -130,6 +130,10 @@ body.story .card { border-radius: 0; }
 
 /* ---------- Puntitos de página (deslizar entre tarjetas) ---------- */
 .stage { user-select: none; -webkit-user-select: none; }
+/* Mientras carga la página la tarjeta no se ve (la muestra comun.js ya escalada). */
+html.cargando .stage { opacity: 0; }
+html.cargando.entra-right .stage { transform: translateX(60%); }
+html.cargando.entra-left .stage { transform: translateX(-60%); }
 .pager { display: flex; gap: 10px; justify-content: center; }
 .pager-dot { width: 9px; height: 9px; padding: 0; border-radius: 50%; border: 0; background: var(--ink-faint); opacity: .6; cursor: pointer; }
 .pager-dot.on { background: var(--ink); opacity: 1; width: 22px; border-radius: 999px; }
