@@ -240,11 +240,11 @@
       const T = (d[k] === d[k + 1] && d[k + 1] === d[k + 2])
         ? 57.65 - 0.3846 * d[k]
         : (tempOf.get((d[k] << 16) | (d[k + 1] << 8) | d[k + 2]) ?? -50);
-      if (T > -8) { d[k + 3] = 0; continue; }
-      const a = Math.min(1, (-8 - T) / 42);
+      if (T > -12) { d[k + 3] = 0; continue; }
+      const a = Math.min(1, (-12 - T) / 45);
       let r = 228, g = 234, b = 244;
       if (T < -48) { const m = Math.min(1, (-48 - T) / 25); r -= 48 * m; g -= 70 * m; b += 11 * m; }
-      d[k] = r; d[k + 1] = g; d[k + 2] = b; d[k + 3] = Math.round(a * 200);
+      d[k] = r; d[k + 1] = g; d[k + 2] = b; d[k + 3] = Math.round(a * 150);
       // Tope más frío cerca de casa (para la estimación de granizo).
       const mx = (tx * img.width + (p % img.width) + 0.5) * f - OX - HX;
       const my = (ty * img.height + Math.floor(p / img.width) + 0.5) * f - OY - HY;
