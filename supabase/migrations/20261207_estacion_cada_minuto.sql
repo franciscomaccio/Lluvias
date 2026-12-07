@@ -1,5 +1,5 @@
 -- Estación cada minuto: lo último se muestra al minuto, pero el historial
--- (station_readings) se sigue guardando cada 5 minutos para que la base no crezca.
+-- (station_readings) se guarda cada 10 minutos para que la base no crezca.
 --
 -- station_latest tiene UNA sola fila que ecowitt-sync pisa en cada corrida.
 -- Así, por más seguido que corra, esta tabla no crece nunca.

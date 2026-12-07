@@ -75,7 +75,7 @@ El pluviómetro (historial manual, gráficos, diques) está en `pluviometro.html
 
 - `supabase/functions/ecowitt-sync`: Edge Function que consulta la API de
   Ecowitt cada minuto. Pisa la única fila de `station_latest` (lo que se ve
-  en vivo) y guarda en el historial `station_readings` solo cada 5 minutos,
+  en vivo) y guarda en el historial `station_readings` solo cada 10 minutos,
   para que la base no crezca. Si llovió, carga la
   lluvia del día en `rain_entries` con `source = 'estacion'`, sin pisar
   nunca un registro cargado a mano.

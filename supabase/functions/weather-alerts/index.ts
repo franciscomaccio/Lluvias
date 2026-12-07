@@ -116,17 +116,24 @@ Deno.serve(async (req: Request) => {
   // ---------- Revisión periódica ----------
   const now = Date.now();
   const since = new Date(now - 13 * 3600e3).toISOString();
-  const [{ data: readings, error }, { data: stRow }, fc] = await Promise.all([
+  const [{ data: readings, error }, { data: stRow }, fc, { data: latest }] = await Promise.all([
     db.from("station_readings")
       .select("observed_at, temp_c, gust_kmh, wind_dir, pressure_hpa, rain_rate_mmh, rain_event_mm")
       .gte("observed_at", since).order("observed_at", { ascending: true }).limit(400),
     db.from("alert_state").select("data").eq("id", "main").maybeSingle(),
     forecast(),
+    // Lo último (se actualiza cada minuto); el historial es cada 10 min.
+    db.from("station_latest")
+      .select("observed_at, temp_c, gust_kmh, wind_dir, pressure_hpa, rain_rate_mmh, rain_event_mm")
+      .eq("id", 1).maybeSingle(),
   ]);
   if (error) return json({ ok: false, error: error.message }, 500);
+  const series = [...(readings ?? [])];
+  const lastAt = series.length ? new Date(series[series.length - 1].observed_at).getTime() : 0;
+  if (latest && new Date(latest.observed_at).getTime() > lastAt) series.push(latest);
 
   const prev = (stRow?.data ?? {}) as State;
-  const { alerts, state, info } = evaluate(readings ?? [], prev, now, fc);
+  const { alerts, state, info } = evaluate(series, prev, now, fc);
 
   if (url.searchParams.has("debug")) return json({ ok: true, alerts, state, info, fc });
 

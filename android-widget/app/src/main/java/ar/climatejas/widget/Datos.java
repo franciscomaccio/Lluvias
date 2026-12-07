@@ -32,7 +32,7 @@ final class Datos {
     /** Baja lo último y el mín/máx de hoy. Devuelve el JSON guardado. */
     static JSONObject actualizar(Context ctx) throws Exception {
         String cols = "select=observed_at,temp_c,feels_like_c,humidity,wind_kmh,gust_kmh,wind_dir,rain_daily_mm,rain_rate_mmh";
-        // Lo último al minuto; si falla, la última del historial (cada 5 min).
+        // Lo último al minuto; si falla, la última del historial (cada 10 min).
         JSONArray ultima;
         try {
             ultima = get("station_latest?" + cols + "&id=eq.1");

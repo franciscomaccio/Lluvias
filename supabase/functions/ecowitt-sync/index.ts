@@ -1,6 +1,6 @@
 // Lee la estación desde la API oficial de Ecowitt (corre cada minuto).
 // La lectura pisa la única fila de station_latest (lo que se muestra en vivo)
-// y se guarda en el historial station_readings solo cada 5 minutos, para que
+// y se guarda en el historial station_readings solo cada 10 minutos, para que
 // la base no crezca de más. Si hay lluvia en el día, la vuelca a rain_entries sin
 // pisar registros manuales (ver sync_station_rain en la migración).
 // Los datos de adentro van a indoor_readings, que no es pública.
@@ -12,9 +12,9 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const TZ = "America/Argentina/Cordoba";
-// Cada cuánto se guarda en el historial. Un poco menos de 5 min para que el
+// Cada cuánto se guarda en el historial. Un poco menos de 10 min para que el
 // atraso de cada corrida no haga saltear un turno.
-const HISTORY_EVERY_MS = 4.5 * 60 * 1000;
+const HISTORY_EVERY_MS = 9.5 * 60 * 1000;
 
 type Field = { value?: string; unit?: string; time?: string } | undefined;
 const num = (f: Field): number | null => {
@@ -94,7 +94,7 @@ Deno.serve(async (req: Request) => {
   const { error: latestErr } = await supabase.from("station_latest")
     .upsert({ id: 1, ...reading, updated_at: new Date().toISOString() });
 
-  // Historial: solo si pasaron ~5 min desde la última lectura guardada.
+  // Historial: solo si pasaron ~10 min desde la última lectura guardada.
   const { data: lastRows, error: lastErr } = await supabase.from("station_readings")
     .select("observed_at").order("observed_at", { ascending: false }).limit(1);
   if (lastErr) return json({ ok: false, error: lastErr.message }, 500);

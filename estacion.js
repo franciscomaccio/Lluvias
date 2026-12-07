@@ -203,7 +203,7 @@
   }
 
   // ---------- Datos ----------
-  let readings = []; // últimas 24 h, ascendente (historial cada 5 min + lo último al minuto)
+  let readings = []; // últimas 24 h, ascendente (historial cada 10 min + lo último al minuto)
   let latest = null;  // fila de station_latest: se actualiza cada minuto
 
   // Suma una lectura (o reemplaza la de la misma hora) y descarta lo de hace más de 24 h.
