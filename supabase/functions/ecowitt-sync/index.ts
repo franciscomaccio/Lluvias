@@ -1,6 +1,7 @@
 // Lee la estación desde la API oficial de Ecowitt y guarda la lectura en
 // station_readings. Si hay lluvia en el día, la vuelca a rain_entries sin
 // pisar registros manuales (ver sync_station_rain en la migración).
+// Los datos de adentro van a indoor_readings, que no es pública.
 //
 // Secretos requeridos (Supabase > Edge Functions > Secrets):
 //   ECOWITT_APPLICATION_KEY, ECOWITT_API_KEY, ECOWITT_MAC
@@ -56,6 +57,7 @@ Deno.serve(async (req: Request) => {
   const wind = d.wind ?? {};
   const sol = d.solar_and_uvi ?? {};
   const press = d.pressure ?? {};
+  const indoor = d.indoor ?? {};
 
   const ts = Number(body.time) ? new Date(Number(body.time) * 1000) : new Date();
 
@@ -86,6 +88,21 @@ Deno.serve(async (req: Request) => {
   const { error } = await supabase.from("station_readings").upsert(reading);
   if (error) return json({ ok: false, error: error.message }, 500);
 
+  // Adentro va aparte, en indoor_readings (privada: solo la leen los habilitados).
+  // Si falla no corta la sincronización de afuera.
+  const inside = {
+    observed_at: reading.observed_at,
+    temp_c: num(indoor.temperature),
+    humidity: num(indoor.humidity),
+    feels_like_c: num(indoor.feels_like) ?? num(indoor.app_temp),
+    dew_point_c: num(indoor.dew_point),
+  };
+  let indoorError: string | undefined;
+  if (inside.temp_c !== null || inside.humidity !== null) {
+    const { error: inErr } = await supabase.from("indoor_readings").upsert(inside);
+    if (inErr) indoorError = inErr.message;
+  }
+
   if (reading.rain_daily_mm && reading.rain_daily_mm > 0) {
     const { error: rainErr } = await supabase.rpc("sync_station_rain", {
       p_user: Deno.env.get("STATION_USER_ID") ?? null,
@@ -99,7 +116,7 @@ Deno.serve(async (req: Request) => {
   const debug = new URL(req.url).searchParams.has("debug")
     ? Object.fromEntries(Object.entries(d).map(([k, v]) => [k, Object.keys(v as object)]))
     : undefined;
-  return json({ ok: true, reading, debug });
+  return json({ ok: true, reading, indoorError, debug });
 });
 
 function json(data: unknown, status = 200) {

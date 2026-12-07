@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script>/* Oculta la tarjeta hasta que comun.js la acomode: evita el parpadeo al cambiar de tarjeta. */
 (function(d){var e=sessionStorage.getItem('cardEnter');d.className+=' cargando'+(e?' entra-'+e:'');setTimeout(function(){d.classList.remove('cargando')},4000)})(document.documentElement);</script>
-<link rel="stylesheet" href="estacion.css?v=202612070400">
+<link rel="stylesheet" href="estacion.css?v=202612071000">
 </head>
 <body>
 <main class="wrap">
@@ -39,7 +39,14 @@
           <div class="c-place" id="c-place">Estación meteorológica</div>
           <div class="c-date" id="c-date">—</div>
         </div>
-        <div class="c-live"><span class="dot"></span><span id="c-age">en vivo</span></div>
+        <div class="c-head-r">
+          <div class="c-live"><span class="dot"></span><span id="c-age">en vivo</span></div>
+          <!-- Datos de adentro: solo se ven con sesión de un usuario habilitado y no salen en la imagen compartida. -->
+          <div class="c-in" id="c-in" hidden title="Adentro (solo vos lo ves)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5M6.5 10v9h11v-9"/></svg>
+            <span id="c-in-val">—</span>
+          </div>
+        </div>
       </header>
 
       <section class="c-hero">
@@ -79,8 +86,8 @@
 <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
 <script src="config.js?v=5bde630"></script>
 <script src="pronostico.js?v=202612070200"></script>
-<script src="estacion.js?v=202612070200"></script>
-<script src="comun.js?v=202612070500"></script>
+<script src="estacion.js?v=202612071000"></script>
+<script src="comun.js?v=202612071000"></script>
 <script src="pwa.js?v=202612070100"></script>
 </body>
 </html>
