@@ -56,6 +56,7 @@
     press: { name: 'Presión', unit: ' hPa', u: 'hPa', dec: 1, color: '#a9bfe6', key: 'pressure_hpa', agg: 'range', lo: 'press_min', hi: 'press_max' },
     rain: { name: 'Lluvia', unit: ' mm', u: 'mm', dec: 1, color: COLD, key: 'rain_daily_mm', agg: 'bar', field: 'rain_mm', how: 'sum', zero: true },
     sun: { name: 'Sol / UV', unit: '', u: 'UV', dec: 0, color: '#f5d06e', key: 'uvi', agg: 'bar', field: 'uvi_max', how: 'max', zero: true },
+    dam: { name: 'Diques', unit: ' m', u: 'm', dec: 2, color: '#9fd8f5', key: 'level' },
   };
   // La lluvia se muestra sin decimales cuando es un número entero (así se registra a mano).
   const decOf = (v, k) => k === 'rain' && v != null && Math.abs(v - Math.round(v)) < 1e-9 ? 0 : VARS[k].dec;
@@ -78,6 +79,10 @@
   const rainBy = new Map();
   let zoneId = null;         // perfil/zona por defecto (la de Fran)
   let session = null;
+  // Diques: cota de cada dique (dam_levels), un registro cada tanto.
+  let dams = [];             // [{ day, dam, level, spill }]
+  const DAM_DEFAULT = 'San Roque';
+  let damSel = q.get('dique') || DAM_DEFAULT;
   const canWrite = () => !!(session && zoneId && session.user.id === zoneId);
 
   function saveUrl() {
@@ -85,6 +90,7 @@
     if (S.m !== 'dia') p.set('m', S.m);
     if (S.d !== today()) p.set('d', S.d);
     if (S.v !== 'temp') p.set('v', S.v);
+    if (S.v === 'dam' && damSel !== DAM_DEFAULT) p.set('dique', damSel);
     const s = p.toString();
     history.replaceState(null, '', location.pathname + (s ? '?' + s : ''));
   }
@@ -97,6 +103,12 @@
     byDay.clear();
     daily.forEach(r => byDay.set(r.day, r));
     firstDay = daily.length ? daily[0].day : null;
+  }
+  async function loadDams() {
+    const { data, error } = await client.from('dam_levels').select('date,dam_name,spillway_level,current_level').order('date').limit(20000);
+    if (error) return;
+    dams = data.filter(r => r.current_level != null).map(r => ({ day: r.date, dam: r.dam_name, level: Number(r.current_level), spill: r.spillway_level == null ? null : Number(r.spillway_level) }));
+    if (dams.length && !dams.some(r => r.dam === damSel)) damSel = dams.some(r => r.dam === DAM_DEFAULT) ? DAM_DEFAULT : dams[dams.length - 1].dam;
   }
   async function loadRain() {
     if (!zoneId) {
@@ -144,7 +156,8 @@
   }
   const rainFirst = () => rain.length ? rain[0].day : null;
   const minDay = () => {
-    const a = [firstDay, S.v === 'rain' ? rainFirst() : null].filter(Boolean).sort();
+    const a = S.v === 'dam' ? [dams.length ? dams[0].day : null].filter(Boolean)
+      : [firstDay, S.v === 'rain' ? rainFirst() : null].filter(Boolean).sort();
     return a[0] || today();
   };
   function canMove(dir) {
@@ -586,6 +599,7 @@
   // ---------- Lluvias: botón de registrar, acumulado del año y lista ----------
   const PENCIL = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>';
   function renderRainExtras() {
+    if (S.v === 'dam') return;
     const isRain = S.v === 'rain';
     const act = $('chart-action');
     act.innerHTML = !isRain ? '' : canWrite() ? '<button type="button" class="h-act" id="add-rain">+ Registrar</button>'
@@ -712,15 +726,133 @@
     if (a) { e.preventDefault(); S.m = 'dia'; S.d = a.dataset.day; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   });
 
+  // ---------- Diques ----------
+  const damNames = () => [...new Set(dams.map(r => r.dam))].sort((a, b) => a.localeCompare(b, 'es'));
+  const mFmt = (v) => num(v, 2) + ' m';
+  const vsSpill = (r) => r.spill == null ? '' : r.level >= r.spill ? 'vierte +' + num(r.level - r.spill, 2) + ' m' : 'faltan ' + num(r.spill - r.level, 2) + ' m';
+  function renderDam() {
+    $('counts-card').hidden = true;
+    $('cum-card').hidden = true;
+    $('rain-card').hidden = true;
+    setStatus('');
+    const all = dams.filter(r => r.dam === damSel);
+    const sel = '<select class="h-select" id="dam-sel" aria-label="Dique">' + damNames().map(n => '<option' + (n === damSel ? ' selected' : '') + '>' + escapeHtml(n) + '</option>').join('') + '</select>';
+    $('chart-action').innerHTML = sel;
+    let R, t0, t1, title;
+    if (S.m === 'dia') {
+      // El registro de ese día (o el último anterior) y la evolución de los 12 meses previos.
+      const upto = all.filter(r => r.day <= S.d);
+      const cur = upto[upto.length - 1], prev = upto[upto.length - 2];
+      if (!cur) { $('tiles').hidden = true; $('chart').innerHTML = '<div class="h-empty">No hay registros de ' + escapeHtml(damSel) + ' hasta este día.</div>'; $('chart-title').textContent = damSel; $('chart-hint').textContent = ''; }
+      else {
+        $('tiles').hidden = false;
+        $('tiles').innerHTML = tile('Cota', num(cur.level, 2) + '<small>m</small>', cur.day === S.d ? 'registro del día' : 'último registro: ' + dShort(cur.day)) +
+          tile('Vertedero', cur.spill == null ? '—' : num(cur.spill, 2) + '<small>m</small>', vsSpill(cur), cur.spill != null && cur.level >= cur.spill ? 'cold' : '') +
+          tile('Cambio', prev ? (cur.level - prev.level > 0 ? '+' : '') + num(cur.level - prev.level, 2) + '<small>m</small>' : '—', prev ? 'desde el ' + dShort(prev.day) + (prev.day.slice(0, 4) !== cur.day.slice(0, 4) ? ' ' + prev.day.slice(0, 4) : '') : '') +
+          tile('Registros', String(all.length), 'desde ' + dLong(all[0].day));
+        t1 = parse(S.d) + 86400000; t0 = parse(addMonths(S.d.slice(0, 8) + '01', -11));
+        R = all.filter(r => parse(r.day) >= t0 && parse(r.day) < t1);
+        title = damSel + ' · últimos 12 meses';
+        damChart(R, t0, t1, title);
+      }
+      // Todos los diques ese día (o su último registro anterior).
+      const list = damNames().map(n => { const u = dams.filter(r => r.dam === n && r.day <= S.d); return u[u.length - 1]; }).filter(Boolean);
+      showDamList(list, 'Todos los diques' + (list.some(r => r.day !== S.d) ? ' · último registro' : ' el ' + dShort(S.d)), true);
+      return;
+    }
+    if (S.m === 'mes') { t0 = parse(monthKey(S.d) + '-01'); t1 = parse(addMonths(monthKey(S.d) + '-01', 1)); title = damSel + ' en ' + MESES[+S.d.slice(5, 7) - 1]; }
+    else if (S.m === 'anio') { t0 = Date.UTC(+S.d.slice(0, 4), 0, 1); t1 = Date.UTC(+S.d.slice(0, 4) + 1, 0, 1); title = damSel + ' en ' + S.d.slice(0, 4); }
+    else { t0 = Date.UTC(+minDay().slice(0, 4), 0, 1); t1 = parse(today()) + 86400000; title = damSel + ' · todos los registros'; }
+    R = all.filter(r => parse(r.day) >= t0 && parse(r.day) < t1);
+    if (!R.length) $('tiles').hidden = true;
+    else {
+      const mx = ext(R, 'level', 1), mn = ext(R, 'level', -1), last = R[R.length - 1], first = R[0];
+      const when = (r) => S.m === 'mes' ? 'el ' + +r.day.slice(8, 10) : 'el ' + dShort(r.day) + (S.m === 'todo' ? ' ' + r.day.slice(0, 4) : '');
+      $('tiles').hidden = false;
+      $('tiles').innerHTML = tile('Máxima', num(mx.level, 2) + '<small>m</small>', when(mx), 'cold') + tile('Mínima', num(mn.level, 2) + '<small>m</small>', when(mn)) +
+        tile('Último registro', num(last.level, 2) + '<small>m</small>', when(last) + (vsSpill(last) ? ' · ' + vsSpill(last) : '')) +
+        tile('Cambio', R.length > 1 ? (last.level - first.level > 0 ? '+' : '') + num(last.level - first.level, 2) + '<small>m</small>' : '—', R.length > 1 ? 'en ' + R.length + ' registros' : '1 registro');
+    }
+    damChart(R, t0, t1, title);
+    showDamList(R.slice().reverse(), 'Registros de ' + damSel, false);
+  }
+  function damChart(R, t0, t1, title) {
+    const F = frame();
+    $('chart-title').textContent = title;
+    if (!R.length) { F.wrap.innerHTML = '<div class="h-empty">No hay registros de ' + escapeHtml(damSel) + ' en este período.</div>'; $('chart-hint').textContent = ''; return; }
+    $('chart-hint').textContent = 'Cada punto es un registro; donde pasaron más de 45 días sin datos, el tramo va punteado. La línea horizontal es el vertedero.';
+    const spill = R[R.length - 1].spill;
+    const vs = R.map(r => r.level).concat(spill != null ? [spill] : []);
+    let lo = Math.min(...vs), hi = Math.max(...vs);
+    const pad = Math.max(0.3, (hi - lo) * 0.12); lo -= pad; hi += pad;
+    const { ticks } = niceTicks(lo, hi, 4);
+    const y = yScale(F, lo, hi), x = (d) => F.pl + (parse(d) - t0) / (t1 - t0) * (F.W - F.pl - F.pr);
+    const base = F.H - F.pb, c = VARS.dam.color;
+    let h = '<svg viewBox="0 0 ' + F.W + ' ' + F.H + '" width="' + F.W + '" height="' + F.H + '" role="img" aria-label="' + escapeHtml(title) + '">';
+    h += '<defs><linearGradient id="gd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c + '" stop-opacity=".25"/><stop offset="1" stop-color="' + c + '" stop-opacity="0"/></linearGradient></defs>';
+    h += ticks.map(t => '<line x1="' + F.pl + '" x2="' + (F.W - F.pr) + '" y1="' + y(t).toFixed(1) + '" y2="' + y(t).toFixed(1) + '" stroke="rgba(255,255,255,.06)"/><text x="' + (F.pl - 6) + '" y="' + (y(t) + 3.5).toFixed(1) + '" text-anchor="end">' + num(t, t % 1 ? 1 : 0) + '</text>').join('');
+    // Etiquetas del eje de tiempo.
+    const days = (t1 - t0) / 86400000;
+    if (days <= 31) [1, 5, 10, 15, 20, 25, 30].forEach(dd => { const t = t0 + (dd - 1) * 86400000; if (t < t1) h += '<text x="' + x(iso(t)).toFixed(1) + '" y="' + (F.H - 5) + '" text-anchor="middle">' + dd + '</text>'; });
+    else { let t = t0; while (t < t1) { const d = new Date(t); const lbl = days > 800 ? (d.getUTCMonth() === 0 ? String(d.getUTCFullYear()) : '') : MES3[d.getUTCMonth()].charAt(0).toUpperCase(); if (lbl) h += '<text x="' + x(iso(t)).toFixed(1) + '" y="' + (F.H - 5) + '" text-anchor="' + (days > 800 ? 'start' : 'middle') + '">' + lbl + '</text>'; t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1); } }
+    if (spill != null) h += '<line x1="' + F.pl + '" x2="' + (F.W - F.pr) + '" y1="' + y(spill).toFixed(1) + '" y2="' + y(spill).toFixed(1) + '" stroke="#9fd8f5" stroke-opacity=".6" stroke-dasharray="5 4"/><text x="' + (F.W - F.pr) + '" y="' + (y(spill) - 5).toFixed(1) + '" text-anchor="end" style="fill:#9fd8f5">vertedero ' + num(spill, 2) + '</text>';
+    const xy = R.map(r => [x(r.day), y(r.level)]);
+    const line = xy.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+    // Si pasan más de 45 días entre registros, ese tramo va punteado (no sabemos qué pasó en el medio).
+    const gap = (i) => i > 0 && parse(R[i].day) - parse(R[i - 1].day) > 45 * 86400000;
+    const solid = xy.map((p, i) => (i && !gap(i) ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+    const dashed = xy.map((p, i) => gap(i) ? 'M' + xy[i - 1][0].toFixed(1) + ' ' + xy[i - 1][1].toFixed(1) + ' L' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) : '').join(' ');
+    if (xy.length > 1) h += '<path d="' + line + ' L' + xy[xy.length - 1][0].toFixed(1) + ' ' + base + ' L' + xy[0][0].toFixed(1) + ' ' + base + ' Z" fill="url(#gd)"/><path d="' + solid + '" fill="none" stroke="' + c + '" stroke-width="2" stroke-linejoin="round"/>' +
+      (dashed.trim() ? '<path d="' + dashed + '" fill="none" stroke="' + c + '" stroke-opacity=".5" stroke-width="1.6" stroke-dasharray="3 5"/>' : '');
+    h += xy.map(p => '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="' + (R.length > 60 ? 2 : 3.2) + '" fill="' + c + '"/>').join('');
+    h += '<line class="xh" y1="' + F.pt + '" y2="' + base + '" stroke="rgba(255,255,255,.35)" visibility="hidden"/><circle class="xp" r="5.5" fill="' + c + '" stroke="#0f1d27" stroke-width="2" visibility="hidden"/>';
+    h += '</svg>' + tipHtml;
+    F.wrap.innerHTML = h;
+    const svg = F.wrap.querySelector('svg'), xh = svg.querySelector('.xh'), xp = svg.querySelector('.xp');
+    const show = (e) => {
+      const rc = svg.getBoundingClientRect(), px = (e.clientX - rc.left) * (F.W / rc.width);
+      let i = 0; xy.forEach((p, k) => { if (Math.abs(p[0] - px) < Math.abs(xy[i][0] - px)) i = k; });
+      xh.setAttribute('x1', xy[i][0]); xh.setAttribute('x2', xy[i][0]); xh.setAttribute('visibility', 'visible');
+      xp.setAttribute('cx', xy[i][0]); xp.setAttribute('cy', xy[i][1]); xp.setAttribute('visibility', 'visible');
+      showTip(F, xy[i][0] * rc.width / F.W, dLong(R[i].day) + ' · <b>' + mFmt(R[i].level) + '</b>' + (vsSpill(R[i]) ? ' · ' + vsSpill(R[i]) : ''));
+    };
+    svg.addEventListener('pointerdown', show);
+    svg.addEventListener('pointermove', show);
+    svg.addEventListener('pointerleave', () => { xh.setAttribute('visibility', 'hidden'); xp.setAttribute('visibility', 'hidden'); hideTip(F); });
+  }
+  function showDamList(R, title, byDam) {
+    const card = $('dam-card');
+    card.hidden = false;
+    $('dam-title').textContent = title;
+    if (!R.length) { $('dam-list').innerHTML = '<div class="h-empty" style="padding:18px 8px">Sin registros.</div>'; return; }
+    const LIMIT = byDam ? 99 : 12, shown = listAll ? R : R.slice(0, LIMIT);
+    $('dam-list').innerHTML = shown.map(r => '<div class="h-rain"><span class="d" style="width:auto;flex:1">' +
+      (byDam ? '<a href="#" data-dam="' + escapeHtml(r.dam) + '">' + escapeHtml(r.dam) + '</a>' + (r.day !== S.d ? ' <small style="color:#5f7788">' + dShort(r.day) + '</small>' : '')
+        : '<a href="#" data-day="' + r.day + '">' + dShort(r.day) + (S.m === 'todo' || S.m === 'dia' ? " '" + r.day.slice(2, 4) : '') + '</a>') +
+      '</span><span class="n" style="flex:none;text-align:right">' + vsSpill(r) + '</span><span class="m">' + mFmt(r.level) + '</span></div>').join('') +
+      (R.length > shown.length ? '<button type="button" class="h-more" id="more-dam">Ver los ' + R.length + '</button>' : '');
+  }
+  document.addEventListener('change', (e) => { if (e.target.id === 'dam-sel') { damSel = e.target.value; render(); } });
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#more-dam')) { listAll = true; renderDam(); return; }
+    const a = e.target.closest('#dam-list a');
+    if (!a) return;
+    e.preventDefault();
+    if (a.dataset.dam) { damSel = a.dataset.dam; render(); return; }
+    S.m = 'dia'; S.d = a.dataset.day; render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
   // ---------- Dibujar todo ----------
   async function render() {
     const seq = ++renderSeq;
-    const sig = S.m + S.d + S.v;
+    const sig = S.m + S.d + S.v + damSel;
     if (sig !== lastSig) { listAll = false; lastSig = sig; }
     clamp();
     saveUrl();
     renderHead();
     renderRecords();
+    if (S.v === 'dam') { renderDam(); return; }
+    $('dam-card').hidden = true;
     if (S.m === 'dia') {
       $('counts-card').hidden = true;
       // Mientras carga se muestra el resumen del día si ya lo tenemos.
@@ -779,7 +911,7 @@
     if (e.key === 'ArrowRight') move(1);
   });
   let rz;
-  window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => (S.m === 'dia' ? render() : (aggChart(), renderCum())), 150); });
+  window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => (S.m === 'dia' || S.v === 'dam' ? render() : (aggChart(), renderCum())), 150); });
   // Si se está mirando hoy, se actualiza cada 5 minutos y al volver a la app.
   async function refresh() {
     if (document.hidden) return;
@@ -793,7 +925,7 @@
     setStatus('Cargando…');
     try { session = (await client.auth.getSession()).data.session; } catch (e) { session = null; }
     client.auth.onAuthStateChange((ev, s2) => { session = s2; if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') render(); });
-    await Promise.all([loadDaily(), loadRain()]);
+    await Promise.all([loadDaily(), loadRain(), loadDams()]);
     render();
   })();
 })();
