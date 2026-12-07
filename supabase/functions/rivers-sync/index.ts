@@ -5,13 +5,14 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const INA = "https://alerta.ina.gob.ar/a5/getObservaciones";
-const KEEP_DAYS = 60;
+// El gráfico de Ríos muestra 30 días (rios.js); se guarda uno más de margen.
+const KEEP_DAYS = 31;
 
 Deno.serve(async (req: Request) => {
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const url = new URL(req.url);
   // ?dias=30 carga más historia (por ejemplo la primera vez).
-  const days = Math.min(60, Math.max(1, Number(url.searchParams.get("dias")) || 3));
+  const days = Math.min(KEEP_DAYS, Math.max(1, Number(url.searchParams.get("dias")) || 3));
 
   // Sincroniza todas, también las inactivas: así una estación nueva ya tiene historia cuando se activa.
   const { data: stations, error } = await db.from("river_stations").select("series_id");

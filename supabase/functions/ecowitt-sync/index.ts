@@ -1,5 +1,7 @@
-// Lee la estación desde la API oficial de Ecowitt y guarda la lectura en
-// station_readings. Si hay lluvia en el día, la vuelca a rain_entries sin
+// Lee la estación desde la API oficial de Ecowitt (corre cada minuto).
+// La lectura pisa la única fila de station_latest (lo que se muestra en vivo)
+// y se guarda en el historial station_readings solo cada 10 minutos, para que
+// la base no crezca de más. Si hay lluvia en el día, la vuelca a rain_entries sin
 // pisar registros manuales (ver sync_station_rain en la migración).
 // Los datos de adentro van a indoor_readings, que no es pública.
 //
@@ -10,6 +12,9 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const TZ = "America/Argentina/Cordoba";
+// Cada cuánto se guarda en el historial. Un poco menos de 10 min para que el
+// atraso de cada corrida no haga saltear un turno.
+const HISTORY_EVERY_MS = 9.5 * 60 * 1000;
 
 type Field = { value?: string; unit?: string; time?: string } | undefined;
 const num = (f: Field): number | null => {
@@ -85,8 +90,21 @@ Deno.serve(async (req: Request) => {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
 
-  const { error } = await supabase.from("station_readings").upsert(reading);
-  if (error) return json({ ok: false, error: error.message }, 500);
+  // Lo último, siempre (una sola fila que se pisa).
+  const { error: latestErr } = await supabase.from("station_latest")
+    .upsert({ id: 1, ...reading, updated_at: new Date().toISOString() });
+
+  // Historial: solo si pasaron ~10 min desde la última lectura guardada.
+  const { data: lastRows, error: lastErr } = await supabase.from("station_readings")
+    .select("observed_at").order("observed_at", { ascending: false }).limit(1);
+  if (lastErr) return json({ ok: false, error: lastErr.message }, 500);
+  const lastAt = lastRows?.[0] ? new Date(lastRows[0].observed_at).getTime() : 0;
+  const saveHistory = ts.getTime() - lastAt >= HISTORY_EVERY_MS;
+
+  if (saveHistory) {
+    const { error } = await supabase.from("station_readings").upsert(reading);
+    if (error) return json({ ok: false, error: error.message }, 500);
+  }
 
   // Adentro va aparte, en indoor_readings (privada: solo la leen los habilitados).
   // Si falla no corta la sincronización de afuera.
@@ -98,7 +116,7 @@ Deno.serve(async (req: Request) => {
     dew_point_c: num(indoor.dew_point),
   };
   let indoorError: string | undefined;
-  if (inside.temp_c !== null || inside.humidity !== null) {
+  if (saveHistory && (inside.temp_c !== null || inside.humidity !== null)) {
     const { error: inErr } = await supabase.from("indoor_readings").upsert(inside);
     if (inErr) indoorError = inErr.message;
   }
@@ -116,7 +134,7 @@ Deno.serve(async (req: Request) => {
   const debug = new URL(req.url).searchParams.has("debug")
     ? Object.fromEntries(Object.entries(d).map(([k, v]) => [k, Object.keys(v as object)]))
     : undefined;
-  return json({ ok: true, reading, indoorError, debug });
+  return json({ ok: true, saveHistory, reading, latestError: latestErr?.message, indoorError, debug });
 });
 
 function json(data: unknown, status = 200) {

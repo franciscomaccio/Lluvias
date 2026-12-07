@@ -74,7 +74,9 @@ para verla a pantalla completa).
 El pluviómetro (historial manual, gráficos, diques) está en `pluviometro.html`.
 
 - `supabase/functions/ecowitt-sync`: Edge Function que consulta la API de
-  Ecowitt y guarda cada lectura en `station_readings`. Si llovió, carga la
+  Ecowitt cada minuto. Pisa la única fila de `station_latest` (lo que se ve
+  en vivo) y guarda en el historial `station_readings` solo cada 10 minutos,
+  para que la base no crezca. Si llovió, carga la
   lluvia del día en `rain_entries` con `source = 'estacion'`, sin pisar
   nunca un registro cargado a mano.
 - `supabase/migrations/20261206_estacion.sql`: tabla nueva, columna
@@ -82,6 +84,8 @@ El pluviómetro (historial manual, gráficos, diques) está en `pluviometro.html
   `sync_station_rain`.
 - `supabase/migrations/20261206_estacion_cron.sql`: corre la función cada
   5 minutos con `pg_cron`.
+- `supabase/migrations/20261207_estacion_cada_minuto.sql`: tabla
+  `station_latest` (una sola fila) y el cron pasa a cada minuto.
 
 Secretos de la Edge Function (Dashboard > Edge Functions > Secrets):
 `ECOWITT_APPLICATION_KEY`, `ECOWITT_API_KEY` y `ECOWITT_MAC`. Opcional:

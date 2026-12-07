@@ -61,7 +61,7 @@
 
   const ms = (r) => new Date(r.observed_at).getTime();
 
-  // readings: lecturas ascendentes (cada 5 min). Devuelve null si faltan datos.
+  // readings: lecturas ascendentes (cada 10 min, más la última al minuto). Devuelve null si faltan datos.
   function forecast(readings, opts) {
     const lon = (opts && isNum(opts.lon)) ? Number(opts.lon) : -64.36;
     const pts = readings.filter(r => isNum(r.pressure_hpa));
