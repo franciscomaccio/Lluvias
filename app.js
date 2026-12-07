@@ -9,7 +9,7 @@
 
   const SITE_OWNER_ID = '79e5ca14-79bd-4551-9b92-edddac9e434d';
   const OWNER_DEVICE_FLAG = 'pluviometro_owner_device';
-  const YEAR_COLORS = ['#2f6f9e', '#c2703d', '#4f8f5b', '#8a4f9e', '#a4453a', '#3d8f95'];
+  const YEAR_COLORS = ['#7cc4ec', '#f0a35e', '#6fd08f', '#c39bf0', '#f08a7e', '#5fd6d6'];
   const DAM_ORDER = ['San Roque', 'La Viña', 'Cruz del Eje', 'Los Molinos', 'Emb. Río III', 'La Quebrada', 'Pichanas', 'Dique El Cajón'];
   const MONTH_STARTS = [1, 32, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335];
 
@@ -755,7 +755,7 @@
       const firstX = xForDoy(s.points[0].doy).toFixed(1);
       const last = s.points[s.points.length - 1];
       const lastX = xForDoy(last.doy).toFixed(1);
-      areas += '<path d="' + d + ' L ' + lastX + ' ' + baselineY.toFixed(1) + ' L ' + firstX + ' ' + baselineY.toFixed(1) + ' Z" fill="' + s.color + '" fill-opacity="0.09" stroke="none"></path>';
+      areas += '<path d="' + d + ' L ' + lastX + ' ' + baselineY.toFixed(1) + ' L ' + firstX + ' ' + baselineY.toFixed(1) + ' Z" fill="' + s.color + '" fill-opacity="0.06" stroke="none"></path>';
       lines += '<path d="' + d + '" fill="none" stroke="' + s.color + '" stroke-width="' + (isMobile ? 2.4 : 2) + '" stroke-linejoin="round"></path>';
       const cy = yForVal(last.cum);
       endDots += '<circle cx="' + lastX + '" cy="' + cy.toFixed(1) + '" r="3.2" fill="' + s.color + '"></circle>';
@@ -1399,7 +1399,7 @@
     return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="tank-svg" role="img" aria-label="' + tooltip + '">' +
       '<title>' + tooltip + '</title>' +
       '<defs><linearGradient id="' + gradId + '" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0%" stop-color="var(--accent-2)"/><stop offset="55%" stop-color="var(--accent)"/><stop offset="100%" stop-color="var(--accent-deep)"/>' +
+      '<stop offset="0%" stop-color="#4ea3d6"/><stop offset="55%" stop-color="var(--accent-deep)"/><stop offset="100%" stop-color="#1c4a68"/>' +
       '</linearGradient><clipPath id="' + clipId + '"><path d="' + basin + '"/></clipPath></defs>' +
       '<path d="' + basin + '" fill="var(--surface-2)" stroke="var(--line)" stroke-width="1.5"></path>' +
       '<g clip-path="url(#' + clipId + ')"><path d="' + wave + '" fill="url(#' + gradId + ')"></path></g>' +
