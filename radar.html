@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="estacion.css?v=202612071500">
 <link rel="stylesheet" href="diques.css?v=202612062200">
 <link rel="stylesheet" href="incendios.css?v=202612062200">
-<link rel="stylesheet" href="radar.css?v=202612070200">
+<link rel="stylesheet" href="radar.css?v=202612071900">
 </head>
 <body>
 <main class="wrap">
@@ -57,10 +57,13 @@
       </section>
 
       <section class="r-map" id="map">
-        <canvas id="cv-base" width="912" height="912"></canvas>
-        <canvas id="cv-sat" width="912" height="912"></canvas>
-        <canvas id="cv-radar" width="912" height="912"></canvas>
+        <div class="r-zoom" id="zoom">
+          <canvas id="cv-base" width="912" height="912"></canvas>
+          <canvas id="cv-sat" width="912" height="912"></canvas>
+          <canvas id="cv-radar" width="912" height="912"></canvas>
+        </div>
         <svg id="overlay" viewBox="0 0 912 912" width="912" height="912" aria-hidden="true"></svg>
+        <button type="button" class="r-zbtn" id="zoom-out" aria-label="Volver al mapa completo" title="Volver al mapa completo" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M7.5 10.5h6"/></svg></button>
         <div class="r-msg" id="map-msg"></div>
       </section>
 
@@ -94,9 +97,9 @@
 
 <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
 <script src="cordoba-geo.js?v=202612062200"></script>
-<script src="radar.js?v=202612070330"></script>
+<script src="radar.js?v=202612071900"></script>
 <script src="privado.js?v=202612071200"></script>
-<script src="comun.js?v=202612071500"></script>
+<script src="comun.js?v=202612071930"></script>
 <script src="pwa.js?v=202612070100"></script>
 </body>
 </html>

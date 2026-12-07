@@ -3,7 +3,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '1.16';
+  const VERSION = '1.17';
   const VERSION_DATE = '7 de diciembre de 2026';
 
   const ALL_PAGES = [
@@ -92,7 +92,14 @@
   // ---------- Deslizar con el dedo o el mouse ----------
   let start = null, dragging = false;
   stage.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || e.target.closest('.chart')) return; // en el gráfico el dedo recorre los valores
+    // Con dos dedos es un pellizco (zoom del radar), no un deslizamiento.
+    if (start && e.pointerId !== start.id) {
+      if (dragging) snapBack();
+      start = null; dragging = false;
+      return;
+    }
+    // En el gráfico el dedo recorre los valores; en el radar con zoom, mueve el mapa.
+    if (e.button !== 0 || e.target.closest('.chart, .zoomed')) return;
     start = { x: e.clientX, y: e.clientY, id: e.pointerId };
     dragging = false;
   });
