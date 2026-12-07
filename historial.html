@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Historial del clima - Tejas</title>
+<meta name="theme-color" content="#0a131a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%88%3C/text%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Clima Tejas">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="historial.css?v=202612072000">
+</head>
+<body>
+<main class="h-wrap">
+  <header class="h-top">
+    <a href="./" class="h-ib" aria-label="Volver a la Estación" title="Estación en vivo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <h1>Historial</h1>
+    <a href="pluviometro.html" class="h-ib" aria-label="Pluviómetro" title="Pluviómetro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10M8 4v14a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V4"/><path d="M8 10h3M8 14h3"/><path d="M14 9.5c0 0 -1.6 2 -1.6 3.1a1.6 1.6 0 0 0 3.2 0c0-1.1-1.6-3.1-1.6-3.1z" class="fill"/></svg></a>
+  </header>
+
+  <div class="h-seg" id="seg" role="tablist" aria-label="Período">
+    <button type="button" data-m="dia" role="tab">Día</button>
+    <button type="button" data-m="mes" role="tab">Mes</button>
+    <button type="button" data-m="anio" role="tab">Año</button>
+    <button type="button" data-m="todo" role="tab">Todo</button>
+  </div>
+
+  <div class="h-nav">
+    <button type="button" class="h-arrow" id="prev" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <label class="h-title" id="title-wrap"><span id="title">—</span><input type="date" id="pick" aria-label="Elegir fecha"></label>
+    <button type="button" class="h-arrow" id="next" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+
+  <div class="h-chips" id="chips" role="tablist" aria-label="Variable"></div>
+
+  <section class="h-tiles" id="tiles"></section>
+
+  <section class="h-card">
+    <h3 id="chart-title">&nbsp;</h3>
+    <div class="h-chart" id="chart"></div>
+    <p class="h-hint" id="chart-hint"></p>
+  </section>
+
+  <section class="h-card" id="counts-card" hidden>
+    <h3 id="counts-title">Días del período</h3>
+    <div id="counts"></div>
+  </section>
+
+  <section class="h-card">
+    <h3 id="records-title">Récords de la estación</h3>
+    <div id="records"></div>
+  </section>
+
+  <p class="h-status" id="status"></p>
+  <p class="h-foot">Datos de afuera de la estación Ecowitt, guardados cada 10 minutos · climatejas.pages.dev</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js?v=5bde630"></script>
+<script src="historial.js?v=202612072000"></script>
+<script src="pwa.js?v=202612070100"></script>
+</body>
+</html>

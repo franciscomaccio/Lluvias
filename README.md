@@ -72,6 +72,7 @@ pensada para historias de Instagram (botón **Compartir**, o `?historia`
 para verla a pantalla completa).
 
 El pluviómetro (historial manual, gráficos, diques) está en `pluviometro.html`.
+El historial de la estación (máximas, mínimas y gráficos por día, mes y año) está en `historial.html`; lee `station_readings` y el resumen diario `station_daily`.
 
 - `supabase/functions/ecowitt-sync`: Edge Function que consulta la API de
   Ecowitt cada minuto. Pisa la única fila de `station_latest` (lo que se ve
