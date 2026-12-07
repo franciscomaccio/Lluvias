@@ -1,0 +1,43 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'ar.climatejas.widget'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'ar.climatejas.widget'
+        minSdk 26
+        targetSdk 35
+        // El workflow pasa el número de corrida para que cada APK sea una actualización.
+        versionCode((project.findProperty('versionCode') ?: '1') as int)
+        versionName "1.0." + (project.findProperty('versionCode') ?: '1')
+    }
+
+    signingConfigs {
+        release {
+            // Clave fija para que cada APK nuevo se instale encima del anterior.
+            storeFile file('clima-tejas.jks')
+            storePassword 'climatejas'
+            keyAlias 'climatejas'
+            keyPassword 'climatejas'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.work:work-runtime:2.9.1'
+}
