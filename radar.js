@@ -87,13 +87,21 @@
     return c;
   }
 
-  // ---------- Mapa base (CARTO oscuro, sin nombres) ----------
-  async function loadBase() {
+  // ---------- Mapa base (dibujado acá: fondo oscuro y la provincia apenas marcada) ----------
+  function drawBase() {
     const ctx = $('cv-base').getContext('2d');
-    ctx.fillStyle = '#11161c';
+    const g = ctx.createRadialGradient(HX, HY, 40, HX, HY, SIZE * 0.75);
+    g.addColorStop(0, '#1a2230');
+    g.addColorStop(1, '#0c1118');
+    ctx.fillStyle = g;
     ctx.fillRect(0, 0, SIZE, SIZE);
-    const sub = 'abcd';
-    await drawTiles(ctx, Z, (x, y) => 'https://' + sub[(x + y) % 4] + '.basemaps.cartocdn.com/dark_nolabels/' + Z + '/' + x + '/' + y + '.png');
+    if (OUTLINE.length) {
+      ctx.beginPath();
+      OUTLINE.forEach((p, i) => ctx[i ? 'lineTo' : 'moveTo'](px(p[0]), py(p[1])));
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(160,190,220,.06)';
+      ctx.fill();
+    }
   }
 
   // ---------- Capa de textos (provincia, anillos, ciudades) ----------
@@ -116,7 +124,7 @@
       '<circle cx="' + HX.toFixed(1) + '" cy="' + HY.toFixed(1) + '" r="6" fill="#fff"/>' +
       '<text class="r-city home" x="' + (HX - 24).toFixed(1) + '" y="' + (HY + 10).toFixed(1) + '" text-anchor="end">' + HOME.name + '</text>';
     $('overlay').innerHTML = outline + rings + CITIES.map(city).join('') + home +
-      '<text class="r-attr" x="' + (SIZE - 16) + '" y="' + (SIZE - 14) + '" text-anchor="end">© CARTO © OpenStreetMap</text>';
+      '';
   }
 
   // ---------- Radar (RainViewer) ----------
@@ -460,7 +468,7 @@
   // ---------- Arranque y actualización ----------
   drawOverlay();
   render();
-  loadBase();
+  drawBase();
   loadRadar();
   loadSat();
   loadForecast();
