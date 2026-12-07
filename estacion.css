@@ -350,3 +350,7 @@ dialog.est-mapa-dlg { width: min(560px, calc(100vw - 24px)); max-height: calc(10
 .est-op.on { border-color: var(--live); }
 .est-tilde { color: var(--live); font-weight: 600; }
 .est-mapa.leaflet-container { background: #0d1820; }
+.ub-punto { background: #4fd18b; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 6px rgba(79, 209, 139, .25); cursor: grab; }
+.ub-btns { margin-top: 12px; }
+dialog.est-mapa-dlg .cfg-hint { margin: 0 0 10px; }
+dialog.est-mapa-dlg #ub-msg:not(:empty) { margin-top: 8px; }
