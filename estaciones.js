@@ -26,23 +26,27 @@
   let ctx = null;     // { client, session }
   let box = null;     // la sección dentro del cuadro de Configuración
   let lista = null;   // estaciones visibles: [{ id, name, location_label, lat, lon, is_public, owner }]
-  let tejas = null;   // { name, lat, lon } desde el perfil predeterminado
+  let tejas = null;   // { name, lat, lon, id, owner }: la estación principal (fila builtin de stations)
   let mia = null;     // estación propia (con last_ok_at / last_error)
   let abiertoForm = false, msgText = '', msgOk = false;
 
   async function cargar() {
     if (!ctx || !ctx.client) return;
     const [st, pr] = await Promise.all([
-      ctx.client.from('stations').select('id, owner, name, location_label, lat, lon, is_public, last_ok_at, last_error').order('name'),
+      ctx.client.from('stations').select('id, owner, name, location_label, lat, lon, is_public, builtin, last_ok_at, last_error').order('name'),
       tejas ? Promise.resolve(null) : ctx.client.from('profiles').select('location_label, lat, lon, is_default').eq('is_default', true).limit(1),
     ]);
-    lista = st.error ? [] : (st.data || []);
+    const todas = st.error ? [] : (st.data || []);
+    // La principal (Tejas) es una fila más, pero se muestra con sus datos de siempre (id null).
+    const principal = todas.find(s => s.builtin);
+    if (principal) tejas = { name: principal.name, lat: principal.lat, lon: principal.lon, id: principal.id, owner: principal.owner };
+    lista = todas.filter(s => !s.builtin);
     if (pr && pr.data && pr.data[0]) tejas = { name: 'Tejas · ' + (pr.data[0].location_label || 'Malagueño'), lat: pr.data[0].lat, lon: pr.data[0].lon };
     if (!tejas) tejas = { name: 'Tejas · Malagueño', lat: -31.47, lon: -64.36 };
-    mia = ctx.session ? lista.find(s => s.owner === ctx.session.user.id) || null : null;
+    mia = ctx.session ? todas.find(s => s.owner === ctx.session.user.id) || null : null;
     // Si la elegida ya no se ve (la hicieron privada o la borraron), vuelve a la de Tejas.
     const e = elegida();
-    if (e && !st.error && !lista.some(s => s.id === e)) elegir(null);
+    if (e && !st.error && (!lista.some(s => s.id === e) || (principal && principal.id === e))) elegir(null);
     pintar();
   }
 
@@ -66,7 +70,11 @@
       '<button type="button" class="tbtn" data-est="mapa">Cambiar</button></div>';
     if (ctx.session) {
       h += '<div class="est-mia">';
-      if (mia) {
+      if (mia && mia.builtin) {
+        h += '<div class="est-head"><span class="cfg-name">' + esc(mia.name) + '<small>Estación principal · se actualiza cada minuto</small></span></div>' +
+          '<p class="cfg-hint">Es la que ve todo el mundo por defecto: siempre pública y no se puede borrar desde acá.</p>' +
+          '<p class="cfg-alt"><button type="button" class="cfg-link" data-est="renombrar">Cambiar nombre</button></p>';
+      } else if (mia) {
         h += '<div class="est-head"><span class="cfg-name">' + esc(mia.name) +
           '<small>' + (mia.last_error ? 'Error: ' + esc(mia.last_error) : 'Último dato ' + hace(mia.last_ok_at)) + '</small></span>' +
           '<label class="cfg-switch" title="Pública"><input type="checkbox" data-est="publica"' + (mia.is_public ? ' checked' : '') + ' aria-label="Que la vean todos"><span></span></label></div>' +
@@ -133,6 +141,10 @@
     if (a === 'form') { abiertoForm = true; msg(''); pintar(); const m = box.querySelector('#est-mac'); if (m) m.focus(); }
     if (a === 'cancelar') { abiertoForm = false; msg(''); pintar(); }
     if (a === 'ver') elegir(mia.id);
+    if (a === 'renombrar') {
+      const n = (window.prompt('Nombre de la estación', mia.name) || '').trim().slice(0, 60);
+      if (n && n !== mia.name) cambiar({ name: n });
+    }
     if (a === 'ubicar') {
       if (!navigator.geolocation) { msg('Este navegador no da la ubicación.'); return; }
       msg('Buscando tu ubicación…', true);
@@ -174,7 +186,8 @@
     });
   }
   function opciones() {
-    const out = [{ id: null, name: tejas ? tejas.name : 'Tejas', lat: tejas && tejas.lat, lon: tejas && tejas.lon, sub: 'La de siempre' }];
+    const deFran = tejas && ctx.session && tejas.owner === ctx.session.user.id;
+    const out = [{ id: null, name: tejas ? tejas.name : 'Tejas', lat: tejas && tejas.lat, lon: tejas && tejas.lon, sub: deFran ? 'Tuya · principal' : 'La principal' }];
     (lista || []).forEach(s => out.push({
       id: s.id, name: s.name, lat: s.lat, lon: s.lon,
       sub: (ctx.session && s.owner === ctx.session.user.id ? 'Tuya' + (s.is_public ? ' · pública' : ' · privada') : (s.location_label || 'Pública')),
@@ -206,10 +219,11 @@
       const el = mapDlg.querySelector('#est-mapa');
       if (!map) {
         map = window.L.map(el, { zoomControl: true, attributionControl: true });
-        window.L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-          maxZoom: 18, subdomains: 'abcd',
-          attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · © <a href="https://carto.com/attributions">CARTO</a>',
-        }).addTo(map);
+        // Fondo gris oscuro de Esri (no pide clave), con nombres de lugares encima.
+        const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
+        const attribution = 'Mapa © <a href="https://www.esri.com/">Esri</a>, HERE, Garmin, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+        window.L.tileLayer(ESRI + 'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16, attribution }).addTo(map);
+        window.L.tileLayer(ESRI + 'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16 }).addTo(map);
       }
       if (capa) capa.remove();
       capa = window.L.layerGroup().addTo(map);
