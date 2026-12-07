@@ -2,7 +2,7 @@
 // Regla: con internet todo viene SIEMPRE de la red (los datos en vivo nunca se guardan).
 // Solo se guarda una copia de las páginas, estilos, scripts e íconos para que la app
 // abra aunque no haya conexión.
-const CACHE = 'clima-tejas-v5';
+const CACHE = 'clima-tejas-v6';
 // Las otras tarjetas se guardan la primera vez que se abren (Cloudflare las sirve
 // sin ".html", así que no conviene pedirlas de antemano).
 const SHELL = ['./', 'manifest.webmanifest', 'icons/icono-192.png', 'icons/icono-512.png'];
@@ -52,3 +52,34 @@ async function store(req, res, sameSite) {
   if (sameSite) for (const old of await cache.keys(req, { ignoreSearch: true })) await cache.delete(old);
   await cache.put(req, res);
 }
+
+// ---------- Avisos al celular (Web Push) ----------
+// El servidor (Edge Function weather-alerts) manda {title, body, url, tag}.
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Clima Tejas', {
+    body: d.body || '',
+    tag: d.tag || 'clima',
+    renotify: true,
+    icon: 'icons/icono-192.png',
+    badge: 'icons/badge-96.png',
+    data: { url: d.url || './' },
+  }));
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const target = new URL(e.notification.data && e.notification.data.url || './', self.registration.scope).href;
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const w of wins) {
+      if (new URL(w.url).origin === self.location.origin && 'focus' in w) {
+        await w.focus();
+        if ('navigate' in w) await w.navigate(target).catch(() => {});
+        return;
+      }
+    }
+    await self.clients.openWindow(target);
+  })());
+});

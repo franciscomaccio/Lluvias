@@ -248,6 +248,7 @@
   // ---------- Tarjeta privada "Adentro" ----------
   // Solo decide si aparece en la lista de tarjetas (ver privado.js); los datos los protege RLS.
   if (window.ClimaPrivado) window.ClimaPrivado.watch(client);
+  if (window.ClimaAvisos) window.ClimaAvisos.init(client);
 
   client
     .channel('station_readings_live')

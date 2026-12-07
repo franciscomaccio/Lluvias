@@ -242,7 +242,38 @@
       gaps + '<path d="' + line + '" fill="none" stroke="#7cc4ec" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>' +
       label(iMax, true) + (iMin !== iMax ? label(iMin, false) : '') +
       (iMax !== h.length - 1 && iMin !== h.length - 1 ? '<circle cx="' + last[0] + '" cy="' + last[1] + '" r="8" fill="#f2f6f8" stroke="#0c1820" stroke-width="4"/>' : '') +
-      months + '</svg>';
+      months +
+      '<line class="xh" x1="0" x2="0" y1="0" y2="' + base + '" stroke="rgba(255,255,255,.4)" stroke-width="2" visibility="hidden"/>' +
+      '<circle class="xp" r="9" fill="#7cc4ec" stroke="#0c1820" stroke-width="4" visibility="hidden"/>' +
+      '</svg><div class="tip" hidden></div>';
+
+    // Al tocar o pasar el mouse: línea vertical con la fecha y la cota de ese día.
+    hoverCursor(wrap, W, xy, (i) => shortDate(h[i].date) + ' · ' + fmt(vals[i], 2) + ' m' +
+      (vals[i] >= h[i].spill ? ' · vierte +' + fmt(vals[i] - h[i].spill, 2) : ' · faltan ' + fmt(h[i].spill - vals[i], 2)) + ' m');
+  }
+
+  // Marcador al tocar el gráfico (igual que Estación y Adentro): busca el punto más cercano en x.
+  function hoverCursor(wrap, W, xy, text) {
+    const svg = wrap.querySelector('svg');
+    const xh = wrap.querySelector('.xh');
+    const xp = wrap.querySelector('.xp');
+    const tip = wrap.querySelector('.tip');
+    function show(e) {
+      const rc = svg.getBoundingClientRect();
+      const px = Math.min(1, Math.max(0, (e.clientX - rc.left) / rc.width)) * W;
+      let i = 0;
+      xy.forEach((q, k) => { if (Math.abs(q[0] - px) < Math.abs(xy[i][0] - px)) i = k; });
+      const [qx, qy] = xy[i];
+      xh.setAttribute('x1', qx); xh.setAttribute('x2', qx); xh.setAttribute('visibility', 'visible');
+      xp.setAttribute('cx', qx); xp.setAttribute('cy', qy); xp.setAttribute('visibility', 'visible');
+      tip.hidden = false;
+      tip.style.left = Math.min(85, Math.max(15, qx / W * 100)) + '%';
+      tip.textContent = text(i);
+    }
+    function hide() { xh.setAttribute('visibility', 'hidden'); xp.setAttribute('visibility', 'hidden'); tip.hidden = true; }
+    svg.addEventListener('pointerdown', show);
+    svg.addEventListener('pointermove', show);
+    svg.addEventListener('pointerleave', hide);
   }
 
   function setStatus(t) { $('status').textContent = t; }
