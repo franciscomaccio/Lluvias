@@ -780,7 +780,7 @@
     const F = frame();
     $('chart-title').textContent = title;
     if (!R.length) { F.wrap.innerHTML = '<div class="h-empty">No hay registros de ' + escapeHtml(damSel) + ' en este período.</div>'; $('chart-hint').textContent = ''; return; }
-    $('chart-hint').textContent = 'Cada punto es un registro. La línea punteada es el vertedero. Tocá un punto para ver el dato.';
+    $('chart-hint').textContent = 'Cada punto es un registro; donde pasaron más de 45 días sin datos, el tramo va punteado. La línea horizontal es el vertedero.';
     const spill = R[R.length - 1].spill;
     const vs = R.map(r => r.level).concat(spill != null ? [spill] : []);
     let lo = Math.min(...vs), hi = Math.max(...vs);
@@ -798,7 +798,12 @@
     if (spill != null) h += '<line x1="' + F.pl + '" x2="' + (F.W - F.pr) + '" y1="' + y(spill).toFixed(1) + '" y2="' + y(spill).toFixed(1) + '" stroke="#9fd8f5" stroke-opacity=".6" stroke-dasharray="5 4"/><text x="' + (F.W - F.pr) + '" y="' + (y(spill) - 5).toFixed(1) + '" text-anchor="end" style="fill:#9fd8f5">vertedero ' + num(spill, 2) + '</text>';
     const xy = R.map(r => [x(r.day), y(r.level)]);
     const line = xy.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
-    if (xy.length > 1) h += '<path d="' + line + ' L' + xy[xy.length - 1][0].toFixed(1) + ' ' + base + ' L' + xy[0][0].toFixed(1) + ' ' + base + ' Z" fill="url(#gd)"/><path d="' + line + '" fill="none" stroke="' + c + '" stroke-width="2" stroke-linejoin="round"/>';
+    // Si pasan más de 45 días entre registros, ese tramo va punteado (no sabemos qué pasó en el medio).
+    const gap = (i) => i > 0 && parse(R[i].day) - parse(R[i - 1].day) > 45 * 86400000;
+    const solid = xy.map((p, i) => (i && !gap(i) ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+    const dashed = xy.map((p, i) => gap(i) ? 'M' + xy[i - 1][0].toFixed(1) + ' ' + xy[i - 1][1].toFixed(1) + ' L' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) : '').join(' ');
+    if (xy.length > 1) h += '<path d="' + line + ' L' + xy[xy.length - 1][0].toFixed(1) + ' ' + base + ' L' + xy[0][0].toFixed(1) + ' ' + base + ' Z" fill="url(#gd)"/><path d="' + solid + '" fill="none" stroke="' + c + '" stroke-width="2" stroke-linejoin="round"/>' +
+      (dashed.trim() ? '<path d="' + dashed + '" fill="none" stroke="' + c + '" stroke-opacity=".5" stroke-width="1.6" stroke-dasharray="3 5"/>' : '');
     h += xy.map(p => '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="' + (R.length > 60 ? 2 : 3.2) + '" fill="' + c + '"/>').join('');
     h += '<line class="xh" y1="' + F.pt + '" y2="' + base + '" stroke="rgba(255,255,255,.35)" visibility="hidden"/><circle class="xp" r="5.5" fill="' + c + '" stroke="#0f1d27" stroke-width="2" visibility="hidden"/>';
     h += '</svg>' + tipHtml;
