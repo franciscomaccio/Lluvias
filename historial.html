@@ -13,14 +13,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="historial.css?v=202612072000">
+<link rel="stylesheet" href="historial.css?v=202612072100">
 </head>
 <body>
 <main class="h-wrap">
   <header class="h-top">
     <a href="./" class="h-ib" aria-label="Volver a la Estación" title="Estación en vivo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
     <h1>Historial</h1>
-    <a href="pluviometro.html" class="h-ib" aria-label="Pluviómetro" title="Pluviómetro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10M8 4v14a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V4"/><path d="M8 10h3M8 14h3"/><path d="M14 9.5c0 0 -1.6 2 -1.6 3.1a1.6 1.6 0 0 0 3.2 0c0-1.1-1.6-3.1-1.6-3.1z" class="fill"/></svg></a>
   </header>
 
   <div class="h-seg" id="seg" role="tablist" aria-label="Período">
@@ -41,9 +40,20 @@
   <section class="h-tiles" id="tiles"></section>
 
   <section class="h-card">
-    <h3 id="chart-title">&nbsp;</h3>
+    <div class="h-card-head"><h3 id="chart-title">&nbsp;</h3><span id="chart-action"></span></div>
     <div class="h-chart" id="chart"></div>
     <p class="h-hint" id="chart-hint"></p>
+  </section>
+
+  <section class="h-card" id="cum-card" hidden>
+    <h3>Lluvia acumulada en el año</h3>
+    <div class="h-chart" id="cum"></div>
+    <div class="h-legend" id="cum-legend"></div>
+  </section>
+
+  <section class="h-card" id="rain-card" hidden>
+    <h3 id="rain-title">Lluvias registradas</h3>
+    <div id="rain-list"></div>
   </section>
 
   <section class="h-card" id="counts-card" hidden>
@@ -59,9 +69,24 @@
   <p class="h-status" id="status"></p>
   <p class="h-foot">Datos de afuera de la estación Ecowitt, guardados cada 10 minutos · climatejas.pages.dev</p>
 </main>
+<div class="h-modal-bg" id="modal-bg" hidden>
+  <form class="h-modal" id="rain-form" autocomplete="off">
+    <h2 id="modal-title">Registrar lluvia</h2>
+    <label class="h-field"><span>Fecha</span><input type="date" id="f-date" required></label>
+    <label class="h-field"><span>Milímetros</span><input type="number" id="f-mm" min="0" step="0.1" inputmode="decimal" required></label>
+    <label class="h-field"><span>Nota (opcional)</span><input type="text" id="f-note" maxlength="140" placeholder="granizo, tormenta, llovizna…"></label>
+    <p class="h-err" id="f-err" hidden></p>
+    <div class="h-modal-actions">
+      <button type="button" class="h-btn danger" id="f-del" hidden>Borrar</button>
+      <span class="sp"></span>
+      <button type="button" class="h-btn" id="f-cancel">Cancelar</button>
+      <button type="submit" class="h-btn primary" id="f-save">Guardar</button>
+    </div>
+  </form>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js?v=5bde630"></script>
-<script src="historial.js?v=202612072000"></script>
+<script src="historial.js?v=202612072100"></script>
 <script src="pwa.js?v=202612070100"></script>
 </body>
 </html>
