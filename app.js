@@ -1228,6 +1228,8 @@
     updateWriteAccess();
   }
   client.auth.getSession().then(({ data }) => applyAuthState(data.session));
+  // Habilita (o saca) la tarjeta privada "Adentro" según la cuenta.
+  if (window.ClimaPrivado) window.ClimaPrivado.watch(client);
   client.auth.onAuthStateChange((event, session) => {
     applyAuthState(session);
     if (event === 'PASSWORD_RECOVERY') { recovering = true; openPopover(); }

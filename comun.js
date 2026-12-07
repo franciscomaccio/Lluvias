@@ -1,21 +1,30 @@
-// Comportamiento compartido por las tarjetas (Estación, Radar, Diques, Ríos e Incendios):
+// Comportamiento compartido por las tarjetas (Estación, Adentro, Radar, Diques, Ríos e Incendios):
 // deslizar para pasar de una a otra, puntitos de página y botón de info.
 (() => {
   'use strict';
 
-  const VERSION = '1.13';
+  const VERSION = '1.14';
   const VERSION_DATE = '7 de diciembre de 2026';
 
-  const PAGES = [
+  const ALL_PAGES = [
     { href: './', name: 'Estación' },
+    // Privada: solo aparece para los usuarios habilitados (ver privado.js).
+    { href: 'adentro.html', name: 'Adentro', card: 'indoor', privado: true },
     { href: 'radar.html', name: 'Radar', card: 'radar' },
     { href: 'diques.html', name: 'Diques', card: 'dams' },
     { href: 'rios.html', name: 'Ríos', card: 'rivers' },
     { href: 'incendios.html', name: 'Incendios', card: 'fires' },
   ];
+  const canSeePrivate = () => !!(window.ClimaPrivado && window.ClimaPrivado.allowed());
   // Cloudflare sirve diques.html como /diques, así que se mira la tarjeta y no la URL.
-  const found = PAGES.findIndex(p => p.card && document.querySelector('.card.' + p.card));
-  const current = found < 0 ? 0 : found;
+  const onPage = (p) => p.card && document.querySelector('.card.' + p.card);
+  let PAGES, current;
+  function buildPages() {
+    PAGES = ALL_PAGES.filter(p => !p.privado || canSeePrivate() || onPage(p));
+    const found = PAGES.findIndex(onPage);
+    current = found < 0 ? 0 : found;
+  }
+  buildPages();
   const stage = document.getElementById('stage');
   if (!stage) return;
 
@@ -23,9 +32,14 @@
   const dots = document.createElement('nav');
   dots.className = 'pager';
   dots.setAttribute('aria-label', 'Tarjetas');
-  dots.innerHTML = PAGES.map((p, i) =>
-    '<button type="button" class="pager-dot' + (i === current ? ' on' : '') + '" data-i="' + i + '" aria-label="' + p.name + '"' +
-    (i === current ? ' aria-current="page"' : '') + '></button>').join('');
+  function renderDots() {
+    dots.innerHTML = PAGES.map((p, i) =>
+      '<button type="button" class="pager-dot' + (i === current ? ' on' : '') + '" data-i="' + i + '" aria-label="' + p.name + '"' +
+      (i === current ? ' aria-current="page"' : '') + '></button>').join('');
+  }
+  renderDots();
+  // Si cambia la sesión (entrar o salir), se rearma la lista.
+  window.addEventListener('clima-privado', () => { buildPages(); renderDots(); });
   stage.insertAdjacentElement('afterend', dots);
   dots.addEventListener('click', (e) => {
     const b = e.target.closest('.pager-dot');
