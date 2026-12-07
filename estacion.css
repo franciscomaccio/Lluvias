@@ -263,3 +263,62 @@ dialog.foto-dlg h2 { margin-bottom: 12px; }
 .foto-row input { flex: 1; accent-color: var(--accent); }
 .foto-actions { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; }
 .foto-actions .tbtn { flex: 1; padding: 10px 14px; }
+
+/* ---------- Configuración (cuenta y tarjetas) ---------- */
+.cfg-btn { position: relative; }
+.cfg-badge { position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 2px var(--bg); }
+.cfg-badge[hidden] { display: none; }
+dialog.cfg-dlg { width: min(440px, calc(100vw - 24px)); max-height: calc(100vh - 32px); overflow-y: auto; padding: 22px 20px 18px; }
+.cfg-sec + .cfg-sec { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.cfg-sec[hidden] { display: none; }
+.cfg-sec h3 { margin: 0 0 8px; font: 600 12px var(--font-body); color: var(--ink-faint); text-transform: uppercase; letter-spacing: .08em; }
+.cfg-hint { margin: 0 0 12px; font-size: 13px; line-height: 1.45; color: var(--ink-soft); }
+.cfg-form { display: flex; flex-direction: column; gap: 8px; }
+.cfg-form input[type="email"], .cfg-form input[type="text"], .cfg-form input[type="password"] {
+  width: 100%; font: 400 15px var(--font-body); color: var(--ink); background: rgba(255, 255, 255, .05);
+  border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; }
+.cfg-form input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+.cfg-form .tbtn { align-self: flex-start; padding: 9px 18px; }
+.cfg-pw { position: relative; display: block; }
+.cfg-pw input { padding-right: 44px !important; }
+.cfg-eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border: 0; background: none;
+  color: var(--ink-faint); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.cfg-eye svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cfg-msg { margin: 0; font-size: 13px; color: #f29b8b; min-height: 0; }
+.cfg-msg:empty { display: none; }
+.cfg-msg.ok { color: var(--live); }
+.cfg-alt { margin: 4px 0 0; font-size: 13px; color: var(--ink-faint); }
+.cfg-link { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; color: var(--accent); cursor: pointer; }
+.cfg-link:disabled { opacity: .5; }
+.cfg-user { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--ink-soft); }
+.cfg-user span { min-width: 0; overflow-wrap: anywhere; }
+.cfg-user b { color: var(--ink); font-weight: 500; }
+
+.cfg-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cfg-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 4px; background: var(--tile);
+  border: 1px solid var(--line); border-radius: 14px; transition: opacity .15s; user-select: none; -webkit-user-select: none; }
+.cfg-row.off .cfg-name { color: var(--ink-faint); }
+.cfg-row.drag { border-color: var(--accent); background: rgba(124, 196, 236, .1); }
+.cfg-grip { width: 30px; height: 30px; flex: none; cursor: grab; touch-action: none; display: flex; align-items: center; justify-content: center; }
+.cfg-grip::before { content: ''; width: 14px; height: 10px;
+  background: linear-gradient(var(--ink-faint) 0 0) top / 100% 2px no-repeat, linear-gradient(var(--ink-faint) 0 0) center / 100% 2px no-repeat,
+  linear-gradient(var(--ink-faint) 0 0) bottom / 100% 2px no-repeat; }
+.cfg-grip.fija { cursor: default; }
+.cfg-grip.fija::before { opacity: .25; }
+.cfg-row.drag .cfg-grip { cursor: grabbing; }
+.cfg-name { flex: 1; min-width: 0; font-size: 15px; color: var(--ink); display: flex; flex-direction: column; }
+.cfg-name small { font-size: 11px; color: var(--ink-faint); margin-top: 2px; }
+.cfg-arrow { width: 30px; height: 30px; flex: none; border-radius: 50%; border: 1px solid var(--line); background: none;
+  color: var(--ink-soft); font: 500 14px var(--font-body); cursor: pointer; }
+.cfg-arrow:disabled { opacity: .25; cursor: default; }
+.cfg-switch { position: relative; width: 42px; height: 24px; flex: none; margin-left: 4px; }
+.cfg-switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.cfg-switch span { position: absolute; inset: 0; border-radius: 999px; background: rgba(255, 255, 255, .14); pointer-events: none; transition: background .15s; }
+.cfg-switch span::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.cfg-switch input:checked + span { background: var(--live); }
+.cfg-switch input:checked + span::after { transform: translateX(18px); }
+.cfg-switch input:disabled + span { opacity: .45; }
+.cfg-switch input:disabled { cursor: default; }
+.cfg-switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cfg-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
+.cfg-note { font-size: 12px; color: var(--ink-faint); }
