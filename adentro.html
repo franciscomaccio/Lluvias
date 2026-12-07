@@ -16,7 +16,7 @@
 <script>/* Oculta la tarjeta hasta que comun.js la acomode: evita el parpadeo al cambiar de tarjeta. */
 (function(d){var e=sessionStorage.getItem('cardEnter');d.className+=' cargando'+(e?' entra-'+e:'');setTimeout(function(){d.classList.remove('cargando')},4000)})(document.documentElement);</script>
 <link rel="stylesheet" href="estacion.css?v=202612072215">
-<link rel="stylesheet" href="adentro.css?v=202612071200">
+<link rel="stylesheet" href="adentro.css?v=202612071900">
 </head>
 <body>
 <main class="wrap">
@@ -43,14 +43,14 @@
       </header>
 
       <section class="c-hero">
-        <div class="c-hero-label">Temperatura de la casa</div>
-        <div class="c-main"><span id="v-main">—</span><span class="unit deg">°</span></div>
+        <div class="c-hero-label" id="h-label">Temperatura de la casa</div>
+        <div class="c-main"><span id="v-main">—</span><span class="unit deg" id="v-unit">°</span></div>
         <div class="c-line" id="v-line1">&nbsp;</div>
         <div class="c-line" id="v-line2">&nbsp;</div>
       </section>
 
       <section class="c-chart">
-        <div class="c-chart-title">Últimas 24 h · <span class="k-in">adentro</span> y <span class="k-out">afuera</span></div>
+        <div class="c-chart-title" id="chart-title">Últimas 24 h · <span class="k-in">adentro</span> y <span class="k-out">afuera</span></div>
         <div id="chart" class="chart"></div>
       </section>
 
@@ -74,10 +74,10 @@
 <script src="config.js?v=5bde630"></script>
 <script src="privado.js?v=202612071200"></script>
 <script src="avisos.js?v=202612071500"></script>
-<script src="adentro.js?v=202612071500"></script>
+<script src="adentro.js?v=202612071900"></script>
 <script src="estaciones.js?v=202612072215"></script>
 <script src="configuracion.js?v=202612072130"></script>
-<script src="comun.js?v=202612072130"></script>
+<script src="comun.js?v=202612072245"></script>
 <script src="pwa.js?v=202612070100"></script>
 </body>
 </html>

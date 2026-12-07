@@ -10,7 +10,8 @@
 .card.indoor .chart .base { stroke: var(--line); stroke-width: 2; }
 .card.indoor .chart .pt { fill: #f2b880; }
 .card.indoor .chart .lbl { font: 500 28px var(--font-mono); fill: var(--ink); }
-.card.indoor .tile { cursor: default; }
+.card.indoor .chart .zero { stroke: rgba(255,255,255,.25); stroke-width: 2; stroke-dasharray: 4 8; }
+.card.indoor .c-main .unit:not(.deg) { color: #f2b880; }
 
 /* Sin permiso: se oculta todo y queda el aviso. */
 .card.indoor.locked .c-hero, .card.indoor.locked .c-chart, .card.indoor.locked .c-grid { display: none; }
