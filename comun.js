@@ -1,26 +1,30 @@
 // Comportamiento compartido por las tarjetas (Estación, Adentro, Radar, Diques, Ríos e Incendios):
-// deslizar para pasar de una a otra, puntitos de página y botón de info.
+// deslizar para pasar de una a otra (en el orden que elija el usuario), puntitos de página y botón de info.
 (() => {
   'use strict';
 
-  const VERSION = '1.19';
+  const VERSION = '1.20';
   const VERSION_DATE = '7 de diciembre de 2026';
 
   const ALL_PAGES = [
-    { href: './', name: 'Estación' },
+    { id: 'station', href: './', name: 'Estación' },
     // Privada: solo aparece para los usuarios habilitados (ver privado.js).
-    { href: 'adentro.html', name: 'Adentro', card: 'indoor', privado: true },
-    { href: 'radar.html', name: 'Radar', card: 'radar' },
-    { href: 'diques.html', name: 'Diques', card: 'dams' },
-    { href: 'rios.html', name: 'Ríos', card: 'rivers' },
-    { href: 'incendios.html', name: 'Incendios', card: 'fires' },
+    { id: 'indoor', href: 'adentro.html', name: 'Adentro', card: 'indoor', privado: true },
+    { id: 'radar', href: 'radar.html', name: 'Radar', card: 'radar' },
+    { id: 'dams', href: 'diques.html', name: 'Diques', card: 'dams' },
+    { id: 'rivers', href: 'rios.html', name: 'Ríos', card: 'rivers' },
+    { id: 'fires', href: 'incendios.html', name: 'Incendios', card: 'fires' },
   ];
+  // Configuración (configuracion.js) muestra esta lista para ordenar y ocultar tarjetas.
+  window.ClimaTarjetas = { todas: () => ALL_PAGES.slice() };
   const canSeePrivate = () => !!(window.ClimaPrivado && window.ClimaPrivado.allowed());
   // Cloudflare sirve diques.html como /diques, así que se mira la tarjeta y no la URL.
   const onPage = (p) => p.card && document.querySelector('.card.' + p.card);
   let PAGES, current;
   function buildPages() {
-    PAGES = ALL_PAGES.filter(p => !p.privado || canSeePrivate() || onPage(p));
+    // Orden y tarjetas ocultas que eligió el usuario (la que está abierta siempre queda).
+    const base = window.ClimaAjustes ? window.ClimaAjustes.aplicar(ALL_PAGES, onPage) : ALL_PAGES;
+    PAGES = base.filter(p => !p.privado || canSeePrivate() || onPage(p));
     const found = PAGES.findIndex(onPage);
     current = found < 0 ? 0 : found;
   }
@@ -40,6 +44,7 @@
   renderDots();
   // Si cambia la sesión (entrar o salir), se rearma la lista.
   window.addEventListener('clima-privado', () => { buildPages(); renderDots(); });
+  window.addEventListener('clima-tarjetas', () => { buildPages(); renderDots(); });
   stage.insertAdjacentElement('afterend', dots);
   dots.addEventListener('click', (e) => {
     const b = e.target.closest('.pager-dot');
