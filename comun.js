@@ -3,7 +3,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '1.11';
+  const VERSION = '1.12';
   const VERSION_DATE = '7 de diciembre de 2026';
 
   const PAGES = [
@@ -49,17 +49,31 @@
   }
 
   // Al llegar desde un deslizamiento, la tarjeta entra desde el costado.
+  // La página arranca con la clase 'cargando' (script en el <head>) para que no se vea
+  // la tarjeta a medio armar mientras bajan los scripts; acá se saca y empieza la animación.
+  const root = document.documentElement;
   const enter = sessionStorage.getItem('cardEnter');
+  sessionStorage.removeItem('cardEnter');
   if (enter) {
-    sessionStorage.removeItem('cardEnter');
     stage.style.transform = 'translateX(' + (enter === 'right' ? 60 : -60) + '%)';
     stage.style.opacity = '0';
+  }
+  root.classList.remove('cargando', 'entra-right', 'entra-left');
+  if (enter) {
     requestAnimationFrame(() => requestAnimationFrame(() => {
       stage.style.transition = 'transform .28s ease-out, opacity .28s ease-out';
       stage.style.transform = '';
       stage.style.opacity = '';
     }));
   }
+  // Al volver con "atrás" el navegador puede mostrar la página tal como quedó al salir
+  // (tarjeta corrida y transparente): se la vuelve a poner en su lugar.
+  window.addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    stage.style.transition = 'none';
+    stage.style.transform = '';
+    stage.style.opacity = '';
+  });
 
   // ---------- Deslizar con el dedo o el mouse ----------
   let start = null, dragging = false;
