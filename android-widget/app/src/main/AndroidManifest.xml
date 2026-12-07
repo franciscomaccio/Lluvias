@@ -11,6 +11,12 @@
         android:allowBackup="false"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
+        <!-- Declara la web para que Chrome pueda saber que el widget está instalado
+             (navigator.getInstalledRelatedApps) y ocultar el botón de descarga. -->
+        <meta-data
+            android:name="asset_statements"
+            android:resource="@string/asset_statements" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true">
