@@ -1,4 +1,4 @@
-// Configuración: cuenta (entrar, crear cuenta, olvidé mi clave, salir) y tarjetas
+// Configuración: cuenta (entrar, crear cuenta, olvidé mi clave, salir), estación (ver estaciones.js) y tarjetas
 // (orden y cuáles se muestran). Agrega un botón con engranaje en la barra de cada tarjeta.
 // Las tarjetas se recuerdan en este dispositivo (localStorage) y, con sesión iniciada,
 // también en la cuenta (tabla user_settings de Supabase, cada uno ve solo la suya).
@@ -53,8 +53,14 @@
 
   async function traerDeLaCuenta() {
     if (!client || !session) return;
-    const { data, error } = await client.from('user_settings').select('cards').eq('user_id', session.user.id).maybeSingle();
+    const { data, error } = await client.from('user_settings').select('cards, station_id').eq('user_id', session.user.id).maybeSingle();
     if (error) return; // sin red: queda lo del dispositivo
+    // Estación elegida: manda la de la cuenta; si la cuenta no tiene, se sube la del dispositivo.
+    if (est()) {
+      const localEst = est().elegida();
+      if (data && data.station_id) { if (data.station_id !== localEst) est().elegir(data.station_id, true); }
+      else if (localEst) await client.from('user_settings').upsert({ user_id: session.user.id, station_id: localEst, updated_at: new Date().toISOString() });
+    }
     const local = leer();
     if (data && data.cards) {
       if (!igual(data.cards, local)) { escribirLocal(data.cards); pintarTarjetas(); }
@@ -91,6 +97,7 @@
     '<form method="dialog"><button class="info-close" aria-label="Cerrar">×</button></form>' +
     '<h2>Configuración</h2>' +
     '<section class="cfg-sec" id="cfg-cuenta"></section>' +
+    '<section class="cfg-sec" id="cfg-estacion" hidden></section>' +
     '<section class="cfg-sec">' +
       '<h3>Tarjetas</h3>' +
       '<p class="cfg-hint">Prendé o apagá las que querés ver. Para cambiar el orden, arrastrá desde las rayitas o usá las flechas.</p>' +
@@ -101,8 +108,10 @@
   const $ = (id) => dlg.querySelector('#' + id);
   btn.addEventListener('click', () => abrir());
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  const est = () => window.ClimaEstaciones;
+  function pintarEstacion() { if (est() && client) est().montar($('cfg-estacion'), { client, session }); }
   function abrir(foco) {
-    pintarCuenta(); pintarTarjetas();
+    pintarCuenta(); pintarEstacion(); pintarTarjetas();
     if (!dlg.open) dlg.showModal();
     const f = foco && dlg.querySelector(foco);
     if (f) f.focus();
@@ -311,7 +320,7 @@
     badge.hidden = !s;
     btn.setAttribute('aria-label', s ? 'Cuenta y configuración (sesión iniciada)' : 'Cuenta y configuración');
     if ((s && s.user.id) !== antes) {
-      if (dlg.open) { pintarCuenta(); pintarTarjetas(); }
+      if (dlg.open) { pintarCuenta(); pintarEstacion(); pintarTarjetas(); }
       if (s) traerDeLaCuenta();
     }
   }
