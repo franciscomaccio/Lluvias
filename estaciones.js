@@ -37,11 +37,12 @@
       tejas ? Promise.resolve(null) : ctx.client.from('profiles').select('location_label, lat, lon, is_default').eq('is_default', true).limit(1),
     ]);
     const todas = st.error ? [] : (st.data || []);
+    // Respaldo con el perfil, por si todavía no existe la fila principal.
+    if (pr && pr.data && pr.data[0]) tejas = { name: 'Tejas · ' + (pr.data[0].location_label || 'Malagueño'), lat: pr.data[0].lat, lon: pr.data[0].lon };
     // La principal (Tejas) es una fila más, pero se muestra con sus datos de siempre (id null).
     const principal = todas.find(s => s.builtin);
     if (principal) tejas = { name: principal.name, lat: principal.lat, lon: principal.lon, id: principal.id, owner: principal.owner };
     lista = todas.filter(s => !s.builtin);
-    if (pr && pr.data && pr.data[0]) tejas = { name: 'Tejas · ' + (pr.data[0].location_label || 'Malagueño'), lat: pr.data[0].lat, lon: pr.data[0].lon };
     if (!tejas) tejas = { name: 'Tejas · Malagueño', lat: -31.47, lon: -64.36 };
     mia = ctx.session ? todas.find(s => s.owner === ctx.session.user.id) || null : null;
     // Si la elegida ya no se ve (la hicieron privada o la borraron), vuelve a la de Tejas.
