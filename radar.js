@@ -74,6 +74,7 @@
         if (!img) return;
         ok++;
         const src = process ? process(img, x, y, span) : img;
+        ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(src, x * span - OX, y * span - OY, span, span);
       }));
     }
@@ -271,7 +272,10 @@
       await drawTiles(c.getContext('2d'), 6, (x, y) => GIBS + isoSlot(found) + '/GoogleMapsCompatible_Level6/6/' + y + '/' + x + '.png', cloudTile);
       const out = $('cv-sat').getContext('2d');
       out.clearRect(0, 0, SIZE, SIZE);
+      // El satélite viene en píxeles grandes: se suaviza para que parezcan nubes.
+      out.filter = 'blur(5px)';
       out.drawImage(c, 0, 0);
+      out.filter = 'none';
       satTime = found;
     } catch (e) { /* sin nubes: el radar sigue funcionando */ }
     render();
