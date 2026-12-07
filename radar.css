@@ -1,0 +1,49 @@
+/* Tarjeta de radar: reutiliza estacion.css, diques.css e incendios.css. */
+.card.radar { background: linear-gradient(170deg, #1f2f4a 0%, #121b2c 45%, #090d16 80%); padding-bottom: 56px; }
+.storm-glow { position: absolute; width: 1200px; height: 1000px; left: -460px; top: -480px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(140,160,255,.20) 0%, rgba(140,160,255,0) 62%); }
+.card.radar .c-live { white-space: nowrap; }
+.card.radar .c-live .dot { background: #7cc4ec; box-shadow: 0 0 0 6px rgba(124,196,236,.2); }
+.card.radar .c-live.stale .dot { background: var(--ink-faint); box-shadow: none; }
+
+.r-hero { margin: 40px 0 30px; display: flex; align-items: flex-end; justify-content: space-between; gap: 28px; }
+.r-main { font: 400 128px/0.95 var(--font-display); letter-spacing: -0.035em; margin-top: 14px; white-space: nowrap; }
+.r-hero .d-hero-side { text-align: right; padding-bottom: 10px; }
+.r-hero .c-line { font-size: 32px; white-space: nowrap; }
+
+.r-map { position: relative; width: 912px; height: 912px; flex: none; border-radius: 36px; overflow: hidden;
+  background: #11161c; box-shadow: 0 20px 50px rgba(0,0,0,.45); }
+.r-map canvas, .r-map svg { position: absolute; inset: 0; width: 912px; height: 912px; display: block; }
+.r-city { font: 500 24px var(--font-body); fill: #e8eef2; paint-order: stroke; stroke: rgba(8,12,18,.85); stroke-width: 6px; stroke-linejoin: round; }
+.r-city.home { font-weight: 600; font-size: 29px; fill: #fff; }
+.r-ring { font: 400 19px var(--font-mono); fill: rgba(255,255,255,.55); paint-order: stroke; stroke: rgba(8,12,18,.8); stroke-width: 5px; }
+.r-attr { font: 400 15px var(--font-body); fill: rgba(255,255,255,.45); }
+.r-msg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 30px; color: var(--ink-soft);
+  background: rgba(10,14,20,.8); padding: 18px 30px; border-radius: 20px; text-align: center; white-space: nowrap; }
+.r-msg:empty { display: none; }
+
+.r-time { display: flex; align-items: center; gap: 22px; margin-top: 22px; }
+.r-play { width: 64px; height: 64px; flex: none; border-radius: 50%; border: 1px solid rgba(255,255,255,.18);
+  background: rgba(255,255,255,.06); color: var(--ink); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
+.r-play svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.r-play svg .fill { fill: currentColor; stroke: none; }
+.r-bar { flex: 1; display: flex; gap: 6px; height: 64px; align-items: center; cursor: pointer; }
+.r-bar i { flex: 1; height: 10px; border-radius: 5px; background: rgba(255,255,255,.14); transition: background .2s, height .2s; }
+.r-bar i.past { background: rgba(124,196,236,.45); }
+.r-bar i.on { background: #f2f6f8; height: 22px; }
+.r-clock { font: 500 34px var(--font-mono); color: var(--ink); min-width: 120px; text-align: right; }
+
+.r-legend { display: flex; justify-content: space-between; margin-top: 14px; font-size: 23px; color: var(--ink-soft); white-space: nowrap; }
+.r-legend span { display: inline-flex; align-items: center; gap: 10px; }
+.r-legend i { width: 24px; height: 24px; border-radius: 7px; display: inline-block; }
+.r-legend .l1 { background: linear-gradient(90deg, #004a70, #51c5e8); }
+.r-legend .l2 { background: linear-gradient(90deg, #ffee00, #ff8b00); }
+.r-legend .l3 { background: linear-gradient(90deg, #ff4400, #8a0000); }
+.r-legend .l4 { background: linear-gradient(90deg, #ff4eff, #ffffff); }
+.r-legend .lc { background: linear-gradient(90deg, rgba(230,236,245,.35), rgba(190,170,255,.9)); }
+
+.card.radar .f-tiles { margin-top: auto; }
+.card.radar .f-val.sm { font-size: 64px; }
+.lvl-bajo { color: #6fd6a0; }
+.lvl-moderado { color: #f5c242; }
+.lvl-alto { color: #ff6b4a; }
