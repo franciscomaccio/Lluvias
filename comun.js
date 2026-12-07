@@ -3,7 +3,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '1.20';
+  const VERSION = '1.21';
   const VERSION_DATE = '7 de diciembre de 2026';
 
   const ALL_PAGES = [
@@ -164,7 +164,7 @@
     '<dl>' +
     '<dt>Desarrollo</dt><dd>Francisco Macció</dd>' +
     '<dt>Clima</dt><dd>Datos relevados por mi estación meteorológica, ubicada en Malagueño, Córdoba, Argentina.</dd>' +
-    '<dt>Estación</dt><dd>Equipo y plataforma de datos de <a href="https://www.ecowitt.com/" target="_blank" rel="noopener">Ecowitt</a>.</dd>' +
+    '<dt>Estación</dt><dd>Equipo y plataforma de datos de <a href="https://www.ecowitt.com/" target="_blank" rel="noopener">Ecowitt</a>. Las estaciones de otros usuarios son de sus propios equipos Ecowitt, cargadas por ellos.</dd>' +
     '<dt>Radar</dt><dd>Lluvia del radar del <a href="https://www.smn.gob.ar/" target="_blank" rel="noopener">SMN</a> publicada por <a href="https://www.rainviewer.com/" target="_blank" rel="noopener">RainViewer</a>. Nubes del satélite GOES-19 (<a href="https://www.earthdata.nasa.gov/gibs" target="_blank" rel="noopener">NASA GIBS</a>). El granizo es una estimación propia con el radar y el pronóstico de Open-Meteo, no un dato medido.</dd>' +
     '<dt>Diques</dt><dd>Niveles obtenidos de <a href="https://www.diquesdecordoba.com.ar/" target="_blank" rel="noopener">diquesdecordoba.com.ar</a> (APRHI Córdoba).</dd>' +
     '<dt>Ríos</dt><dd>Alturas de la Red Hidrológica Nacional, publicadas por el <a href="https://alerta.ina.gob.ar/" target="_blank" rel="noopener">INA</a> (Sistema de Información y Alerta Hidrológico).</dd>' +
