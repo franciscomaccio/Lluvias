@@ -106,27 +106,158 @@
   }
 
   // ---------- Capa de textos (provincia, anillos, ciudades) ----------
+  // Se redibuja con cada zoom: las posiciones siguen al mapa pero los textos y las
+  // líneas mantienen su tamaño. Los pueblos cercanos aparecen al acercarse.
+  const TOWNS = [
+    { name: 'Carlos Paz', lon: -64.50, lat: -31.42, right: false, dy: -16, min: 2.2 },
+    { name: 'La Calera', lon: -64.34, lat: -31.35, right: true, min: 2.2 },
+    { name: 'Cosquín', lon: -64.47, lat: -31.24, right: false, min: 1.8 },
+    { name: 'Río Ceballos', lon: -64.33, lat: -31.17, right: true, min: 1.8 },
+    { name: 'Despeñaderos', lon: -64.29, lat: -31.82, right: true, min: 1.8 },
+    { name: 'Villa General Belgrano', lon: -64.56, lat: -31.98, right: false, min: 1.8 },
+    { name: 'Mina Clavero', lon: -65.01, lat: -31.72, right: true, min: 1.8 },
+  ];
   function drawOverlay() {
+    const s = view.s;
+    const X = (x) => x * s + view.x, Y = (y) => y * s + view.y;
     const outline = OUTLINE.length
-      ? '<path d="M' + OUTLINE.map(p => px(p[0]).toFixed(1) + ' ' + py(p[1]).toFixed(1)).join(' L') + ' Z" fill="none" stroke="rgba(255,255,255,.38)" stroke-width="2.5" stroke-dasharray="10 8" stroke-linejoin="round"/>'
+      ? '<path d="M' + OUTLINE.map(p => X(px(p[0])).toFixed(1) + ' ' + Y(py(p[1])).toFixed(1)).join(' L') + ' Z" fill="none" stroke="rgba(255,255,255,.38)" stroke-width="2.5" stroke-dasharray="10 8" stroke-linejoin="round"/>'
       : '';
-    const rings = [50, 100, 200].map(km => {
-      const r = km / KM_PX;
-      return '<circle cx="' + HX.toFixed(1) + '" cy="' + HY.toFixed(1) + '" r="' + r.toFixed(1) + '" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="2"/>' +
-        '<text class="r-ring" x="' + (HX + r * 0.707 + 8).toFixed(1) + '" y="' + (HY - r * 0.707 - 8).toFixed(1) + '">' + km + ' km</text>';
+    const hx = X(HX), hy = Y(HY);
+    const rings = (s >= 2.5 ? [25, 50, 100] : s >= 1.5 ? [25, 50, 100, 200] : [50, 100, 200]).map(km => {
+      const r = km / KM_PX * s;
+      const tx = hx + r * 0.707 + 8, ty = hy - r * 0.707 - 8;
+      return '<circle cx="' + hx.toFixed(1) + '" cy="' + hy.toFixed(1) + '" r="' + r.toFixed(1) + '" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="2"/>' +
+        (tx > SIZE - 90 || ty < 24 ? '' : '<text class="r-ring" x="' + tx.toFixed(1) + '" y="' + ty.toFixed(1) + '">' + km + ' km</text>');
     }).join('');
     const city = (c) => {
-      const x = px(c.lon), y = py(c.lat);
+      if (c.min && s < c.min) return '';
+      const x = X(px(c.lon)), y = Y(py(c.lat));
       if (x < 10 || x > SIZE - 10 || y < 20 || y > SIZE - 10) return '';
-      return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="5" fill="#e8eef2" stroke="rgba(8,12,18,.8)" stroke-width="2"/>' +
-        '<text class="r-city" x="' + (x + (c.right ? 14 : -14)).toFixed(1) + '" y="' + (y + 8).toFixed(1) + '" text-anchor="' + (c.right ? 'start' : 'end') + '">' + c.name + '</text>';
+      const small = c.min ? ' small' : '';
+      return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (c.min ? 4 : 5) + '" fill="#e8eef2" stroke="rgba(8,12,18,.8)" stroke-width="2"/>' +
+        '<text class="r-city' + small + '" x="' + (x + (c.right ? 14 : -14)).toFixed(1) + '" y="' + (y + 8 + (c.dy || 0)).toFixed(1) + '" text-anchor="' + (c.right ? 'start' : 'end') + '">' + c.name + '</text>';
     };
-    const home = '<circle cx="' + HX.toFixed(1) + '" cy="' + HY.toFixed(1) + '" r="15" fill="none" stroke="#fff" stroke-width="4"/>' +
-      '<circle cx="' + HX.toFixed(1) + '" cy="' + HY.toFixed(1) + '" r="6" fill="#fff"/>' +
-      '<text class="r-city home" x="' + (HX - 24).toFixed(1) + '" y="' + (HY + 10).toFixed(1) + '" text-anchor="end">' + HOME.name + '</text>';
-    $('overlay').innerHTML = outline + rings + CITIES.map(city).join('') + home +
-      '';
+    const home = '<circle cx="' + hx.toFixed(1) + '" cy="' + hy.toFixed(1) + '" r="15" fill="none" stroke="#fff" stroke-width="4"/>' +
+      '<circle cx="' + hx.toFixed(1) + '" cy="' + hy.toFixed(1) + '" r="6" fill="#fff"/>' +
+      '<text class="r-city home" x="' + (hx - 24).toFixed(1) + '" y="' + (hy + 10 + (s >= 2.2 ? 22 : 0)).toFixed(1) + '" text-anchor="end">' + HOME.name + '</text>';
+    $('overlay').innerHTML = outline + rings + CITIES.concat(TOWNS).map(city).join('') + home;
   }
+
+  // ---------- Zoom: pellizcar, rueda del mouse o doble toque ----------
+  // El mapa se dibuja siempre entero (las estadísticas de lluvia no cambian); el zoom solo
+  // agranda los lienzos con CSS y vuelve a ubicar los textos.
+  const MAX_ZOOM = 4;
+  const view = { s: 1, x: 0, y: 0 };
+  const mapEl = $('map'), zoomEl = $('zoom'), zoomOut = $('zoom-out');
+  let overlayQueued = false;
+  function applyView() {
+    view.s = Math.max(1, Math.min(MAX_ZOOM, view.s));
+    view.x = Math.min(0, Math.max(SIZE - SIZE * view.s, view.x));
+    view.y = Math.min(0, Math.max(SIZE - SIZE * view.s, view.y));
+    if (view.s < 1.01) { view.s = 1; view.x = 0; view.y = 0; }
+    zoomEl.style.transform = view.s === 1 ? '' : 'translate(' + view.x + 'px,' + view.y + 'px) scale(' + view.s + ')';
+    mapEl.classList.toggle('zoomed', view.s > 1);
+    zoomOut.hidden = view.s === 1;
+    if (!overlayQueued) { overlayQueued = true; requestAnimationFrame(() => { overlayQueued = false; drawOverlay(); }); }
+  }
+  // Acerca (k > 1) o aleja manteniendo quieto el punto (mx, my) del recuadro.
+  function zoomAt(k, mx, my) {
+    const ns = Math.max(1, Math.min(MAX_ZOOM, view.s * k));
+    view.x = mx - (mx - view.x) * ns / view.s;
+    view.y = my - (my - view.y) * ns / view.s;
+    view.s = ns;
+    applyView();
+  }
+  function animateTo(ts, mx, my) {
+    const s0 = view.s, x0 = view.x, y0 = view.y;
+    const tx = ts === 1 ? 0 : mx - (mx - x0) * ts / s0, ty = ts === 1 ? 0 : my - (my - y0) * ts / s0;
+    const t0 = performance.now();
+    const step = (now) => {
+      const p = Math.min(1, (now - t0) / 260), e = 1 - (1 - p) ** 3;
+      view.s = s0 + (ts - s0) * e; view.x = x0 + (tx - x0) * e; view.y = y0 + (ty - y0) * e;
+      applyView();
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  // Punto del recuadro (en píxeles de la tarjeta de 1080) bajo el dedo o el mouse.
+  function mapPoint(e) {
+    const r = mapEl.getBoundingClientRect();
+    const k = SIZE / r.width;
+    return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k, k };
+  }
+
+  const pts = new Map(); // dedos apoyados en el mapa
+  let pinch = null, pan = null, lastTap = null;
+  mapEl.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.r-zbtn')) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now() });
+    if (pts.size === 2) {
+      const [a, b] = [...pts.values()];
+      const m = mapPoint({ clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 });
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, s: view.s, vx: view.x, vy: view.y, m };
+      pan = null;
+    } else if (pts.size === 1 && view.s > 1) {
+      pan = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
+      mapEl.classList.add('moving');
+    }
+    if (view.s > 1 || pts.size > 1) { try { mapEl.setPointerCapture(e.pointerId); } catch (_) {} }
+  });
+  mapEl.addEventListener('pointermove', (e) => {
+    const p = pts.get(e.pointerId);
+    if (!p) return;
+    p.x = e.clientX; p.y = e.clientY;
+    if (pinch && pts.size >= 2) {
+      const [a, b] = [...pts.values()];
+      const m = mapPoint({ clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 });
+      const ns = Math.max(1, Math.min(MAX_ZOOM, pinch.s * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d));
+      // El punto que estaba bajo el centro de los dedos los sigue.
+      view.x = m.x - (pinch.m.x - pinch.vx) * ns / pinch.s;
+      view.y = m.y - (pinch.m.y - pinch.vy) * ns / pinch.s;
+      view.s = ns;
+      applyView();
+    } else if (pan) {
+      const k = mapPoint(e).k;
+      view.x = pan.vx + (e.clientX - pan.x) * k;
+      view.y = pan.vy + (e.clientY - pan.y) * k;
+      applyView();
+    }
+  });
+  function pointerEnd(e) {
+    const p = pts.get(e.pointerId);
+    if (!p) return;
+    pts.delete(e.pointerId);
+    mapEl.classList.remove('moving');
+    const wasPinch = !!pinch;
+    if (pts.size < 2) pinch = null;
+    pan = null;
+    // Si queda un dedo después de pellizcar, sigue moviendo el mapa.
+    if (pts.size === 1 && view.s > 1) {
+      const q = [...pts.values()][0];
+      pan = { x: q.x, y: q.y, vx: view.x, vy: view.y };
+    }
+    if (e.type !== 'pointerup' || wasPinch) { lastTap = null; return; }
+    // Doble toque: acerca ahí o vuelve al mapa completo.
+    const now = performance.now();
+    const still = Math.hypot(e.clientX - p.x0, e.clientY - p.y0) < 12 && now - p.t < 350;
+    if (!still) { lastTap = null; return; }
+    if (lastTap && now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40) {
+      lastTap = null;
+      const m = mapPoint(e);
+      animateTo(view.s > 1 ? 1 : 2.5, m.x, m.y);
+    } else lastTap = { t: now, x: e.clientX, y: e.clientY };
+  }
+  mapEl.addEventListener('pointerup', pointerEnd);
+  mapEl.addEventListener('pointercancel', pointerEnd);
+  // El doble clic en el mapa es para el zoom, no para salir del modo historia.
+  mapEl.addEventListener('dblclick', (e) => e.stopPropagation());
+  mapEl.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const m = mapPoint(e);
+    zoomAt(Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0022)), m.x, m.y);
+  }, { passive: false });
+  zoomOut.addEventListener('click', () => animateTo(1, 0, 0));
 
   // ---------- Radar (RainViewer) ----------
   // Esquema de colores "Universal Blue": azules = débil/moderada, amarillo-naranja = fuerte,
@@ -513,6 +644,7 @@
       const blob = await window.htmlToImage.toBlob(card, {
         width: 1080, height: 1920, pixelRatio: 1,
         style: { transform: 'none', borderRadius: '0' },
+        filter: (n) => !(n.classList && n.classList.contains('r-zbtn')),
       });
       const file = new File([blob], 'radar-' + new Date().toISOString().slice(0, 16).replace(':', '') + '.png', { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {

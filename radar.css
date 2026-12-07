@@ -16,6 +16,7 @@
 .r-map canvas, .r-map svg { position: absolute; inset: 0; width: 912px; height: 912px; display: block; }
 .r-city { font: 500 24px var(--font-body); fill: #e8eef2; paint-order: stroke; stroke: rgba(8,12,18,.85); stroke-width: 6px; stroke-linejoin: round; }
 .r-city.home { font-weight: 600; font-size: 29px; fill: #fff; }
+.r-city.small { font-size: 21px; fill: #d4dde4; }
 .r-ring { font: 400 19px var(--font-mono); fill: rgba(255,255,255,.55); paint-order: stroke; stroke: rgba(8,12,18,.8); stroke-width: 5px; }
 .r-attr { font: 400 15px var(--font-body); fill: rgba(255,255,255,.45); }
 .r-msg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 30px; color: var(--ink-soft);
@@ -47,3 +48,14 @@
 .lvl-bajo { color: #6fd6a0; }
 .lvl-moderado { color: #f5c242; }
 .lvl-alto { color: #ff6b4a; }
+
+/* Zoom del mapa: pellizcar, rueda del mouse o doble toque. */
+.r-map { touch-action: none; }
+.r-map.zoomed { cursor: grab; }
+.r-map.zoomed.moving { cursor: grabbing; }
+.r-zoom { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
+.r-zbtn { position: absolute; right: 22px; top: 22px; width: 76px; height: 76px; border-radius: 50%; padding: 0;
+  border: 1px solid rgba(255,255,255,.22); background: rgba(10,14,20,.72); color: #f2f6f8; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; }
+.r-zbtn[hidden] { display: none; }
+.r-zbtn svg { width: 38px; height: 38px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
