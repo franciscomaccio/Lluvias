@@ -219,10 +219,11 @@
       const el = mapDlg.querySelector('#est-mapa');
       if (!map) {
         map = window.L.map(el, { zoomControl: true, attributionControl: true });
-        window.L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-          maxZoom: 18, subdomains: 'abcd',
-          attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · © <a href="https://carto.com/attributions">CARTO</a>',
-        }).addTo(map);
+        // Fondo gris oscuro de Esri (no pide clave), con nombres de lugares encima.
+        const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
+        const attribution = 'Mapa © <a href="https://www.esri.com/">Esri</a>, HERE, Garmin, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+        window.L.tileLayer(ESRI + 'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16, attribution }).addTo(map);
+        window.L.tileLayer(ESRI + 'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16 }).addTo(map);
       }
       if (capa) capa.remove();
       capa = window.L.layerGroup().addTo(map);
