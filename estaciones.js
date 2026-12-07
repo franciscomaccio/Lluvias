@@ -74,14 +74,16 @@
       if (mia && mia.builtin) {
         h += '<div class="est-head"><span class="cfg-name">' + esc(mia.name) + '<small>Estación principal · se actualiza cada minuto</small></span></div>' +
           '<p class="cfg-hint">Es la que ve todo el mundo por defecto: siempre pública y no se puede borrar desde acá.</p>' +
-          '<p class="cfg-alt"><button type="button" class="cfg-link" data-est="renombrar">Cambiar nombre</button></p>';
+          '<p class="cfg-alt"><button type="button" class="cfg-link" data-est="renombrar">Cambiar nombre</button> · ' +
+          '<button type="button" class="cfg-link" data-est="lugar">Cambiar ubicación</button></p>';
       } else if (mia) {
         h += '<div class="est-head"><span class="cfg-name">' + esc(mia.name) +
           '<small>' + (mia.last_error ? 'Error: ' + esc(mia.last_error) : 'Último dato ' + hace(mia.last_ok_at)) + '</small></span>' +
           '<label class="cfg-switch" title="Pública"><input type="checkbox" data-est="publica"' + (mia.is_public ? ' checked' : '') + ' aria-label="Que la vean todos"><span></span></label></div>' +
           '<p class="cfg-hint est-pub">' + (mia.is_public ? 'Pública: cualquiera puede elegirla en el mapa.' : 'Privada: solo la ves vos.') + '</p>' +
-          (mia.lat == null ? '<p class="cfg-hint">No tiene ubicación, así que no aparece en el mapa. <button type="button" class="cfg-link" data-est="ubicar">Usar mi ubicación actual</button></p>' : '') +
+          (mia.lat == null ? '<p class="cfg-hint">No tiene ubicación, así que no aparece en el mapa. <button type="button" class="cfg-link" data-est="lugar">Marcarla</button></p>' : '') +
           '<p class="cfg-alt">' + (elegida() !== mia.id ? '<button type="button" class="cfg-link" data-est="ver">Mostrar la mía</button> · ' : '') +
+          '<button type="button" class="cfg-link" data-est="lugar">Cambiar ubicación</button> · ' +
           '<button type="button" class="cfg-link" data-est="form">Cambiar claves</button> · ' +
           '<button type="button" class="cfg-link est-borrar" data-est="borrar">Borrar</button></p>';
       } else if (!abiertoForm) {
@@ -146,13 +148,7 @@
       const n = (window.prompt('Nombre de la estación', mia.name) || '').trim().slice(0, 60);
       if (n && n !== mia.name) cambiar({ name: n });
     }
-    if (a === 'ubicar') {
-      if (!navigator.geolocation) { msg('Este navegador no da la ubicación.'); return; }
-      msg('Buscando tu ubicación…', true);
-      navigator.geolocation.getCurrentPosition(
-        (pos) => { msg(''); cambiar({ lat: +pos.coords.latitude.toFixed(4), lon: +pos.coords.longitude.toFixed(4) }); },
-        () => msg('No se pudo obtener tu ubicación.'), { enableHighAccuracy: true, timeout: 10000 });
-    }
+    if (a === 'lugar') abrirUbicar();
     if (a === 'borrar') {
       if (b.dataset.confirm !== '1') { b.dataset.confirm = '1'; b.textContent = '¿Seguro? Tocá de nuevo para borrar'; return; }
       ctx.client.from('stations').delete().eq('id', mia.id).then(({ error }) => {
@@ -246,6 +242,67 @@
       mapDlg.querySelector('#est-mapa').classList.add('sin');
     }
   }
+  // ---------- Cambiar la ubicación de la estación propia ----------
+  // Se toca el mapa o se arrastra el punto. Se guarda redondeada a 3 decimales (~100 m),
+  // para que el mapa público no muestre la casa exacta.
+  const redondear = (v) => Math.round(v * 1000) / 1000;
+  let ubDlg = null, ubMap = null, ubMarca = null;
+  async function abrirUbicar() {
+    if (!mia) return;
+    if (!ubDlg) {
+      ubDlg = document.createElement('dialog');
+      ubDlg.className = 'info est-mapa-dlg';
+      ubDlg.innerHTML = '<form method="dialog"><button class="info-close" aria-label="Cerrar">×</button></form>' +
+        '<h2>Ubicación de tu estación</h2>' +
+        '<p class="cfg-hint">Tocá el mapa o arrastrá el punto hasta donde está la estación. Se guarda redondeada a unos 100 m, para no mostrar tu casa exacta.</p>' +
+        '<div class="est-mapa" id="ub-mapa"></div>' +
+        '<p class="cfg-msg" id="ub-msg"></p>' +
+        '<div class="est-btns ub-btns"><button type="button" class="tbtn primary" id="ub-guardar">Guardar</button>' +
+        '<button type="button" class="cfg-link" id="ub-gps">Usar mi ubicación actual</button></div>';
+      document.body.appendChild(ubDlg);
+      ubDlg.addEventListener('click', (e) => { if (e.target === ubDlg) ubDlg.close(); });
+      const ubMsg = (t, ok) => { const m = ubDlg.querySelector('#ub-msg'); m.textContent = t || ''; m.classList.toggle('ok', !!ok); };
+      ubDlg.querySelector('#ub-gps').addEventListener('click', () => {
+        if (!navigator.geolocation) { ubMsg('Este navegador no da la ubicación.'); return; }
+        ubMsg('Buscando tu ubicación…', true);
+        navigator.geolocation.getCurrentPosition((pos) => {
+          ubMsg('Listo: revisá el punto y tocá Guardar.', true);
+          const ll = [pos.coords.latitude, pos.coords.longitude];
+          ubMarca.setLatLng(ll); ubMap.setView(ll, 15);
+        }, () => ubMsg('No se pudo obtener tu ubicación. Marcala en el mapa.'), { enableHighAccuracy: true, timeout: 10000 });
+      });
+      ubDlg.querySelector('#ub-guardar').addEventListener('click', async () => {
+        const ll = ubMarca.getLatLng();
+        await cambiar({ lat: redondear(ll.lat), lon: redondear(ll.lng) });
+        ubDlg.close();
+        msg('Ubicación guardada.', true); pintar();
+      });
+    }
+    ubDlg.querySelector('#ub-msg').textContent = '';
+    ubDlg.showModal();
+    try {
+      await cargarLeaflet();
+      const L = window.L;
+      const inicio = mia.lat != null ? [mia.lat, mia.lon] : (tejas && tejas.lat != null ? [tejas.lat, tejas.lon] : [-31.42, -64.18]);
+      if (!ubMap) {
+        ubMap = L.map(ubDlg.querySelector('#ub-mapa'));
+        const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
+        L.tileLayer(ESRI + 'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16,
+          attribution: 'Mapa © <a href="https://www.esri.com/">Esri</a>, HERE, Garmin, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(ubMap);
+        L.tileLayer(ESRI + 'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16 }).addTo(ubMap);
+        // Al acercarse, foto satelital para ubicar la casa con más detalle.
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { minZoom: 15, maxZoom: 19, opacity: 0.85 }).addTo(ubMap);
+        ubMarca = L.marker(inicio, { draggable: true, icon: L.divIcon({ className: 'ub-punto', iconSize: [22, 22] }) }).addTo(ubMap);
+        ubMap.on('click', (e) => ubMarca.setLatLng(e.latlng));
+      } else {
+        ubMarca.setLatLng(inicio);
+      }
+      setTimeout(() => { ubMap.invalidateSize(); ubMap.setView(inicio, mia.lat != null ? 15 : 10); }, 50);
+    } catch (e) {
+      ubDlg.querySelector('#ub-mapa').classList.add('sin');
+    }
+  }
+
   // Los botones de los globitos del mapa están fuera del flujo normal: se escuchan acá.
   document.addEventListener('click', (e) => {
     const b = e.target.closest('.est-pop[data-pick]');
