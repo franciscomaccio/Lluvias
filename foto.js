@@ -40,6 +40,7 @@
     '<div class="foto-prev"><canvas width="' + W + '" height="' + H + '"></canvas><div class="foto-wait">Armando la imagen…</div></div>' +
     '<p class="foto-hint">Arrastrá la foto para acomodarla.</p>' +
     '<div class="foto-video" hidden>' +
+    '<p class="foto-total"></p>' +
     '<label class="foto-row"><span>Desde</span><input type="range" min="0" max="0" step="0.5" value="0" class="foto-from"><b class="foto-val foto-from-v">0 s</b></label>' +
     '<label class="foto-row"><span>Duración</span><input type="range" min="3" max="60" step="1" value="15" class="foto-len"><b class="foto-val foto-len-v">15 s</b></label>' +
     '<label class="foto-row foto-check"><input type="checkbox" class="foto-sound" checked><span>Con el sonido del video</span></label>' +
@@ -65,6 +66,7 @@
   const from = dlg.querySelector('.foto-from');
   const len = dlg.querySelector('.foto-len');
   const fromV = dlg.querySelector('.foto-from-v');
+  const total = dlg.querySelector('.foto-total');
   const lenV = dlg.querySelector('.foto-len-v');
   const sound = dlg.querySelector('.foto-sound');
   const otraBtn = dlg.querySelector('.foto-otra');
@@ -144,7 +146,9 @@
       v.muted = true; v.loop = true; v.playsInline = true;
       v.setAttribute('playsinline', ''); v.preload = 'auto';
       v.onloadeddata = () => ok(v);
-      v.onerror = fail;
+      v.onerror = () => { v.remove(); fail(); };
+      v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none;';
+      document.body.appendChild(v);
       v.src = src;
       v.load();
     });
@@ -157,6 +161,8 @@
     len.max = Math.max(3, Math.ceil(ml));
     if (+len.value > ml) len.value = Math.floor(ml) || 1;
     fromV.textContent = fmtS(+from.value);
+    const d = photo.duration;
+    total.textContent = isFinite(d) && d > 0 ? 'Tu video dura ' + fmtS(d) + (d > 60 ? ' (en la historia entra hasta 60 s).' : '.') : '';
     lenV.textContent = fmtS(Math.min(+len.value, ml));
   }
 
@@ -177,7 +183,7 @@
 
   function stopVideo() {
     cancelAnimationFrame(raf);
-    if (photo && isVideo) { photo.pause(); URL.revokeObjectURL(photo.src); photo.removeAttribute('src'); photo.load(); }
+    if (photo && isVideo) { photo.pause(); URL.revokeObjectURL(photo.src); photo.removeAttribute('src'); photo.load(); photo.remove(); }
   }
 
   function setMode(video) {
@@ -237,6 +243,7 @@
     recording = { rec, cancel: () => { cancelled = true; if (rec.state !== 'inactive') rec.stop(); } };
 
     photo.loop = false;
+    photo.onpause = () => { if (recording && !photo.ended) photo.play().catch(() => {}); };
     photo.currentTime = +from.value;
     await new Promise((ok) => { photo.onseeked = () => { photo.onseeked = null; ok(); }; setTimeout(ok, 800); });
     await photo.play().catch(() => {});
@@ -255,6 +262,7 @@
     stream.getVideoTracks().forEach((t) => t.stop());
     photo.muted = true;
     photo.loop = true;
+    photo.onpause = null;
     recording = null;
     wait.hidden = true;
     if (cancelled) return null;
