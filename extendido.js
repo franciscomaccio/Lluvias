@@ -435,6 +435,31 @@
   $('foot-src').addEventListener('click', explain);
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 
+  // En la compu: arrastrar con el mouse o usar la rueda también corre las 48 h (en el celular
+  // se desliza con el dedo). comun.js no cambia de tarjeta al arrastrar sobre .chart.
+  (() => {
+    const box = $('hours');
+    let drag = null;
+    box.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      drag = { x: e.clientX, left: box.scrollLeft };
+      box.setPointerCapture(e.pointerId);
+    });
+    box.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const k = card.getBoundingClientRect().width / 1080; // la tarjeta está escalada
+      box.scrollLeft = drag.left - (e.clientX - drag.x) / k;
+    });
+    const end = () => { drag = null; };
+    box.addEventListener('pointerup', end);
+    box.addEventListener('pointercancel', end);
+    box.addEventListener('wheel', (e) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      e.preventDefault();
+      box.scrollLeft += e.deltaY;
+    }, { passive: false });
+  })();
+
   function setStatus(t) { $('status').textContent = t; }
 
   // ---------- Modo historia y compartir ----------
