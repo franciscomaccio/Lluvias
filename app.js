@@ -1236,30 +1236,22 @@
   });
 
   // ---------- Contador de visitas ----------
-  const VISIT_SESSION_FLAG = 'pluviometro_visit_counted';
-  function isOwnerDevice() {
-    try { return localStorage.getItem(OWNER_DEVICE_FLAG) === '1'; } catch (e) { return false; }
-  }
-  function alreadyCountedThisSession() {
-    try { return sessionStorage.getItem(VISIT_SESSION_FLAG) === '1'; } catch (e) { return false; }
-  }
-  async function trackVisitAndCount() {
-    const headerEl = document.getElementById('visit-counter-value');
-    const footerEl = document.getElementById('visit-counter-footer');
-    try {
-      if (!isOwnerDevice() && !alreadyCountedThisSession()) {
-        await client.from('page_visits').insert({});
-        try { sessionStorage.setItem(VISIT_SESSION_FLAG, '1'); } catch (e) { /* sessionStorage no disponible */ }
-      }
-      const { count, error } = await client.from('page_visits').select('*', { count: 'exact', head: true });
-      if (!error) {
-        const label = (count || 0).toLocaleString('es-AR') + (count === 1 ? ' visita' : ' visitas');
-        if (headerEl) headerEl.textContent = label;
-        if (footerEl) footerEl.textContent = label + ' a la página';
-      }
-    } catch (e) { /* si falla, el contador simplemente no se actualiza */ }
-  }
-  trackVisitAndCount();
+  // Una visita por pestaña; las estadísticas las ve solo Fran desde Configuración (estadisticas.js).
+  (function trackVisit() {
+    const leer = (k, st) => { try { return st.getItem(k); } catch (e) { return null; } };
+    if (leer('pluviometro_visit_counted', sessionStorage) === '1') return;
+    try { sessionStorage.setItem('pluviometro_visit_counted', '1'); } catch (e) { /* sin sessionStorage */ }
+    let visitante = leer('climaVisitante', localStorage);
+    if (!visitante && window.crypto && crypto.randomUUID) {
+      visitante = crypto.randomUUID();
+      try { localStorage.setItem('climaVisitante', visitante); } catch (e) { /* sin localStorage */ }
+    }
+    client.from('page_visits').insert({
+      visitante: visitante || null,
+      propia: leer(OWNER_DEVICE_FLAG, localStorage) === '1',
+      pagina: 'pluviometro',
+    }).then(() => {}, () => {});
+  })();
 
   // ---------- Entry modal ----------
   function openEntryModal(dateToEdit) {

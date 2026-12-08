@@ -98,6 +98,7 @@
     '<h2>Configuración</h2>' +
     '<section class="cfg-sec" id="cfg-cuenta"></section>' +
     '<section class="cfg-sec" id="cfg-estacion" hidden></section>' +
+    '<section class="cfg-sec" id="cfg-stats" hidden></section>' +
     '<section class="cfg-sec">' +
       '<h3>Tarjetas</h3>' +
       '<p class="cfg-hint">Prendé o apagá las que querés ver. Para cambiar el orden, arrastrá desde las rayitas o usá las flechas.</p>' +
@@ -110,8 +111,9 @@
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
   const est = () => window.ClimaEstaciones;
   function pintarEstacion() { if (est() && client) est().montar($('cfg-estacion'), { client, session }); }
+  function pintarStats() { if (window.ClimaEstadisticas && client) window.ClimaEstadisticas.montar($('cfg-stats'), { client, session }); }
   function abrir(foco) {
-    pintarCuenta(); pintarEstacion(); pintarTarjetas();
+    pintarCuenta(); pintarEstacion(); pintarStats(); pintarTarjetas();
     if (!dlg.open) dlg.showModal();
     const f = foco && dlg.querySelector(foco);
     if (f) f.focus();
@@ -319,12 +321,12 @@
     const badge = btn.querySelector('.cfg-badge');
     badge.hidden = !s;
     btn.setAttribute('aria-label', s ? 'Cuenta y configuración (sesión iniciada)' : 'Cuenta y configuración');
-    // En los equipos de Fran no se cuentan visitas (ver comun.js).
+    // En los equipos de Fran las visitas se marcan como propias (ver comun.js).
     if (s && s.user.id === '79e5ca14-79bd-4551-9b92-edddac9e434d') {
       try { localStorage.setItem('pluviometro_owner_device', '1'); } catch (e) { /* sin localStorage */ }
     }
     if ((s && s.user.id) !== antes) {
-      if (dlg.open) { pintarCuenta(); pintarEstacion(); pintarTarjetas(); }
+      if (dlg.open) { pintarCuenta(); pintarEstacion(); pintarStats(); pintarTarjetas(); }
       if (s) traerDeLaCuenta();
     }
   }
