@@ -386,3 +386,22 @@ dialog.rain-dlg h2 { padding-right: 24px; }
   font: 500 16px var(--font-mono); padding: 7px 10px; color-scheme: dark; }
 .rain-sum { margin: 0 0 12px; font-size: 15px; color: var(--ink-soft); }
 .rain-sum b { color: var(--ink); }
+
+/* Estadísticas (Configuración, solo Fran) */
+.st-tabla { display: grid; gap: 6px; font-size: 13px; }
+.st-fila { display: grid; grid-template-columns: 1.3fr repeat(4, 1fr); align-items: baseline; gap: 6px; }
+.st-cab { color: var(--ink-faint); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+.st-cab span, .st-num { text-align: right; }
+.st-tit { color: var(--ink-soft); }
+.st-num { font: 500 15px var(--font-mono); color: var(--ink); }
+.st-nota { margin: 8px 0 12px; font-size: 12px; line-height: 1.4; color: var(--ink-faint); }
+.st-barras { display: flex; align-items: flex-end; gap: 3px; height: 64px; margin-bottom: 14px; }
+.st-barra { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; }
+.st-barra i { display: block; width: 100%; min-height: 2px; background: var(--accent); border-radius: 2px 2px 0 0; opacity: .85; }
+.st-barra b { font: 400 9px var(--font-mono); color: var(--ink-faint); }
+.st-datos { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 13px; }
+.st-datos dt { color: var(--ink-soft); }
+.st-datos dd { margin: 0; text-align: right; font: 500 14px var(--font-mono); color: var(--ink); }
+.st-datos small { font: 400 11px var(--font-body); color: var(--ink-faint); }
+dialog.info .st-datos dt { text-transform: none; letter-spacing: 0; font-size: 13px; padding-top: 0; color: var(--ink-soft); }
+.st-datos dd.st-texto { font: 400 13px var(--font-body); line-height: 1.4; }

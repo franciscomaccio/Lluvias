@@ -3,7 +3,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '1.24';
+  const VERSION = '1.25';
   const VERSION_DATE = '8 de diciembre de 2026';
 
   const ALL_PAGES = [
@@ -176,4 +176,33 @@
   infoBtn.addEventListener('click', () => dlg.showModal());
   // Tocar fuera del cuadro lo cierra.
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+
+  // ---------- Contador de visitas ----------
+  // Una visita por pestaña abierta (sessionStorage) en la tabla page_visits, que ya usaba el Pluviómetro.
+  // Las de los equipos de Fran se marcan como propias. Los números los ve solo Fran (estadisticas.js).
+  const leer = (k, store) => { try { return store.getItem(k); } catch (e) { return null; } };
+  if (typeof SUPABASE_URL !== 'undefined' && typeof SUPABASE_ANON_KEY !== 'undefined' &&
+      leer('pluviometro_visit_counted', sessionStorage) !== '1') {
+    try { sessionStorage.setItem('pluviometro_visit_counted', '1'); } catch (e) { /* sin sessionStorage */ }
+    // Id al azar de este navegador, para contar personas distintas (no identifica a nadie).
+    let visitante = leer('climaVisitante', localStorage);
+    if (!visitante && window.crypto && crypto.randomUUID) {
+      visitante = crypto.randomUUID();
+      try { localStorage.setItem('climaVisitante', visitante); } catch (e) { /* sin localStorage */ }
+    }
+    let widget = /[?&]desde=widget\b/.test(location.search);
+    try { const w = JSON.parse(leer('climaWidget', localStorage)); if (w && Date.now() - w.t < 30 * 864e5) widget = true; } catch (e) {}
+    const pagina = ALL_PAGES.find(onPage);
+    fetch(SUPABASE_URL + '/rest/v1/page_visits', {
+      method: 'POST', keepalive: true,
+      headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + SUPABASE_ANON_KEY },
+      body: JSON.stringify({
+        visitante: visitante || null,
+        propia: leer('pluviometro_owner_device', localStorage) === '1',
+        pagina: pagina ? pagina.id : 'station',
+        app: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true,
+        widget,
+      }),
+    }).catch(() => {});
+  }
 })();
