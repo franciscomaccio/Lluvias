@@ -1,6 +1,9 @@
-// Compartir la tarjeta con una foto de la galería de fondo.
-// Agrega un botón junto a "Compartir": se elige una foto, los datos de la tarjeta quedan por
-// encima (con un velo oscuro para que se lean) y se comparte como imagen 1080×1920 para historia.
+// Compartir la tarjeta con una foto o un video de la galería de fondo.
+// Agrega un botón junto a "Compartir": se elige una foto o un video, los datos de la tarjeta
+// quedan por encima (con un velo oscuro para que se lean) y se comparte para historia:
+// - foto: imagen 1080×1920 (jpg);
+// - video: se graba la vista previa en tiempo real (canvas + MediaRecorder), mp4 si el
+//   navegador lo permite (Instagram no acepta webm), de 15 s por defecto y hasta 60 s.
 // El botón "Compartir" de siempre no cambia.
 (() => {
   'use strict';
@@ -17,14 +20,14 @@
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'tbtn icon-btn foto-btn';
-  btn.setAttribute('aria-label', 'Compartir con foto de fondo');
-  btn.title = 'Compartir con foto de fondo';
+  btn.setAttribute('aria-label', 'Compartir con foto o video de fondo');
+  btn.title = 'Compartir con foto o video de fondo';
   btn.innerHTML = ICON;
   shareBtn.before(btn);
 
   const input = document.createElement('input');
   input.type = 'file';
-  input.accept = 'image/*';
+  input.accept = 'image/*,video/*';
   input.hidden = true;
   document.body.appendChild(input);
 
@@ -33,9 +36,14 @@
   dlg.className = 'info foto-dlg';
   dlg.innerHTML =
     '<form method="dialog"><button class="info-close" aria-label="Cerrar">×</button></form>' +
-    '<h2>Con foto de fondo</h2>' +
+    '<h2 class="foto-title">Con foto de fondo</h2>' +
     '<div class="foto-prev"><canvas width="' + W + '" height="' + H + '"></canvas><div class="foto-wait">Armando la imagen…</div></div>' +
     '<p class="foto-hint">Arrastrá la foto para acomodarla.</p>' +
+    '<div class="foto-video" hidden>' +
+    '<label class="foto-row"><span>Desde</span><input type="range" min="0" max="0" step="0.5" value="0" class="foto-from"><b class="foto-val foto-from-v">0 s</b></label>' +
+    '<label class="foto-row"><span>Duración</span><input type="range" min="3" max="60" step="1" value="15" class="foto-len"><b class="foto-val foto-len-v">15 s</b></label>' +
+    '<label class="foto-row foto-check"><input type="checkbox" class="foto-sound" checked><span>Con el sonido del video</span></label>' +
+    '</div>' +
     '<label class="foto-row"><span>Oscurecer</span><input type="range" min="0" max="80" value="40" class="foto-dark"></label>' +
     '<label class="foto-row"><span>Zoom</span><input type="range" min="100" max="250" value="100" class="foto-zoom"></label>' +
     '<div class="foto-actions">' +
@@ -51,8 +59,21 @@
   const dark = dlg.querySelector('.foto-dark');
   const zoom = dlg.querySelector('.foto-zoom');
   const sendBtn = dlg.querySelector('.foto-share');
+  const title = dlg.querySelector('.foto-title');
+  const hint = dlg.querySelector('.foto-hint');
+  const vidBox = dlg.querySelector('.foto-video');
+  const from = dlg.querySelector('.foto-from');
+  const len = dlg.querySelector('.foto-len');
+  const fromV = dlg.querySelector('.foto-from-v');
+  const lenV = dlg.querySelector('.foto-len-v');
+  const sound = dlg.querySelector('.foto-sound');
+  const otraBtn = dlg.querySelector('.foto-otra');
 
-  let photo = null;     // imagen elegida
+  let photo = null;     // imagen o <video> elegido
+  let isVideo = false;
+  let raf = 0;          // bucle de dibujo mientras hay video
+  let recording = null; // { rec, cancel } mientras se graba
+  let audio = null;     // { ctx, dest } para sumar el sonido del video a la grabación
   let overlay = null;   // tarjeta capturada con fondo transparente
   let pan = { x: 0.5, y: 0.5 }; // centro de la foto que se ve (0 a 1)
 
@@ -86,7 +107,8 @@
 
   // Medidas de la foto recortada para cubrir 1080×1920 según el zoom y el arrastre.
   function photoRect() {
-    const iw = photo.naturalWidth, ih = photo.naturalHeight;
+    const iw = isVideo ? photo.videoWidth : photo.naturalWidth;
+    const ih = isVideo ? photo.videoHeight : photo.naturalHeight;
     const s = Math.max(W / iw, H / ih) * (+zoom.value / 100);
     const dw = iw * s, dh = ih * s;
     const x = Math.min(0, Math.max(W - dw, W / 2 - pan.x * dw));
@@ -115,7 +137,135 @@
     if (overlay) ctx.drawImage(overlay, 0, 0, W, H);
   }
 
-  // ---------- Elegir foto ----------
+  // ---------- Video ----------
+  function loadVideo(src) {
+    return new Promise((ok, fail) => {
+      const v = document.createElement('video');
+      v.muted = true; v.loop = true; v.playsInline = true;
+      v.setAttribute('playsinline', ''); v.preload = 'auto';
+      v.onloadeddata = () => ok(v);
+      v.onerror = fail;
+      v.src = src;
+      v.load();
+    });
+  }
+
+  const fmtS = (x) => (Math.round(x * 10) / 10).toString().replace('.', ',') + ' s';
+  function maxLen() { return Math.max(1, Math.min(60, (photo.duration || 60) - +from.value)); }
+  function syncVideoControls() {
+    const ml = maxLen();
+    len.max = Math.max(3, Math.ceil(ml));
+    if (+len.value > ml) len.value = Math.floor(ml) || 1;
+    fromV.textContent = fmtS(+from.value);
+    lenV.textContent = fmtS(Math.min(+len.value, ml));
+  }
+
+  // Mientras hay video, la vista previa se redibuja en cada cuadro y repite el tramo elegido.
+  function loop() {
+    cancelAnimationFrame(raf);
+    const tick = () => {
+      if (!isVideo || !dlg.open) return;
+      if (!recording) {
+        const end = +from.value + Math.min(+len.value, maxLen());
+        if (photo.currentTime >= end - 0.05 || photo.currentTime < +from.value - 0.3) photo.currentTime = +from.value;
+      }
+      draw();
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  function stopVideo() {
+    cancelAnimationFrame(raf);
+    if (photo && isVideo) { photo.pause(); URL.revokeObjectURL(photo.src); photo.removeAttribute('src'); photo.load(); }
+  }
+
+  function setMode(video) {
+    isVideo = video;
+    vidBox.hidden = !video;
+    dlg.classList.toggle('es-video', video);
+    title.textContent = video ? 'Con video de fondo' : 'Con foto de fondo';
+    hint.textContent = video ? 'Arrastrá el video para acomodarlo.' : 'Arrastrá la foto para acomodarla.';
+    otraBtn.textContent = video ? 'Otro archivo' : 'Otra foto';
+  }
+
+  from.addEventListener('input', () => { syncVideoControls(); if (photo && isVideo) photo.currentTime = +from.value; });
+  len.addEventListener('input', syncVideoControls);
+
+  // El mejor formato que pueda grabar este navegador; mp4 primero porque Instagram lo acepta.
+  function pickType() {
+    if (!window.MediaRecorder) return null;
+    // H.264 (avc1) es lo que mejor acepta Instagram; si no hay AAC para el audio, se usa opus.
+    const list = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2',
+      'video/mp4;codecs=avc1.640028,opus', 'video/mp4;codecs=avc1,opus', 'video/mp4;codecs=avc1', 'video/mp4',
+      'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    return list.find((t) => MediaRecorder.isTypeSupported(t)) || null;
+  }
+
+  function audioTrack() {
+    if (!sound.checked) return null;
+    try {
+      if (!audio) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        const ctxA = new AC();
+        const dest = ctxA.createMediaStreamDestination();
+        audio = { ctx: ctxA, dest, srcFor: null };
+      }
+      // Un mismo <video> solo puede conectarse una vez.
+      if (audio.srcFor !== photo) {
+        audio.ctx.createMediaElementSource(photo).connect(audio.dest);
+        audio.srcFor = photo;
+      }
+      audio.ctx.resume();
+      photo.muted = false; // el sonido va solo a la grabación, no a los parlantes
+      return audio.dest.stream.getAudioTracks()[0] || null;
+    } catch (e) { return null; }
+  }
+
+  async function recordVideo() {
+    const type = pickType();
+    if (!type || !canvas.captureStream) throw new Error('sin-grabacion');
+    const dur = Math.min(+len.value, maxLen());
+    const stream = canvas.captureStream(30);
+    const at = audioTrack();
+    if (at) stream.addTrack(at);
+    const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8e6, audioBitsPerSecond: 128e3 });
+    const chunks = [];
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    const done = new Promise((ok) => { rec.onstop = ok; });
+    let cancelled = false;
+    recording = { rec, cancel: () => { cancelled = true; if (rec.state !== 'inactive') rec.stop(); } };
+
+    photo.loop = false;
+    photo.currentTime = +from.value;
+    await new Promise((ok) => { photo.onseeked = () => { photo.onseeked = null; ok(); }; setTimeout(ok, 800); });
+    await photo.play().catch(() => {});
+    draw();
+    rec.start(1000);
+    const t0 = performance.now();
+    const timer = setInterval(() => {
+      const t = (performance.now() - t0) / 1000;
+      wait.textContent = 'Grabando el video… ' + Math.max(0, Math.ceil(dur - t)) + ' s';
+      if (t >= dur || photo.ended) { clearInterval(timer); if (rec.state !== 'inactive') rec.stop(); }
+    }, 200);
+    wait.textContent = 'Grabando el video… ' + Math.ceil(dur) + ' s';
+    wait.hidden = false;
+    await done;
+    clearInterval(timer);
+    stream.getVideoTracks().forEach((t) => t.stop());
+    photo.muted = true;
+    photo.loop = true;
+    recording = null;
+    wait.hidden = true;
+    if (cancelled) return null;
+    photo.play().catch(() => {});
+    const base = type.split(';')[0];
+    return new File([new Blob(chunks, { type: base })],
+      'clima-video-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '') + (base === 'video/mp4' ? '.mp4' : '.webm'),
+      { type: base });
+  }
+
+  // ---------- Elegir foto o video ----------
   let capturing = null;
   btn.addEventListener('click', () => {
     input.value = '';
@@ -123,17 +273,30 @@
     // Mientras se elige la foto se va capturando la tarjeta.
     capturing = captureCard().catch(() => null);
   });
-  dlg.querySelector('.foto-otra').addEventListener('click', () => { input.value = ''; input.click(); });
+  otraBtn.addEventListener('click', () => { input.value = ''; input.click(); });
 
   input.addEventListener('change', async () => {
     const f = input.files && input.files[0];
     if (!f) return;
     const url = URL.createObjectURL(f);
+    const video = /^video\//.test(f.type) || /\.(mp4|mov|webm|m4v|3gp)$/i.test(f.name);
+    let pic;
     try {
-      photo = await loadImg(url);
+      pic = video ? await loadVideo(url) : await loadImg(url);
     } catch (e) {
-      setStatus('No se pudo abrir esa foto.');
+      setStatus(video ? 'No se pudo abrir ese video.' : 'No se pudo abrir esa foto.');
+      if (dlg.open) { wait.hidden = false; wait.textContent = video ? 'No se pudo abrir ese video.' : 'No se pudo abrir esa foto.'; }
       return;
+    }
+    stopVideo();
+    photo = pic;
+    setMode(video);
+    if (video) {
+      from.max = Math.max(0, Math.floor((photo.duration || 0) * 2) / 2 - 1);
+      from.value = 0;
+      len.value = 15;
+      syncVideoControls();
+      photo.play().catch(() => {});
     }
     pan = { x: 0.5, y: 0.5 };
     zoom.value = 100;
@@ -149,11 +312,18 @@
     if (!overlay) { wait.hidden = false; wait.textContent = 'No se pudo generar la imagen.'; return; }
     sendBtn.disabled = false;
     draw();
+    if (isVideo) loop();
   });
-  dlg.addEventListener('close', () => { overlay = null; });
+  dlg.addEventListener('close', () => {
+    overlay = null;
+    if (recording) recording.cancel();
+    stopVideo();
+    photo = null;
+    setMode(false);
+  });
 
-  dark.addEventListener('input', draw);
-  zoom.addEventListener('input', draw);
+  dark.addEventListener('input', () => { if (photo) draw(); });
+  zoom.addEventListener('input', () => { if (photo) draw(); });
 
   // ---------- Arrastrar la foto ----------
   let drag = null;
@@ -181,11 +351,22 @@
   // ---------- Compartir ----------
   sendBtn.addEventListener('click', async () => {
     sendBtn.disabled = true;
+    otraBtn.disabled = true;
     try {
-      const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/jpeg', 0.92));
-      const name = 'clima-foto-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '') + '.jpg';
-      const file = new File([blob], name, { type: 'image/jpeg' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      let file;
+      if (isVideo) {
+        file = await recordVideo();
+        if (!file) return;
+      } else {
+        const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/jpeg', 0.92));
+        const name = 'clima-foto-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '') + '.jpg';
+        file = new File([blob], name, { type: 'image/jpeg' });
+      }
+      // Compartir pide que el toque sea reciente; después de grabar se confirma con otro toque.
+      if (isVideo && navigator.canShare && navigator.canShare({ files: [file] })) {
+        await shareAfterTap(file);
+        dlg.close();
+      } else if (navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({ files: [file], title: document.title });
         dlg.close();
       } else {
@@ -195,12 +376,39 @@
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 5000);
         dlg.close();
-        setStatus('Imagen descargada. Subila como historia desde Instagram.');
+        setStatus(isVideo ? 'Video descargado. Subilo como historia desde Instagram.'
+          : 'Imagen descargada. Subila como historia desde Instagram.');
       }
     } catch (e) {
-      if (!(e && e.name === 'AbortError')) setStatus('No se pudo compartir la imagen.');
+      if (!(e && e.name === 'AbortError')) {
+        const msg = e && e.message === 'sin-grabacion' ? 'Este navegador no puede grabar video.'
+          : isVideo ? 'No se pudo compartir el video.' : 'No se pudo compartir la imagen.';
+        setStatus(msg);
+        if (isVideo) { wait.hidden = false; wait.textContent = msg; setTimeout(() => { wait.hidden = true; }, 3000); }
+      }
     } finally {
       sendBtn.disabled = false;
+      otraBtn.disabled = false;
+      sendBtn.textContent = 'Compartir';
     }
   });
+
+  // El video ya está listo: el botón pasa a "Compartir video" y el siguiente toque lo comparte.
+  function shareAfterTap(file) {
+    return new Promise((ok, fail) => {
+      wait.hidden = false;
+      wait.textContent = 'Video listo';
+      sendBtn.textContent = 'Compartir video';
+      sendBtn.disabled = false;
+      const once = async (e) => {
+        e.stopImmediatePropagation();
+        sendBtn.removeEventListener('click', once, true);
+        dlg.removeEventListener('close', onClose);
+        try { await navigator.share({ files: [file], title: document.title }); ok(); } catch (err) { fail(err); }
+      };
+      const onClose = () => { sendBtn.removeEventListener('click', once, true); fail(Object.assign(new Error(), { name: 'AbortError' })); };
+      sendBtn.addEventListener('click', once, true);
+      dlg.addEventListener('close', onClose, { once: true });
+    });
+  }
 })();
