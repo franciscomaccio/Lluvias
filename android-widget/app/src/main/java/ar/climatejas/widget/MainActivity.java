@@ -31,6 +31,9 @@ public class MainActivity extends Activity {
                     "Mantené apretada la pantalla de inicio, tocá Widgets y buscá Clima Tejas.");
         }
 
+        findViewById(R.id.fondo).setOnClickListener(v ->
+                startActivity(new Intent(this, FondoActivity.class)));
+
         findViewById(R.id.abrir).setOnClickListener(v ->
                 startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Datos.WEB))));
     }
