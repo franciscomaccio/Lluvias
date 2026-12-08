@@ -1,5 +1,6 @@
 // Avisos al celular (Web Push) para los usuarios habilitados.
-// Agrega una campanita en la barra solo si la cuenta está habilitada (ClimaPrivado).
+// Se configuran en la sección "Avisos al celular" del cuadro de Configuración (configuracion.js),
+// que solo aparece si la cuenta está habilitada (ClimaPrivado).
 // La suscripción y las preferencias se guardan en Supabase (save_push_subscription);
 // la Edge Function weather-alerts decide cuándo avisar.
 (() => {
@@ -10,8 +11,9 @@
     ['granizo', 'Riesgo de granizo alto', 'Estimación con el pronóstico de tormentas. Es el único que llega de noche.'],
     ['presion', 'Presión en baja rápida', 'Baja de 3 hPa o más en 3 horas: suele anticipar tormenta.'],
     ['helada', 'Helada', 'Cuando afuera baja de 0°. Si es de noche, se avisa a la mañana.'],
+    ['smn', 'Alerta del SMN', 'Cuando el Servicio Meteorológico Nacional emite una alerta (tormenta, viento, calor...) que incluye tu zona.'],
   ];
-  const DEFAULTS = { lluvia: true, rafaga: true, granizo: true, presion: true, helada: true };
+  const DEFAULTS = { lluvia: true, rafaga: true, granizo: true, presion: true, helada: true, smn: true };
   const PREFS_KEY = 'climaAvisos';
 
   const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -19,7 +21,7 @@
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
-  let client = null, btn = null, dlg = null, busy = false;
+  let client = null, busy = false;
 
   function loadPrefs() {
     try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); }
@@ -69,65 +71,45 @@
     await sub.unsubscribe();
   }
 
-  // ---------- Interfaz ----------
-  const BELL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2H4.5z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>';
+  // ---------- Interfaz: sección "Avisos al celular" dentro de Configuración ----------
+  let box = null;
 
-  function addButton() {
-    if (btn) return;
-    const bar = document.querySelector('.toolbar-actions');
-    if (!bar) return;
-    btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'tbtn icon-btn bell-btn';
-    btn.title = 'Avisos al celular';
-    btn.setAttribute('aria-label', 'Avisos al celular');
-    btn.innerHTML = BELL;
-    btn.addEventListener('click', open);
-    bar.prepend(btn);
-    refreshBell();
-  }
-  function removeButton() { if (btn) { btn.remove(); btn = null; } }
+  function setMsg(t) { const m = box && box.querySelector('.av-msg'); if (m) m.textContent = t || ''; }
 
-  async function refreshBell() {
-    if (!btn) return;
-    const on = !!(await currentSub().catch(() => null)) && Notification.permission === 'granted';
-    btn.classList.toggle('on', on);
-  }
-
-  function setMsg(t) { const m = dlg && dlg.querySelector('.av-msg'); if (m) m.textContent = t || ''; }
-
-  async function open() {
-    if (!dlg) {
-      dlg = document.createElement('dialog');
-      dlg.className = 'info av-dlg';
-      document.body.appendChild(dlg);
-      dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('.info-close')) dlg.close(); });
+  // La llama configuracion.js al abrir el cuadro y cuando cambia la sesión o la habilitación.
+  function montar(seccion, c) {
+    if (c && c.client) client = c.client;
+    if (box !== seccion) {
+      box = seccion;
+      box.addEventListener('change', onChange);
+      box.addEventListener('click', onClick);
     }
-    await render();
-    dlg.showModal();
+    const ok = !!(window.ClimaPrivado && window.ClimaPrivado.allowed());
+    box.hidden = !ok;
+    if (!ok) { box.innerHTML = ''; return; }
+    render();
   }
 
   async function render() {
+    if (!box) return;
     const prefs = loadPrefs();
     const sub = await currentSub().catch(() => null);
     const on = !!sub && Notification.permission === 'granted';
-    let html = '<button class="info-close" type="button" aria-label="Cerrar">×</button><h2>Avisos al celular</h2>';
+    let html = '<h3>Avisos al celular</h3>';
 
     if (!supported || (isIOS && !standalone)) {
-      html += '<p class="av-p">' + (isIOS
+      box.innerHTML = html + '<p class="av-p">' + (isIOS
         ? 'En iPhone los avisos funcionan solo con la app instalada: tocá Compartir y después “Agregar a inicio”. Abrila desde ese ícono y volvé acá.'
         : 'Este navegador no permite avisos. Probá con Chrome en el celular.') + '</p>';
-      dlg.innerHTML = html;
       return;
     }
     if (Notification.permission === 'denied') {
-      html += '<p class="av-p">Los avisos están bloqueados para esta página. Habilitalos en los permisos del sitio (el candado de la barra de direcciones) y volvé a intentar.</p>';
-      dlg.innerHTML = html;
+      box.innerHTML = html + '<p class="av-p">Los avisos están bloqueados para esta página. Habilitalos en los permisos del sitio (el candado de la barra de direcciones) y volvé a intentar.</p>';
       return;
     }
 
     html += '<label class="av-row av-main"><span><b>Recibir avisos en este celular</b>' +
-      '<small>Solo una vez por evento. De noche (23 a 7 h) solo granizo.</small></span>' +
+      '<small>Solo una vez por evento. De noche (23 a 7 h) solo granizo y alertas naranjas o rojas del SMN.</small></span>' +
       '<input type="checkbox" class="av-sw" id="av-on"' + (on ? ' checked' : '') + '></label>';
     html += '<div class="av-list' + (on ? '' : ' off') + '">';
     KINDS.forEach(([k, name, desc]) => {
@@ -137,24 +119,28 @@
     html += '</div>';
     html += '<div class="av-foot"><button type="button" class="tbtn" id="av-test"' + (on ? '' : ' disabled') + '>Mandar un aviso de prueba</button>' +
       '<span class="av-msg" role="status"></span></div>';
-    dlg.innerHTML = html;
+    box.innerHTML = html;
+  }
 
-    dlg.querySelector('#av-on').addEventListener('change', async (e) => {
+  async function onChange(e) {
+    const inp = e.target;
+    if (inp.id === 'av-on') {
       if (busy) return;
       busy = true;
-      setMsg(e.target.checked ? 'Activando…' : 'Desactivando…');
+      const want = inp.checked;
+      setMsg(want ? 'Activando…' : 'Desactivando…');
       try {
-        if (e.target.checked) await enable(); else await disable();
+        if (want) await enable(); else await disable();
         await render();
-        setMsg(e.target.checked ? 'Listo, avisos activados.' : 'Avisos desactivados en este celular.');
+        setMsg(want ? 'Listo, avisos activados.' : 'Avisos desactivados en este celular.');
       } catch (err) {
-        e.target.checked = !e.target.checked;
+        inp.checked = !want;
         setMsg(err && err.message === 'permiso' ? 'Hace falta permitir las notificaciones.' : 'No se pudo. Revisá la conexión y probá de nuevo.');
         console.error(err);
-      } finally { busy = false; refreshBell(); }
-    });
-
-    dlg.querySelectorAll('input[data-k]').forEach(inp => inp.addEventListener('change', async () => {
+      } finally { busy = false; }
+      return;
+    }
+    if (inp.dataset && inp.dataset.k) {
       const p = loadPrefs();
       p[inp.dataset.k] = inp.checked;
       storePrefs(p);
@@ -163,33 +149,28 @@
         if (s) await save(s, p);
         setMsg('Guardado.');
       } catch (err) { setMsg('No se pudo guardar. Probá de nuevo.'); console.error(err); }
-    }));
-
-    dlg.querySelector('#av-test').addEventListener('click', async () => {
-      setMsg('Mandando…');
-      const { data, error } = await client.functions.invoke('weather-alerts', { body: { prueba: true } });
-      setMsg(error || !data || !data.sent ? 'No llegó a salir. Probá desactivar y activar de nuevo.' : 'Enviado: debería llegar en unos segundos.');
-    });
-  }
-
-  // Muestra u oculta la campanita según la cuenta.
-  function sync() {
-    if (window.ClimaPrivado && window.ClimaPrivado.allowed()) addButton(); else removeButton();
-  }
-
-  function init(c) {
-    client = c;
-    sync();
-    window.addEventListener('clima-privado', sync);
-    // Si las preferencias quedaron guardadas en el servidor, se toman de ahí.
-    if (window.ClimaPrivado && window.ClimaPrivado.allowed()) {
-      currentSub().then(async (s) => {
-        if (!s) return;
-        const { data } = await client.from('push_subscriptions').select('prefs').eq('endpoint', s.endpoint).maybeSingle();
-        if (data && data.prefs) storePrefs(Object.assign({}, DEFAULTS, data.prefs));
-      }).catch(() => {});
     }
   }
 
-  window.ClimaAvisos = { init };
+  async function onClick(e) {
+    if (e.target.id !== 'av-test') return;
+    setMsg('Mandando…');
+    const { data, error } = await client.functions.invoke('weather-alerts', { body: { prueba: true } });
+    setMsg(error || !data || !data.sent ? 'No llegó a salir. Probá desactivar y activar de nuevo.' : 'Enviado: debería llegar en unos segundos.');
+  }
+
+  // Trae las preferencias guardadas en el servidor para este celular (una vez por página).
+  let synced = false;
+  function init(c) {
+    if (c) client = c;
+    if (synced || !client || !(window.ClimaPrivado && window.ClimaPrivado.allowed())) return;
+    synced = true;
+    currentSub().then(async (s) => {
+      if (!s) return;
+      const { data } = await client.from('push_subscriptions').select('prefs').eq('endpoint', s.endpoint).maybeSingle();
+      if (data && data.prefs) { storePrefs(Object.assign({}, DEFAULTS, data.prefs)); if (box && !box.hidden) render(); }
+    }).catch(() => {});
+  }
+
+  window.ClimaAvisos = { init, montar };
 })();
