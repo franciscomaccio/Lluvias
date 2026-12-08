@@ -667,16 +667,40 @@
     }
   });
 
+  // ---------- Tarjeta privada (en prueba): solo para usuarios habilitados ----------
+  // Los datos del radar son públicos; esto solo evita que otros vean la tarjeta mientras se prueba.
+  const lockEl = $('lock');
+  const allowed = () => !!(window.ClimaPrivado && window.ClimaPrivado.allowed());
+  let started = false;
+  function setLocked(on) {
+    card.classList.toggle('locked', on);
+    lockEl.hidden = !on;
+    if (on) setStatus(''); else start();
+  }
+
   // ---------- Arranque y actualización ----------
   drawOverlay();
   render();
   drawBase();
-  loadRadar();
-  loadSat();
-  loadForecast();
-  // Radar: se revisa cada 2,5 min si hay un cuadro nuevo (RainViewer publica cada 10 min).
-  setInterval(() => { if (!document.hidden) loadRadar(); }, 150000);
-  setInterval(() => { if (!document.hidden) loadSat(); }, 5 * 60000);
-  setInterval(() => { if (!document.hidden) loadForecast(); }, 15 * 60000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadRadar(); render(); } });
+  function start() {
+    if (started) return;
+    started = true;
+    loadRadar();
+    loadSat();
+    loadForecast();
+    // Radar: se revisa cada 2,5 min si hay un cuadro nuevo (RainViewer publica cada 10 min).
+    setInterval(() => { if (!document.hidden && !card.classList.contains('locked')) loadRadar(); }, 150000);
+    setInterval(() => { if (!document.hidden && !card.classList.contains('locked')) loadSat(); }, 5 * 60000);
+    setInterval(() => { if (!document.hidden && !card.classList.contains('locked')) loadForecast(); }, 15 * 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && !card.classList.contains('locked')) { loadRadar(); render(); } });
+  }
+  // privado.js se carga después de este archivo: se espera a que esté todo.
+  document.addEventListener('DOMContentLoaded', () => {
+    setLocked(!allowed());
+    window.addEventListener('clima-privado', () => setLocked(!allowed()));
+    // Se confirma con la cuenta (por si la sesión cambió o venció).
+    if (window.ClimaPrivado && window.supabase && typeof SUPABASE_URL !== 'undefined') {
+      window.ClimaPrivado.check(window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY));
+    }
+  });
 })();
