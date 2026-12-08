@@ -87,8 +87,9 @@ public class WidgetProvider extends AppWidgetProvider {
         mgr.updateAppWidget(id, vista);
     }
 
-    private static RemoteViews armarGrande(Context ctx, JSONObject d, boolean cargando) {
+    static RemoteViews armarGrande(Context ctx, JSONObject d, boolean cargando) {
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_grande);
+        v.setInt(R.id.fondo, "setImageAlpha", Fondo.alfa(Fondo.opacidad(ctx)));
         v.setOnClickPendingIntent(R.id.raiz, abrirWeb(ctx));
         v.setOnClickPendingIntent(R.id.refrescar, refrescar(ctx));
         if (d == null) {
@@ -122,6 +123,7 @@ public class WidgetProvider extends AppWidgetProvider {
 
     private static RemoteViews armarChico(Context ctx, JSONObject d) {
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_chico);
+        v.setInt(R.id.fondo, "setImageAlpha", Fondo.alfa(Fondo.opacidad(ctx)));
         v.setOnClickPendingIntent(R.id.raiz, abrirWeb(ctx));
         if (d == null) return v;
         v.setTextViewText(R.id.temp, num(d, "temp_c", 1) + "°");

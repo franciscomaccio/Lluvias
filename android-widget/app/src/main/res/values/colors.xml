@@ -8,4 +8,6 @@
     <color name="ink_faint">#5F7788</color>
     <color name="accent">#7CC4EC</color>
     <color name="live">#4FD18B</color>
+    <!-- Sombra suave del texto para que se lea sobre el fondo de pantalla. -->
+    <color name="sombra">#8C000000</color>
 </resources>
