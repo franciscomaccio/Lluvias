@@ -351,9 +351,9 @@
   const RAIN_GAP_MS = 6 * 3600 * 1000;
   const RAIN_HOURS = 72;
   let rainRows = []; // observed_at, rain_daily_mm, rain_rate_mmh de las últimas 72 h, ascendente
-  let rainMode = 'auto'; // auto | hoy | desde
+  let rainMode = 'auto'; // auto | 24h | hoy | desde
   let rainFrom = null;   // Date de inicio cuando rainMode === 'desde'
-  try { const m = localStorage.getItem('climaLluviaModo'); if (m === 'hoy' || m === 'auto') rainMode = m; } catch (e) { /* nada */ }
+  try { const m = localStorage.getItem('climaLluviaModo'); if (m === 'hoy' || m === 'auto' || m === '24h') rainMode = m; } catch (e) { /* nada */ }
 
   function addRainRow(r) {
     if (!r || !r.observed_at) return;
@@ -440,6 +440,11 @@
       return { mode: 'desde', label: 'Lluvia desde ' + when(rainFrom.getTime()), mm: x.mm, ms: x.ms,
         from: rainFrom.getTime(), to: now, chartFrom: rainFrom.getTime() };
     }
+    if (rainMode === '24h' && rainRows.length) {
+      const f = now - 24 * 3600 * 1000;
+      const x = rainBetween(f, now + 60000);
+      return { mode: '24h', label: 'Lluvia últimas 24 h', mm: x.mm, ms: x.ms, from: f, to: now, chartFrom: f };
+    }
     if (rainMode === 'auto' && rainRows.length) {
       const ev = lastRainEvent();
       // Solo si la lluvia arrancó antes de hoy y terminó hace menos de 24 h; si no, "hoy" ya dice lo mismo.
@@ -463,6 +468,7 @@
     const v = rainView(r);
     if (v.mode === 'auto') return 'De ' + b(when(v.from)) + ' a ' + b(when(v.to));
     if (v.mode === 'desde') return 'Hasta ' + b(when(v.to));
+    if (v.mode === '24h') return 'Desde ' + b(when(v.from)) + ' hasta ahora';
     return 'Este mes ' + b(fmt(yearRain ? yearRain.month : r.rain_monthly_mm, 1) + ' mm');
   }
 
@@ -520,6 +526,7 @@
     const now = Date.now();
     const ev = lastRainEvent();
     const hoy = rainBetween(midnight(new Date()), now + 60000);
+    const d24 = rainBetween(now - 24 * 3600 * 1000, now + 60000);
     const last = readings[readings.length - 1];
     const opt = (mode, title, desc) => '<button type="button" class="rain-opt' + (rainMode === mode ? ' on' : '') +
       '" data-rmode="' + mode + '"><span class="ro-t">' + title + '</span><span class="ro-d">' + desc + '</span></button>';
@@ -536,6 +543,7 @@
       opt('auto', 'Última lluvia', ev
         ? b(fmt(ev.mm, 1) + ' mm') + ' de ' + when(ev.from) + ' a ' + when(ev.to) + '. Junta lo que llovió con cortes de menos de 6 h, aunque pase la medianoche.'
         : 'No llovió en los últimos 3 días.') +
+      opt('24h', 'Últimas 24 horas', b(fmt(d24.mm, 1) + ' mm') + ' desde ' + when(now - 24 * 3600 * 1000) + ' hasta ahora.') +
       opt('hoy', 'Hoy', b(fmt(last ? last.rain_daily_mm : hoy.mm, 1) + ' mm') + ' desde las 00:00, como cuenta la estación.') +
       opt('desde', 'Desde una hora', 'Elegí desde cuándo sumar, hasta ahora.') +
       (rainMode === 'desde'
@@ -675,7 +683,7 @@
       renderMonthBars();
     } else if (m.key === 'lluvia' && rainRows.length) {
       const v = rainView(last);
-      $('chart-title').textContent = 'Lluvia acumulada · ' + (v.mode === 'hoy' ? 'desde las 00:00' : 'desde ' + when(v.chartFrom));
+      $('chart-title').textContent = 'Lluvia acumulada · ' + (v.mode === 'hoy' ? 'desde las 00:00' : v.mode === '24h' ? 'últimas 24 h' : 'desde ' + when(v.chartFrom));
       renderLine(m, rainCurve(v), 'acum');
     } else {
       $('chart-title').textContent = m.label + ' · últimas 24 h';
