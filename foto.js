@@ -66,7 +66,7 @@
       const url = await window.htmlToImage.toPng(card, {
         width: W, height: H, pixelRatio: 1,
         style: { transform: 'none', borderRadius: '0' },
-        filter: (n) => !(n.classList && n.classList.contains('wx-layer')),
+        filter: (n) => !(n.classList && (n.classList.contains('wx-layer') || n.classList.contains('no-captura'))),
       });
       return await loadImg(url);
     } finally {

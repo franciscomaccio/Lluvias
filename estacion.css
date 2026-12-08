@@ -354,3 +354,26 @@ dialog.est-mapa-dlg { width: min(560px, calc(100vw - 24px)); max-height: calc(10
 .ub-btns { margin-top: 12px; }
 dialog.est-mapa-dlg .cfg-hint { margin: 0 0 10px; }
 dialog.est-mapa-dlg #ub-msg:not(:empty) { margin-top: 8px; }
+
+/* ---------- Elegir qué lluvia mostrar ---------- */
+.c-hero-label.pick { cursor: pointer; display: inline-flex; align-items: center; gap: 16px; position: relative; z-index: 2;
+  padding: 14px 0; margin: -14px 0; }
+.pick-caret { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); position: relative; flex: none; }
+.pick-caret::after { content: ''; position: absolute; left: 50%; top: 44%; width: 11px; height: 11px;
+  border-right: 3px solid var(--ink-soft); border-bottom: 3px solid var(--ink-soft); transform: translate(-50%, -50%) rotate(45deg); }
+body.story .pick-caret { display: none; }
+dialog.rain-dlg { width: min(460px, calc(100vw - 32px)); }
+dialog.rain-dlg h2 { padding-right: 24px; }
+.rain-opt { display: flex; flex-direction: column; gap: 4px; width: 100%; text-align: left; margin: 0 0 10px; padding: 12px 14px;
+  background: rgba(255,255,255,.03); border: 1px solid var(--line); border-radius: 14px; color: var(--ink-soft); font: 400 14px/1.45 var(--font-body); cursor: pointer; }
+.rain-opt.on { border-color: var(--accent); background: rgba(124,196,236,.10); }
+.rain-opt .ro-t { color: var(--ink); font-weight: 600; font-size: 15px; }
+.rain-opt b { color: var(--ink); font-weight: 600; }
+.rain-from { display: flex; gap: 10px; align-items: center; margin: 2px 0 8px; }
+.rain-days { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.rain-days button { background: none; border: 0; color: var(--ink-soft); font: 500 14px var(--font-body); padding: 9px 16px; cursor: pointer; }
+.rain-days button.on { background: var(--accent); color: #0c1820; }
+#rain-hour { background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 10px; color: var(--ink);
+  font: 500 16px var(--font-mono); padding: 7px 10px; color-scheme: dark; }
+.rain-sum { margin: 0 0 12px; font-size: 15px; color: var(--ink-soft); }
+.rain-sum b { color: var(--ink); }
