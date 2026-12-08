@@ -1,0 +1,49 @@
+/* Tarjeta de resumen semanal: reutiliza estacion.css. */
+.card.week { background: linear-gradient(170deg, #1d3550 0%, #14243a 45%, #0b131d 80%); padding-bottom: 60px; }
+.week-glow { position: absolute; width: 1200px; height: 1000px; left: -380px; top: -480px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(150,170,255,.16) 0%, rgba(150,170,255,0) 62%); }
+
+/* Pastilla de arriba con flechas para ir a semanas anteriores (las flechas no salen en la imagen). */
+.w-nav { gap: 6px; padding: 8px 10px; white-space: nowrap; }
+.w-nav span { padding: 0 10px; }
+.w-arrow { font: 400 44px/1 var(--font-body); color: var(--ink-soft); background: transparent; border: 0;
+  width: 56px; height: 56px; border-radius: 50%; cursor: pointer; padding: 0 0 6px; }
+.w-arrow:hover { background: rgba(255,255,255,.08); color: var(--ink); }
+.w-arrow:disabled { opacity: .25; cursor: default; background: transparent; }
+
+.w-hero { margin: 56px 0 40px; display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; }
+.w-main { font: 400 220px/0.9 var(--font-display); letter-spacing: -0.04em; display: flex; align-items: flex-start; margin-top: 14px; white-space: nowrap; }
+.w-main .unit { font: 400 60px/1 var(--font-body); color: var(--accent); margin: 0.3em 0 0 16px; letter-spacing: 0; }
+.w-hero-side { text-align: right; padding-bottom: 14px; }
+.w-hero-side .c-line { font-size: 34px; white-space: nowrap; }
+
+/* Columnas por día */
+.w-days { margin-bottom: 36px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 12px; }
+.w-day { display: flex; flex-direction: column; align-items: center; background: var(--tile); border: 1px solid var(--line);
+  border-radius: 28px; padding: 22px 0 20px; min-width: 0; }
+.w-day.today { border-color: rgba(124,196,236,.45); }
+.w-dname { font: 500 26px var(--font-body); color: var(--ink-soft); text-transform: capitalize; }
+.w-dnum { font: 400 24px var(--font-mono); color: var(--ink-faint); margin-top: 2px; }
+.w-tmax, .w-tmin { font: 500 30px var(--font-mono); white-space: nowrap; }
+.w-tmax { margin-top: 18px; color: var(--ink); }
+.w-tmin { color: var(--ink-soft); }
+.w-range { position: relative; width: 14px; height: 320px; margin: 12px 0; border-radius: 7px; background: rgba(255,255,255,.05); }
+.w-range i { position: absolute; left: 0; right: 0; border-radius: 7px;
+  background: linear-gradient(180deg, #ffb070 0%, #e9d27a 45%, #7cc4ec 100%); }
+.w-rain { height: 200px; width: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+  border-top: 1px solid var(--line); margin-top: 14px; padding-top: 10px; }
+.w-rbar { width: 46px; border-radius: 10px 10px 4px 4px; background: linear-gradient(180deg, #9fd8f5, #3f8fc4); min-height: 0; }
+.w-rmm { font: 500 26px var(--font-mono); color: #9fd8f5; margin-top: 10px; white-space: nowrap; }
+.w-rmm.zero { color: var(--ink-faint); }
+.w-day.empty .w-tmax, .w-day.empty .w-tmin { color: var(--ink-faint); }
+
+/* Récords de la semana */
+.w-grid { margin-top: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.w-tile { background: var(--tile); border: 1px solid var(--line); border-radius: 32px; padding: 26px 28px 22px; min-width: 0; }
+.w-val { font: 400 76px/1.05 var(--font-display); letter-spacing: -0.03em; margin-top: 8px; white-space: nowrap; }
+.w-val small { font: 400 30px var(--font-body); color: var(--ink-soft); margin-left: 6px; letter-spacing: 0; }
+.w-tile .t-sub { font-size: 24px; }
+
+.w-foot { margin-top: 36px; text-align: center; font: 400 23px/1.6 var(--font-mono); color: var(--ink-faint); }
+.w-days.solo-lluvia .w-tmax, .w-days.solo-lluvia .w-range, .w-days.solo-lluvia .w-tmin { display: none; }
+.w-days.solo-lluvia .w-rain { height: 700px; border-top: 0; margin-top: 8px; }

@@ -35,4 +35,8 @@
 .card.picked .r-tile .t-label { font-size: 22px; }
 .card.picked .r-place { display: none; }
 .card.rivers .d-foot { margin-top: 26px; }
-.r-hero .c-line { white-space: nowrap; }
+/* El texto de la derecha puede pasar a dos renglones para no cortarse en el margen
+   ("Sube más" arriba, "Anizacate +31 cm" abajo); el nombre del río y los cm no se separan. */
+.r-hero .d-hero-side { flex: 0 1 auto; min-width: 0; }
+.r-hero .c-line { white-space: normal; line-height: 1.2; }
+.r-hero .c-line b { white-space: nowrap; }

@@ -1,4 +1,4 @@
-// Tarjetas privadas (por ahora solo "Adentro"): decide si aparecen en la lista de tarjetas.
+// Tarjetas privadas ("Adentro" y, mientras se prueba, "Radar"): decide si aparecen en la lista de tarjetas.
 // Es solo para la interfaz: los datos los protege Supabase con RLS (indoor_readings +
 // can_see_private()), así que aunque alguien toque este valor no ve nada.
 (() => {
