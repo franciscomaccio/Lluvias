@@ -28,7 +28,6 @@
       ? new Date(d.visitantes_desde).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }) : null;
     const tarjetas = Object.entries(d.por_tarjeta || {}).sort((a, b) => b[1] - a[1]);
     box.innerHTML =
-      '<h3>Estadísticas</h3>' +
       '<p class="cfg-hint">Solo las ves vos. No cuentan tus visitas, salvo donde se indica.</p>' +
       '<div class="st-tabla">' +
         '<div class="st-fila st-cab"><span></span><span>Hoy</span><span>7 días</span><span>30 días</span><span>Total</span></div>' +
@@ -56,15 +55,29 @@
       '</dl>';
   }
 
-  async function montar(box, { client, session }) {
+  // Plegada: solo se ve el botón; los números se cargan al abrirla.
+  async function cargar(cuerpo, client) {
+    cuerpo.innerHTML = '<p class="cfg-hint">Cargando…</p>';
+    const [{ data, error }, apk] = await Promise.all([client.rpc('estadisticas_sitio'), descargasApk()]);
+    if (error || !data) { cuerpo.innerHTML = '<p class="cfg-hint">No se pudieron cargar.</p>'; return; }
+    pintar(cuerpo, data, apk);
+  }
+
+  function montar(box, { client, session }) {
     if (!box) return;
     const mio = !!(session && session.user.id === DUENO);
     box.hidden = !mio;
     if (!mio) { box.innerHTML = ''; return; }
-    if (!box.innerHTML) box.innerHTML = '<h3>Estadísticas</h3><p class="cfg-hint">Cargando…</p>';
-    const [{ data, error }, apk] = await Promise.all([client.rpc('estadisticas_sitio'), descargasApk()]);
-    if (error || !data) { box.innerHTML = '<h3>Estadísticas</h3><p class="cfg-hint">No se pudieron cargar.</p>'; return; }
-    pintar(box, data, apk);
+    box.innerHTML =
+      '<button type="button" class="st-toggle" aria-expanded="false">Estadísticas<span aria-hidden="true">›</span></button>' +
+      '<div class="st-cuerpo" hidden></div>';
+    const btn = box.querySelector('.st-toggle'), cuerpo = box.querySelector('.st-cuerpo');
+    btn.addEventListener('click', () => {
+      const abrir = cuerpo.hidden;
+      cuerpo.hidden = !abrir;
+      btn.setAttribute('aria-expanded', String(abrir));
+      if (abrir) cargar(cuerpo, client);
+    });
   }
 
   window.ClimaEstadisticas = { montar };

@@ -405,3 +405,9 @@ dialog.rain-dlg h2 { padding-right: 24px; }
 .st-datos small { font: 400 11px var(--font-body); color: var(--ink-faint); }
 dialog.info .st-datos dt { text-transform: none; letter-spacing: 0; font-size: 13px; padding-top: 0; color: var(--ink-soft); }
 .st-datos dd.st-texto { font: 400 13px var(--font-body); line-height: 1.4; }
+.st-toggle { display: flex; width: 100%; align-items: center; justify-content: space-between; background: none; border: 0; padding: 4px 0; cursor: pointer;
+  font: 600 12px var(--font-body); color: var(--ink-faint); text-transform: uppercase; letter-spacing: .08em; }
+.st-toggle span { font-size: 18px; line-height: 1; transition: transform .2s; }
+.st-toggle[aria-expanded="true"] span { transform: rotate(90deg); }
+.st-cuerpo { margin-top: 10px; }
+.st-cuerpo[hidden] { display: none; }

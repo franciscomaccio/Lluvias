@@ -3,7 +3,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '1.30';
+  const VERSION = '1.31';
   const VERSION_DATE = '9 de diciembre de 2026';
 
   const ALL_PAGES = [
@@ -184,11 +184,24 @@
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 
   // ---------- Contador de visitas ----------
+  // Visitas de prueba que no se cuentan: vistas previas de Cloudflare (<rama>.climatejas.pages.dev),
+  // archivos locales, navegadores automatizados (Playwright y similares) y equipos marcados
+  // con ?prueba (queda guardado; ?prueba=no lo saca).
+  function climaVisitaDePrueba() {
+    try {
+      const q = new URLSearchParams(location.search).get('prueba');
+      if (q !== null) { if (q === 'no') localStorage.removeItem('climaPrueba'); else localStorage.setItem('climaPrueba', '1'); }
+    } catch (e) { /* sin localStorage */ }
+    let marcado = false;
+    try { marcado = localStorage.getItem('climaPrueba') === '1'; } catch (e) {}
+    return marcado || navigator.webdriver === true || /HeadlessChrome/.test(navigator.userAgent) ||
+      !['climatejas.pages.dev', 'franciscomaccio.github.io'].includes(location.hostname);
+  }
   // Una visita por pestaña abierta (sessionStorage) en la tabla page_visits, que ya usaba el Pluviómetro.
   // Las de los equipos de Fran se marcan como propias. Los números los ve solo Fran (estadisticas.js).
   const leer = (k, store) => { try { return store.getItem(k); } catch (e) { return null; } };
   if (typeof SUPABASE_URL !== 'undefined' && typeof SUPABASE_ANON_KEY !== 'undefined' &&
-      leer('pluviometro_visit_counted', sessionStorage) !== '1') {
+      !climaVisitaDePrueba() && leer('pluviometro_visit_counted', sessionStorage) !== '1') {
     try { sessionStorage.setItem('pluviometro_visit_counted', '1'); } catch (e) { /* sin sessionStorage */ }
     // Id al azar de este navegador, para contar personas distintas (no identifica a nadie).
     let visitante = leer('climaVisitante', localStorage);
