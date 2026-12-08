@@ -97,17 +97,46 @@
     });
   }
 
-  async function load() {
+  // El último pronóstico se guarda en el celular para mostrarlo al toque mientras se pide uno
+  // nuevo (Open-Meteo a veces tarda o falla). Solo para la misma estación.
+  const CACHE_KEY = 'climaPronostico';
+  function fromCache() {
     try {
+      const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+      if (!c || c.key !== (elegida() || '') || Date.now() - c.at > 2 * 86400000) return false;
+      place = c.place; fc = c.fc; trend = c.trend; fetchedAt = new Date(c.at);
+      return true;
+    } catch (e) { return false; }
+  }
+  function toCache() {
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ key: place.key, at: fetchedAt.getTime(), place, fc, trend })); } catch (e) { /* lleno */ }
+  }
+
+  let retry = null;
+  async function load() {
+    clearTimeout(retry);
+    try {
+      const key = place && place.key;
       await loadPlace();
-      const [a, b] = await Promise.allSettled([loadForecast(), loadTrend()]);
-      if (a.status === 'rejected') { setStatus('No se pudo leer el pronóstico. Probá de nuevo en un rato.'); if (!fc) return; }
-      else setStatus('');
-      if (b.status === 'rejected') trend = trend || null;
+      if (key != null && key !== place.key) { fc = null; trend = null; } // cambió la estación
+      // Las 48 h y los días se dibujan apenas llegan; la tendencia se suma después.
+      const t = loadTrend().catch(() => null);
+      try {
+        await loadForecast();
+      } catch (e) {
+        setStatus(fc ? 'No se pudo actualizar; se muestra el último pronóstico. Reintentando…' : 'No se pudo leer el pronóstico. Reintentando…');
+        retry = setTimeout(load, 20000);
+        return;
+      }
       fetchedAt = new Date();
+      setStatus('');
       render();
+      await t;
+      render();
+      toCache();
     } catch (e) {
-      setStatus('No se pudo leer el pronóstico.');
+      setStatus('No se pudo leer el pronóstico. Reintentando…');
+      retry = setTimeout(load, 20000);
     }
   }
 
@@ -234,9 +263,7 @@
     $('c-age').textContent = fetchedAt ? 'actualizado ' + fetchedAt.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) + ' h' : '—';
     renderHero(i0);
     renderHours(i0);
-    const ds = days();
-    renderDays(ds);
-    renderTrend(ds.length ? ds[ds.length - 1].date : today);
+    renderDays(days(), today);
   }
 
   function renderHero(i0) {
@@ -257,13 +284,15 @@
     ['sol', 'parcial', 'nublado', 'lluvia', 'noche'].forEach(s => card.classList.toggle('wx-' + s, s === (night ? 'noche' : lit)));
   }
 
-  // Gráfico de 48 h: franjas de noche, íconos cada 3 h, línea de temperatura y barras de lluvia.
+  // Gráfico de 48 h, una columna por hora (se desplaza de costado): ícono, temperatura,
+  // franjas de noche, barras de lluvia con mm y probabilidad.
   function renderHours(i0) {
-    const N = 48, W = 912, PX = W / N;
+    const N = 48, PX = 72;
     const idx = []; for (let i = i0; i < i0 + N && i < fc.t.length; i++) idx.push(i);
+    const W = idx.length * PX;
     const temps = idx.map(i => fc.temp[i]);
     const lo = Math.floor(Math.min(...temps)) - 1, hi = Math.ceil(Math.max(...temps)) + 1;
-    const ICON_Y = 0, ICON = 58, T_TOP = 96, T_BOT = 222, R_TOP = 244, R_BOT = 300, LBL = 336, H = 344;
+    const DAY_Y = 30, ICON_Y = 46, ICON = 60, T_TOP = 160, T_BOT = 300, R_TOP = 330, R_BOT = 410, PROB_Y = 446, LBL = 488, H = 500;
     const x = (n) => n * PX + PX / 2;
     const y = (t) => T_BOT - (t - lo) / Math.max(1, hi - lo) * (T_BOT - T_TOP);
     let s = '';
@@ -273,40 +302,46 @@
       if (!fc.day[i] && run == null) run = n;
       if ((fc.day[i] || n === idx.length - 1) && run != null) {
         const end = fc.day[i] ? n : n + 1;
-        s += '<rect x="' + (run * PX).toFixed(1) + '" y="' + (T_TOP - 40) + '" width="' + ((end - run) * PX).toFixed(1) + '" height="' + (R_BOT - T_TOP + 40) + '" rx="14" class="f-night"/>';
+        s += '<rect x="' + (run * PX) + '" y="' + (ICON_Y - 6) + '" width="' + ((end - run) * PX) + '" height="' + (PROB_Y + 14 - ICON_Y) + '" rx="18" class="f-night"/>';
         run = null;
       }
     });
-    // Medianoche: línea y nombre del día.
+    // Nombre del día arriba: el primero al principio y cada medianoche con una línea.
+    s += '<text x="4" y="' + DAY_Y + '" class="f-dayname">Ahora</text>';
     idx.forEach((i, n) => {
       if (n > 0 && fc.t[i].slice(11, 13) === '00') {
-        s += '<line x1="' + (n * PX).toFixed(1) + '" x2="' + (n * PX).toFixed(1) + '" y1="' + (T_TOP - 40) + '" y2="' + R_BOT + '" class="f-midnight"/>' +
-          '<text x="' + (n * PX + 8).toFixed(1) + '" y="' + (T_TOP - 14) + '" class="f-dayname">' + esc(cap(wd(fc.t[i].slice(0, 10)))) + ' ' + dayNum(fc.t[i]) + '</text>';
+        s += '<line x1="' + (n * PX) + '" x2="' + (n * PX) + '" y1="4" y2="' + (PROB_Y + 14) + '" class="f-midnight"/>' +
+          '<text x="' + (n * PX + 10) + '" y="' + DAY_Y + '" class="f-dayname">' + esc(cap(wd(fc.t[i].slice(0, 10), true))) + ' ' + dayNum(fc.t[i]) + '</text>';
       }
     });
-    // Lluvia: barras (mm) y probabilidad como fondo tenue.
-    const rMax = Math.max(4, ...idx.map(i => fc.rain[i] || 0));
+    // Lluvia: probabilidad como fondo tenue y mm como barra.
+    const rMax = Math.max(3, ...idx.map(i => fc.rain[i] || 0));
     idx.forEach((i, n) => {
-      const p = fc.prob[i] || 0, r = fc.rain[i] || 0;
-      if (p > 0) s += '<rect x="' + (n * PX + 1).toFixed(1) + '" y="' + (R_BOT - p / 100 * (R_BOT - R_TOP)).toFixed(1) + '" width="' + (PX - 2).toFixed(1) + '" height="' + (p / 100 * (R_BOT - R_TOP)).toFixed(1) + '" class="f-prob"/>';
-      if (r >= 0.1) s += '<rect x="' + (n * PX + 3).toFixed(1) + '" y="' + (R_BOT - Math.max(4, r / rMax * (R_BOT - R_TOP))).toFixed(1) + '" width="' + (PX - 6).toFixed(1) + '" height="' + Math.max(4, r / rMax * (R_BOT - R_TOP)).toFixed(1) + '" rx="3" class="f-rain"/>';
+      const p = fc.prob[i] || 0, r = fc.rain[i] || 0, hb = R_BOT - R_TOP;
+      if (p > 0) s += '<rect x="' + (n * PX + 4) + '" y="' + (R_BOT - p / 100 * hb).toFixed(1) + '" width="' + (PX - 8) + '" height="' + (p / 100 * hb).toFixed(1) + '" rx="6" class="f-prob"/>';
+      if (r >= 0.1) {
+        const h = Math.max(5, r / rMax * hb);
+        s += '<rect x="' + (n * PX + 14) + '" y="' + (R_BOT - h).toFixed(1) + '" width="' + (PX - 28) + '" height="' + h.toFixed(1) + '" rx="5" class="f-rain"/>';
+      }
+      if (r >= 0.3) s += '<text x="' + x(n) + '" y="' + (R_TOP - 8) + '" class="f-mm">' + mm(r) + '</text>';
+      s += '<text x="' + x(n) + '" y="' + PROB_Y + '" class="f-pp' + (p >= 40 ? ' wet' : '') + '">' + (p >= 5 ? p + '%' : '') + '</text>';
     });
     // Temperatura.
     const pts = idx.map((i, n) => [x(n), y(fc.temp[i])]);
-    s += '<path d="M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L') + ' L' + pts[pts.length - 1][0].toFixed(1) + ' ' + T_BOT + ' L' + pts[0][0].toFixed(1) + ' ' + T_BOT + ' Z" class="f-area"/>';
-    s += '<path d="M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L') + '" class="f-line"/>';
-    // Íconos, temperatura y hora cada 3 h (desde la hora actual).
-    for (let n = 0; n < idx.length; n += 3) {
-      const i = idx[n];
-      const k = kindOfSpan(fc.code.slice(i, i + 3));
-      s += '<g transform="translate(' + (x(n) + PX - ICON / 2).toFixed(1) + ',' + ICON_Y + ')"><svg width="' + ICON + '" height="' + ICON + '" viewBox="0 0 100 100">' +
-        iconSvg(k, !fc.day[i]).replace(/^<svg[^>]*>|<\/svg>$/g, '') + '</svg></g>';
-      s += '<circle cx="' + x(n).toFixed(1) + '" cy="' + y(fc.temp[i]).toFixed(1) + '" r="5" class="f-dot"/>' +
-        '<text x="' + x(n).toFixed(1) + '" y="' + (y(fc.temp[i]) - 16).toFixed(1) + '" class="f-tlabel">' + deg(fc.temp[i]) + '</text>';
-      if (n % 6 === 0) s += '<text x="' + (n === 0 ? 0 : x(n)).toFixed(1) + '" y="' + LBL + '" class="f-hlabel"' + (n === 0 ? ' style="text-anchor:start"' : '') + '>' + (n === 0 ? 'Ahora' : +fc.t[i].slice(11, 13) + ' h') + '</text>';
-    }
-    s += '<text x="' + W + '" y="' + (R_TOP - 6) + '" class="f-rlabel">lluvia' + (rMax > 4 ? ' · máx ' + mm(rMax) + ' mm/h' : '') + '</text>';
-    $('hours').innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="Temperatura y lluvia de las próximas 48 horas">' + s + '</svg>';
+    const line = pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L');
+    s += '<path d="M' + line + ' L' + pts[pts.length - 1][0] + ' ' + T_BOT + ' L' + pts[0][0] + ' ' + T_BOT + ' Z" class="f-area"/>';
+    s += '<path d="M' + line + '" class="f-line"/>';
+    idx.forEach((i, n) => {
+      s += '<g transform="translate(' + (x(n) - ICON / 2) + ',' + ICON_Y + ')"><svg width="' + ICON + '" height="' + ICON + '" viewBox="0 0 100 100">' +
+        iconSvg(kindOf(fc.code[i]), !fc.day[i]).replace(/^<svg[^>]*>|<\/svg>$/g, '') + '</svg></g>';
+      s += '<circle cx="' + x(n) + '" cy="' + y(fc.temp[i]).toFixed(1) + '" r="6" class="f-dot"/>' +
+        '<text x="' + x(n) + '" y="' + (y(fc.temp[i]) - 18).toFixed(1) + '" class="f-tlabel">' + deg(fc.temp[i]) + '</text>';
+      s += '<text x="' + x(n) + '" y="' + LBL + '" class="f-hlabel' + (n === 0 ? ' now' : '') + '">' + +fc.t[i].slice(11, 13) + '<tspan class="f-h">h</tspan></text>';
+    });
+    const box = $('hours');
+    const keep = box.scrollLeft;
+    box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" style="width:' + W + 'px;height:' + H + 'px;max-width:none" role="img" aria-label="Temperatura y lluvia de las próximas 48 horas">' + s + '</svg>';
+    box.scrollLeft = keep;
   }
 
   function cell(p, night) {
@@ -317,40 +352,34 @@
       '<span class="f-t">' + deg(t) + '</span>' +
       '<span class="f-r' + (wet ? ' wet' : '') + '">' + (p.rain >= 0.5 ? mm(p.rain) + ' mm' : p.prob >= 10 ? p.prob + '%' : '') + '</span></div>';
   }
+  const DROP_SVG = '<svg class="f-drop" viewBox="0 0 24 24" aria-label="chance de lluvia"><path d="M12 3c3 4.2 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 3-6.8 6-11z" fill="currentColor"/></svg>';
   let shownDays = [];
-  function renderDays(ds) {
+  function renderDays(ds, today) {
     shownDays = ds;
-    $('days').innerHTML = ds.map((d, i) => {
+    let html = ds.map((d, i) => {
       const label = i === 0 ? 'Hoy' : i === 1 ? 'Mañana' : cap(wd(d.date)) + ' ' + dayNum(d.date);
       return '<button type="button" class="f-row' + (d.n >= 10 ? ' far' : '') + '" data-i="' + i + '">' +
         '<span class="f-day">' + label + '</span>' + cell(d.day, false) + cell(d.night, true) + '</button>';
     }).join('');
-  }
-
-  function renderTrend(lastDate) {
-    const box = $('trend');
-    const rows = (trend || []).filter(r => r.date > lastDate).slice(0, UNTIL - DAYS).map(r => Object.assign({}, r));
-    $('foot-src').textContent = 'Fuente: Open-Meteo' + (rows.length ? ' · tendencia ECMWF EC46 (ensamble de ' + rows[0].n + ' corridas)' : '');
-    card.classList.toggle('sin-tendencia', !rows.length);
-    if (!rows.length) { box.innerHTML = ''; return; }
-    // El EC46 tiene celdas de 36 km y no está corregido para la zona: suele dar unos grados menos.
-    // Se le corrige la diferencia promedio con el pronóstico común en los días que se superponen.
-    const fix = bias();
-    rows.forEach(r => { r.tmax = isNum(r.tmax) ? r.tmax + fix.max : null; r.tmin = isNum(r.tmin) ? r.tmin + fix.min : null; });
-    const all = rows.flatMap(r => [r.tmax, r.tmin]).filter(isNum);
-    const lo = Math.min(...all), hi = Math.max(...all);
-    const BAR = 64;
-    box.innerHTML = rows.map(r => {
-      const top = (hi - r.tmax) / Math.max(1, hi - lo) * BAR, h = Math.max(8, (r.tmax - r.tmin) / Math.max(1, hi - lo) * BAR);
-      const c = r.chance || 0;
-      return '<div class="f-tcol">' +
-        '<div class="f-tday">' + esc(cap(wd(r.date)).slice(0, 2)) + '<b>' + dayNum(r.date) + '</b></div>' +
-        '<div class="f-tmax">' + deg(r.tmax) + '</div>' +
-        '<div class="f-tbar"><span style="top:' + top.toFixed(0) + 'px;height:' + h.toFixed(0) + 'px"></span></div>' +
-        '<div class="f-tmin">' + deg(r.tmin) + '</div>' +
-        '<div class="f-tchance" style="--c:' + c + '%"><span>' + c + '%</span></div>' +
-        '</div>';
-    }).join('');
+    // Del día 17 al 30: tendencia del EC46, en el mismo listado.
+    const last = ds.length ? ds[ds.length - 1].date : today;
+    const rows = (trend || []).filter(r => r.date > last).slice(0, UNTIL - DAYS).map(r => Object.assign({}, r));
+    $('foot-src').textContent = 'Fuente: Open-Meteo' + (rows.length ? ' · desde el día ' + (DAYS + 1) + ', tendencia ECMWF EC46 (' + rows[0].n + ' corridas)' : '');
+    if (rows.length) {
+      // El EC46 tiene celdas de 36 km y no está corregido para la zona: suele dar unos grados menos.
+      // Se le corrige la diferencia promedio con el pronóstico común en los días que se superponen.
+      const fix = bias();
+      rows.forEach(r => { r.tmax = isNum(r.tmax) ? r.tmax + fix.max : null; r.tmin = isNum(r.tmin) ? r.tmin + fix.min : null; });
+      html += '<button type="button" class="f-sep" id="trend-title">Tendencia hasta el día ' + UNTIL + ' · orientativa<span class="no-captura"> ⓘ</span></button>';
+      html += rows.map(r => {
+        const c = r.chance || 0;
+        return '<div class="f-row trend"><span class="f-day">' + cap(wd(r.date)) + ' ' + dayNum(r.date) + '</span>' +
+          '<div class="f-cell"><span class="f-tic"></span><span class="f-t">' + deg(r.tmax) + '</span>' +
+          '<span class="f-r' + (c >= 50 ? ' wet' : '') + '">' + DROP_SVG + c + '%</span></div>' +
+          '<div class="f-cell"><span class="f-tic"></span><span class="f-t">' + deg(r.tmin) + '</span></div></div>';
+      }).join('');
+    }
+    $('days').innerHTML = html;
   }
 
   function bias() {
@@ -369,7 +398,8 @@
   // ---------- Detalle de un día y explicación de la tendencia ----------
   const dlg = $('dlg');
   $('days').addEventListener('click', (e) => {
-    const b = e.target.closest('.f-row');
+    if (e.target.closest('.f-sep')) { explain(); return; }
+    const b = e.target.closest('.f-row[data-i]');
     if (b) showDay(shownDays[+b.dataset.i]);
   });
   function showDay(d) {
@@ -393,7 +423,7 @@
       (d.n >= 7 ? '<p class="f-note">Desde una semana en adelante el pronóstico es menos preciso: miralo como tendencia.</p>' : '');
     dlg.showModal();
   }
-  $('trend-title').addEventListener('click', () => {
+  function explain() {
     $('dlg-body').innerHTML = '<h2>Cómo se arma este pronóstico</h2>' +
       '<p><b>Próximas 48 horas y hasta el día 16:</b> Open-Meteo elige los mejores modelos para la zona (ECMWF, GFS, ICON y otros) y da el dato hora por hora. ' +
       'El día va de 6 a 18 h y la noche de 18 a 6 h. Los primeros 5 a 7 días son bastante confiables; del 8 al 16 conviene tomarlos como orientación (por eso se ven más tenues).</p>' +
@@ -401,7 +431,8 @@
       'la temperatura es el promedio de todas (corregido por lo que difiere del pronóstico común en los días que se superponen, porque este modelo suele dar unos grados menos acá) y el porcentaje es cuántas de ellas dan al menos 2 mm de lluvia ese día. Sirve para ver si viene una semana más cálida, más fresca o más lluviosa que lo normal, no para saber si llueve un día puntual.</p>' +
       '<p>Se actualiza cada 30 minutos (el ECMWF de 46 días se renueva una vez por día). Datos sin corregir para la zona: pueden diferir unos grados de lo que mide la estación.</p>';
     dlg.showModal();
-  });
+  }
+  $('foot-src').addEventListener('click', explain);
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 
   function setStatus(t) { $('status').textContent = t; }
@@ -451,6 +482,7 @@
     }
   });
 
+  if (fromCache()) render();
   load();
   setInterval(load, 30 * 60 * 1000);
   setInterval(() => { if (fc) render(); }, 10 * 60 * 1000); // "Ahora" avanza aunque no se vuelva a pedir
