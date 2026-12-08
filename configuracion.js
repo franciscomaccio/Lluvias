@@ -319,6 +319,10 @@
     const badge = btn.querySelector('.cfg-badge');
     badge.hidden = !s;
     btn.setAttribute('aria-label', s ? 'Cuenta y configuración (sesión iniciada)' : 'Cuenta y configuración');
+    // En los equipos de Fran no se cuentan visitas (ver comun.js).
+    if (s && s.user.id === '79e5ca14-79bd-4551-9b92-edddac9e434d') {
+      try { localStorage.setItem('pluviometro_owner_device', '1'); } catch (e) { /* sin localStorage */ }
+    }
     if ((s && s.user.id) !== antes) {
       if (dlg.open) { pintarCuenta(); pintarEstacion(); pintarTarjetas(); }
       if (s) traerDeLaCuenta();
