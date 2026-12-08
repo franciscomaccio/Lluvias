@@ -29,6 +29,7 @@ public class ActualizarWorker extends Worker {
     public Result doWork() {
         Context ctx = getApplicationContext();
         try {
+            Version.revisar(ctx, false);
             Datos.actualizar(ctx);
             WidgetProvider.dibujarTodos(ctx, false);
             return Result.success();

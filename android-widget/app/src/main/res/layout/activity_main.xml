@@ -27,6 +27,17 @@
         android:textSize="15sp" />
 
     <Button
+        android:id="@+id/actualizar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:backgroundTint="@color/live"
+        android:text="Bajar la versión nueva"
+        android:textAllCaps="false"
+        android:textColor="#06202F"
+        android:visibility="gone" />
+
+    <Button
         android:id="@+id/agregar"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -55,4 +66,12 @@
         android:text="Abrir Clima Tejas"
         android:textAllCaps="false"
         android:textColor="@color/ink" />
+
+    <TextView
+        android:id="@+id/version"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:textColor="@color/ink_faint"
+        android:textSize="12sp" />
 </LinearLayout>

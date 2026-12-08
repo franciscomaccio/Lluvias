@@ -92,6 +92,9 @@ public class WidgetProvider extends AppWidgetProvider {
         v.setInt(R.id.fondo, "setImageAlpha", Fondo.alfa(Fondo.opacidad(ctx)));
         v.setOnClickPendingIntent(R.id.raiz, abrirWeb(ctx));
         v.setOnClickPendingIntent(R.id.refrescar, refrescar(ctx));
+        boolean nueva = Version.hayNueva(ctx);
+        v.setViewVisibility(R.id.nueva, nueva ? View.VISIBLE : View.GONE);
+        if (nueva) v.setOnClickPendingIntent(R.id.nueva, bajarApk(ctx));
         if (d == null) {
             v.setTextViewText(R.id.hora, cargando ? "Actualizando…" : "Cargando…");
             v.setViewVisibility(R.id.punto, View.GONE);
@@ -133,9 +136,15 @@ public class WidgetProvider extends AppWidgetProvider {
 
     private static PendingIntent abrirWeb(Context ctx) {
         // Si la PWA está instalada, Android la abre en lugar del navegador.
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(Datos.WEB));
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(Datos.web(ctx)));
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         return PendingIntent.getActivity(ctx, 0, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    private static PendingIntent bajarApk(Context ctx) {
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(Version.APK));
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        return PendingIntent.getActivity(ctx, 2, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
     private static PendingIntent refrescar(Context ctx) {
