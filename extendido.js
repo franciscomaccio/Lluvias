@@ -40,11 +40,12 @@
   let place = null; // { name, lat, lon, key }
   async function loadPlace() {
     const id = elegida();
-    let q = client.from('stations').select('id, name, location_label, lat, lon');
+    let q = client.from('stations').select('id, name, location_label, lat, lon, builtin');
     q = id ? q.eq('id', id) : q.eq('builtin', true);
     const { data } = await q.maybeSingle();
     if (data && isNum(data.lat) && isNum(data.lon)) {
-      place = { name: shortName(data.location_label || data.name), lat: +data.lat, lon: +data.lon, key: id || '' };
+      const name = data.builtin ? HOME.name : shortName(data.location_label || data.name);
+      place = { name, lat: +data.lat, lon: +data.lon, key: id || '' };
     } else {
       place = { name: HOME.name, lat: HOME.lat, lon: HOME.lon, key: id || '' };
     }
@@ -87,8 +88,9 @@
       const sorted = rains.slice().sort((a, b) => a - b);
       return {
         date, tmax: mean(kMax, i), tmin: mean(kMin, i),
-        // Qué parte de las corridas trae al menos 1 mm ese día.
-        chance: rains.length ? Math.round(100 * rains.filter(v => v >= 1).length / rains.length) : null,
+        // Qué parte de las corridas trae al menos 2 mm ese día (con 1 mm casi todos los días dan
+        // "lluvia": el modelo llovizna de más).
+        chance: rains.length ? Math.round(100 * rains.filter(v => v >= 2).length / rains.length) : null,
         rain: sorted.length ? sorted[Math.floor(sorted.length / 2)] : null, // mediana
         n: rains.length,
       };
@@ -327,10 +329,14 @@
 
   function renderTrend(lastDate) {
     const box = $('trend');
-    const rows = (trend || []).filter(r => r.date > lastDate).slice(0, UNTIL - DAYS);
+    const rows = (trend || []).filter(r => r.date > lastDate).slice(0, UNTIL - DAYS).map(r => Object.assign({}, r));
     $('foot-src').textContent = 'Fuente: Open-Meteo' + (rows.length ? ' · tendencia ECMWF EC46 (ensamble de ' + rows[0].n + ' corridas)' : '');
     card.classList.toggle('sin-tendencia', !rows.length);
     if (!rows.length) { box.innerHTML = ''; return; }
+    // El EC46 tiene celdas de 36 km y no está corregido para la zona: suele dar unos grados menos.
+    // Se le corrige la diferencia promedio con el pronóstico común en los días que se superponen.
+    const fix = bias();
+    rows.forEach(r => { r.tmax = isNum(r.tmax) ? r.tmax + fix.max : null; r.tmin = isNum(r.tmin) ? r.tmin + fix.min : null; });
     const all = rows.flatMap(r => [r.tmax, r.tmin]).filter(isNum);
     const lo = Math.min(...all), hi = Math.max(...all);
     const BAR = 64;
@@ -345,6 +351,19 @@
         '<div class="f-tchance" style="--c:' + c + '%"><span>' + c + '%</span></div>' +
         '</div>';
     }).join('');
+  }
+
+  function bias() {
+    const byDay = {};
+    fc.t.forEach((t, i) => { if (!isNum(fc.temp[i])) return; (byDay[t.slice(0, 10)] = byDay[t.slice(0, 10)] || []).push(fc.temp[i]); });
+    const dMax = [], dMin = [];
+    (trend || []).forEach(r => {
+      const v = byDay[r.date];
+      if (!v || v.length < 24 || !isNum(r.tmax) || !isNum(r.tmin)) return;
+      dMax.push(Math.max(...v) - r.tmax); dMin.push(Math.min(...v) - r.tmin);
+    });
+    const avg = (a) => a.length >= 5 ? Math.max(-8, Math.min(8, a.reduce((x, y) => x + y, 0) / a.length)) : 0;
+    return { max: avg(dMax), min: avg(dMin), n: dMax.length };
   }
 
   // ---------- Detalle de un día y explicación de la tendencia ----------
@@ -379,7 +398,7 @@
       '<p><b>Próximas 48 horas y hasta el día 16:</b> Open-Meteo elige los mejores modelos para la zona (ECMWF, GFS, ICON y otros) y da el dato hora por hora. ' +
       'El día va de 6 a 18 h y la noche de 18 a 6 h. Los primeros 5 a 7 días son bastante confiables; del 8 al 16 conviene tomarlos como orientación (por eso se ven más tenues).</p>' +
       '<p><b>Del día 17 al 30:</b> no hay pronóstico día a día que sea confiable tan lejos. Se muestra la <b>tendencia</b> del ECMWF de 46 días, que corre 51 versiones del modelo con pequeñas diferencias: ' +
-      'la temperatura es el promedio de todas y el porcentaje es cuántas de ellas dan al menos 1 mm de lluvia ese día. Sirve para ver si viene una semana más cálida, más fresca o más lluviosa que lo normal, no para saber si llueve un día puntual.</p>' +
+      'la temperatura es el promedio de todas (corregido por lo que difiere del pronóstico común en los días que se superponen, porque este modelo suele dar unos grados menos acá) y el porcentaje es cuántas de ellas dan al menos 2 mm de lluvia ese día. Sirve para ver si viene una semana más cálida, más fresca o más lluviosa que lo normal, no para saber si llueve un día puntual.</p>' +
       '<p>Se actualiza cada 30 minutos (el ECMWF de 46 días se renueva una vez por día). Datos sin corregir para la zona: pueden diferir unos grados de lo que mide la estación.</p>';
     dlg.showModal();
   });
