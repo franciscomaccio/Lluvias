@@ -3,13 +3,14 @@
 (() => {
   'use strict';
 
-  const VERSION = '1.29';
-  const VERSION_DATE = '8 de diciembre de 2026';
+  const VERSION = '1.30';
+  const VERSION_DATE = '9 de diciembre de 2026';
 
   const ALL_PAGES = [
     { id: 'station', href: './', name: 'Estación' },
     // Privadas: solo aparecen para los usuarios habilitados (ver privado.js).
     { id: 'indoor', href: 'adentro.html', name: 'Adentro', card: 'indoor', privado: true },
+    { id: 'forecast', href: 'extendido.html', name: 'Pronóstico extendido', card: 'fcst' },
     { id: 'weekly', href: 'semanal.html', name: 'Semana', card: 'week' },
     { id: 'sky', href: 'cielo.html', name: 'Sol, luna y aire', card: 'sky' },
     { id: 'smn', href: 'alertas.html', name: 'Alertas SMN', card: 'smn' },
