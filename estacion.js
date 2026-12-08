@@ -219,6 +219,7 @@
     readings.sort((a, b) => new Date(a.observed_at) - new Date(b.observed_at));
     const cutoff = Date.now() - 24 * 3600 * 1000;
     readings = readings.filter(x => new Date(x.observed_at).getTime() >= cutoff);
+    if (typeof addRainRow === 'function') addRainRow(r);
   }
 
   function applyLatest(r) {
@@ -249,6 +250,7 @@
     if (error) { setStatus('No se pudieron cargar los datos de la estación.'); return; }
     readings = data || [];
     if (latest) addReading(latest);
+    readings.forEach(addRainRow);
     render();
   }
 
@@ -341,6 +343,215 @@
     return r ? 'Máx ' + b(fmt(r.max, d) + u) + sep + 'Mín ' + b(fmt(r.min, d) + u) : '&nbsp;';
   };
 
+
+  // ---------- Lluvia por rango (última lluvia / hoy / desde una hora) ----------
+  // La lluvia del día de la estación se corta a las 00:00. Para no partir una misma lluvia
+  // en dos, se reconstruye lo que cayó en cada intervalo (subas de rain_daily_mm, con el
+  // reinicio de medianoche) y se agrupan los ratos con lluvia separados por menos de 6 h.
+  const RAIN_GAP_MS = 6 * 3600 * 1000;
+  const RAIN_HOURS = 72;
+  let rainRows = []; // observed_at, rain_daily_mm, rain_rate_mmh de las últimas 72 h, ascendente
+  let rainMode = 'auto'; // auto | hoy | desde
+  let rainFrom = null;   // Date de inicio cuando rainMode === 'desde'
+  try { const m = localStorage.getItem('climaLluviaModo'); if (m === 'hoy' || m === 'auto') rainMode = m; } catch (e) { /* nada */ }
+
+  function addRainRow(r) {
+    if (!r || !r.observed_at) return;
+    const t = new Date(r.observed_at).getTime();
+    rainRows = rainRows.filter(x => x.t !== t);
+    rainRows.push({ t, d: isNum(r.rain_daily_mm) ? Number(r.rain_daily_mm) : null, rate: Number(r.rain_rate_mmh) || 0 });
+    rainRows.sort((a, b) => a.t - b.t);
+    const cutoff = Date.now() - RAIN_HOURS * 3600 * 1000;
+    rainRows = rainRows.filter(x => x.t >= cutoff);
+  }
+
+  async function loadRainRows() {
+    const since = new Date(Date.now() - RAIN_HOURS * 3600 * 1000).toISOString();
+    let q = client.from(STATION ? 'station_history' : 'station_readings').select('observed_at, rain_daily_mm, rain_rate_mmh');
+    if (STATION) q = q.eq('station_id', STATION);
+    const { data, error } = await q.gte('observed_at', since).order('observed_at', { ascending: true }).limit(2000);
+    if (error || !data) return;
+    rainRows = [];
+    data.forEach(addRainRow);
+    readings.forEach(addRainRow);
+    render();
+  }
+
+  // Intervalos entre lecturas: cuánto llovió en cada uno y si estuvo lloviendo.
+  function rainIntervals() {
+    const out = [];
+    for (let i = 1; i < rainRows.length; i++) {
+      const a = rainRows[i - 1], c = rainRows[i];
+      if (a.d === null || c.d === null) continue;
+      const reset = dayKey(new Date(a.t)) !== dayKey(new Date(c.t));
+      let mm = c.d >= a.d ? c.d - a.d : (reset ? c.d : 0);
+      mm = Math.round(mm * 10) / 10;
+      // Un hueco largo sin datos no cuenta como tiempo de lluvia entero.
+      const span = Math.min(c.t - a.t, 15 * 60 * 1000);
+      out.push({ t0: c.t - span, t1: c.t, mm, wet: mm > 0 || c.rate > 0 });
+    }
+    return out;
+  }
+
+  // Suma y duración de la lluvia entre dos instantes.
+  function rainBetween(from, to) {
+    let mm = 0, ms = 0, first = null, last = null;
+    rainIntervals().forEach(iv => {
+      if (iv.t1 <= from || iv.t1 > to) return;
+      mm += iv.mm;
+      if (iv.wet) { ms += iv.t1 - Math.max(iv.t0, from); if (first === null) first = iv.t0; last = iv.t1; }
+    });
+    return { mm: Math.round(mm * 10) / 10, ms, first, last };
+  }
+
+  // Última lluvia: ratos con lluvia separados por menos de 6 h cuentan como una sola.
+  function lastRainEvent() {
+    const wet = rainIntervals().filter(iv => iv.wet);
+    if (!wet.length) return null;
+    let start = wet.length - 1;
+    while (start > 0 && wet[start].t0 - wet[start - 1].t1 < RAIN_GAP_MS) start--;
+    const from = Math.max(wet[start].t0, rainRows[0].t);
+    const r = rainBetween(from - 1, Date.now() + 60000);
+    return { from, to: wet[wet.length - 1].t1, mm: r.mm, ms: r.ms };
+  }
+
+  const midnight = (d) => { // 00:00 de Córdoba (UTC-3, sin horario de verano)
+    return new Date(dayKey(d) + 'T00:00:00-03:00').getTime();
+  };
+  const dayWord = (t) => {
+    const k = dayKey(new Date(t));
+    if (k === dayKey(new Date())) return 'hoy';
+    if (k === dayKey(new Date(Date.now() - 86400000))) return 'ayer';
+    return new Date(t).toLocaleDateString('es-AR', { timeZone: TZ, weekday: 'long' });
+  };
+  const when = (t) => dayWord(t) + ' ' + timeLabel(new Date(t));
+  const durLabel = (ms) => {
+    const min = Math.round(ms / 600000) * 10; // a 10 minutos, que es lo que mide el historial
+    if (min < 10) return 'menos de 10 min';
+    const h = Math.floor(min / 60), m = min % 60;
+    return (h ? h + ' h' : '') + (h && m ? ' ' : '') + (m ? m + ' min' : '');
+  };
+
+  // Qué lluvia se muestra ahora: { mode, label, mm, ms, from, to, chartFrom }
+  function rainView(r) {
+    const now = Date.now();
+    if (rainMode === 'desde' && rainFrom && rainRows.length) {
+      const x = rainBetween(rainFrom.getTime(), now + 60000);
+      return { mode: 'desde', label: 'Lluvia desde ' + when(rainFrom.getTime()), mm: x.mm, ms: x.ms,
+        from: rainFrom.getTime(), to: now, chartFrom: rainFrom.getTime() };
+    }
+    if (rainMode === 'auto' && rainRows.length) {
+      const ev = lastRainEvent();
+      // Solo si la lluvia arrancó antes de hoy y terminó hace menos de 24 h; si no, "hoy" ya dice lo mismo.
+      if (ev && ev.from < midnight(new Date()) && now - ev.to < 24 * 3600 * 1000) {
+        return { mode: 'auto', label: 'Última lluvia', mm: ev.mm, ms: ev.ms, from: ev.from, to: ev.to, chartFrom: ev.from };
+      }
+    }
+    const m0 = midnight(new Date());
+    const x = rainRows.length ? rainBetween(m0, now + 60000) : { ms: 0 };
+    return { mode: 'hoy', label: 'Lluvia hoy', mm: r ? r.rain_daily_mm : null, ms: x.ms, from: m0, to: now, chartFrom: m0 };
+  }
+
+  function rainLine1(r) {
+    const v = rainView(r);
+    const raining = Number(r.rain_rate_mmh) > 0;
+    if (raining) return 'Lloviendo a ' + b(fmt(r.rain_rate_mmh, 1) + ' mm/h') + (v.ms ? sep + 'Lleva ' + b(durLabel(v.ms)) : '');
+    if (!(Number(v.mm) > 0)) return 'Sin lluvia';
+    return 'Llovió ' + b(durLabel(v.ms)) + (v.mode === 'hoy' ? sep + 'Ya no llueve' : '');
+  }
+  function rainLine2(r) {
+    const v = rainView(r);
+    if (v.mode === 'auto') return 'De ' + b(when(v.from)) + ' a ' + b(when(v.to));
+    if (v.mode === 'desde') return 'Hasta ' + b(when(v.to));
+    return 'Este mes ' + b(fmt(yearRain ? yearRain.month : r.rain_monthly_mm, 1) + ' mm');
+  }
+
+  // Puntos de lluvia acumulada desde el inicio del rango, para el gráfico.
+  function rainCurve(v) {
+    const pts = [];
+    let acc = 0;
+    const from = v.chartFrom;
+    const start = rainRows.filter(x => x.t <= from).pop();
+    pts.push({ observed_at: new Date(start ? from : (rainRows[0] || { t: from }).t).toISOString(), acum: 0 });
+    rainIntervals().forEach(iv => {
+      if (iv.t1 <= from) return;
+      acc += iv.mm;
+      pts.push({ observed_at: new Date(iv.t1).toISOString(), acum: Math.round(acc * 10) / 10 });
+    });
+    return pts;
+  }
+
+  // Cuadro para elegir qué lluvia mostrar y compartir.
+  const rainDlg = document.createElement('dialog');
+  rainDlg.className = 'info rain-dlg';
+  document.body.appendChild(rainDlg);
+  rainDlg.addEventListener('click', (e) => {
+    if (e.target === rainDlg || e.target.closest('.info-close')) { rainDlg.close(); return; }
+    const opt = e.target.closest('[data-rmode]');
+    if (opt) {
+      setRainMode(opt.dataset.rmode);
+      if (opt.dataset.rmode !== 'desde') rainDlg.close();
+      else fillRainDialog();
+    }
+    const day = e.target.closest('[data-rday]');
+    if (day) { rainDlg.dataset.day = day.dataset.rday; applyFromInputs(); }
+  });
+  rainDlg.addEventListener('input', (e) => { if (e.target.id === 'rain-hour') applyFromInputs(); });
+
+  function setRainMode(mode) {
+    rainMode = mode;
+    if (mode === 'desde' && !rainFrom) {
+      // Por defecto: desde que empezó la última lluvia, o ayer a las 20.
+      const ev = rainRows.length ? lastRainEvent() : null;
+      rainFrom = new Date(ev ? Math.floor(ev.from / 1800000) * 1800000 : midnight(new Date()) - 4 * 3600000);
+    }
+    if (mode !== 'desde') { try { localStorage.setItem('climaLluviaModo', mode); } catch (e) { /* nada */ } }
+    render();
+  }
+
+  function applyFromInputs() {
+    const hour = (rainDlg.querySelector('#rain-hour') || {}).value || '20:00';
+    const base = rainDlg.dataset.day === 'hoy' ? new Date() : new Date(Date.now() - 86400000);
+    const t = new Date(dayKey(base) + 'T' + hour + ':00-03:00');
+    if (!isNaN(t)) { rainFrom = t; rainMode = 'desde'; render(); fillRainDialog(true); }
+  }
+
+  function fillRainDialog(keepInputs) {
+    const now = Date.now();
+    const ev = lastRainEvent();
+    const hoy = rainBetween(midnight(new Date()), now + 60000);
+    const last = readings[readings.length - 1];
+    const opt = (mode, title, desc) => '<button type="button" class="rain-opt' + (rainMode === mode ? ' on' : '') +
+      '" data-rmode="' + mode + '"><span class="ro-t">' + title + '</span><span class="ro-d">' + desc + '</span></button>';
+    if (keepInputs) {
+      const d = rainDlg.querySelector('.rain-sum');
+      if (d) d.innerHTML = sumHtml();
+      return;
+    }
+    const fromDay = rainFrom && dayKey(rainFrom) === dayKey(new Date()) ? 'hoy' : 'ayer';
+    rainDlg.dataset.day = fromDay;
+    const hourVal = rainFrom ? timeLabel(rainFrom) : '20:00';
+    rainDlg.innerHTML = '<button type="button" class="info-close" aria-label="Cerrar">×</button>' +
+      '<h2>¿Qué lluvia mostrar?</h2>' +
+      opt('auto', 'Última lluvia', ev
+        ? b(fmt(ev.mm, 1) + ' mm') + ' de ' + when(ev.from) + ' a ' + when(ev.to) + '. Junta lo que llovió con cortes de menos de 6 h, aunque pase la medianoche.'
+        : 'No llovió en los últimos 3 días.') +
+      opt('hoy', 'Hoy', b(fmt(last ? last.rain_daily_mm : hoy.mm, 1) + ' mm') + ' desde las 00:00, como cuenta la estación.') +
+      opt('desde', 'Desde una hora', 'Elegí desde cuándo sumar, hasta ahora.') +
+      (rainMode === 'desde'
+        ? '<div class="rain-from"><div class="rain-days">' +
+          ['ayer', 'hoy'].map(d => '<button type="button" data-rday="' + d + '" class="' + (fromDay === d ? 'on' : '') + '">' + (d === 'ayer' ? 'Ayer' : 'Hoy') + '</button>').join('') +
+          '</div><input type="time" id="rain-hour" step="1800" value="' + hourVal + '"></div><p class="rain-sum">' + sumHtml() + '</p>'
+        : '') +
+      '<p class="fc-note">Lo que elijas se ve en la tarjeta y en la imagen que compartís. "Última lluvia" se usa solo cuando la lluvia empezó antes de hoy; si no, se muestra la de hoy.</p>';
+  }
+  function sumHtml() {
+    const v = rainView(readings[readings.length - 1]);
+    return v.mode === 'desde' ? b(fmt(v.mm, 1) + ' mm') + ' · llovió ' + durLabel(v.ms) : '';
+  }
+
+  function openRainDialog() { fillRainDialog(); rainDlg.showModal(); }
+
   // ---------- Métricas ----------
   // Cada una sabe mostrarse como dato principal (hero) y como tarjeta.
   const METRICS = [
@@ -352,11 +563,13 @@
     },
     {
       key: 'lluvia', label: 'Lluvia hoy', unit: 'mm', col: 'rain_daily_mm', dec: 1,
+      // Según lo elegido: última lluvia (aunque cruce la medianoche), hoy o desde una hora.
+      labelOf: (r) => rainView(r).label,
+      value: (r) => rainView(r).mm,
       tileSub: (r) => Number(r.rain_rate_mmh) > 0 ? 'Lloviendo · ' + fmt(r.rain_rate_mmh, 1) + ' mm/h'
-        : (Number(r.rain_daily_mm) > 0 ? 'Ya no llueve' : 'Sin lluvia'),
-      line1: (r) => Number(r.rain_rate_mmh) > 0 ? 'Lloviendo a ' + b(fmt(r.rain_rate_mmh, 1) + ' mm/h')
-        : (Number(r.rain_daily_mm) > 0 ? 'Ya no llueve' : 'Sin lluvia'),
-      line2: (r) => 'Este mes ' + b(fmt(yearRain ? yearRain.month : r.rain_monthly_mm, 1) + ' mm'),
+        : (Number(rainView(r).mm) > 0 ? 'Llovió ' + durLabel(rainView(r).ms) : 'Sin lluvia'),
+      line1: rainLine1,
+      line2: rainLine2,
     },
     {
       key: 'humedad', label: 'Humedad', unit: '%', col: 'humidity', dec: 0,
@@ -425,7 +638,16 @@
 
     const m = byKey[selected];
     const mainText = fmt(valueOf(m, last), m.heroDec ?? m.dec);
-    $('h-label').textContent = m.label;
+    const hl = $('h-label');
+    hl.textContent = m.labelOf ? m.labelOf(last) : m.label;
+    // En lluvia, el título se toca para elegir qué lluvia mostrar (la flechita no sale en la imagen).
+    const pick = m.key === 'lluvia';
+    hl.classList.toggle('pick', pick);
+    if (pick) {
+      hl.insertAdjacentHTML('beforeend', '<span class="pick-caret no-captura" aria-hidden="true"></span>');
+      hl.setAttribute('role', 'button'); hl.tabIndex = 0;
+      hl.setAttribute('aria-label', 'Elegir qué lluvia mostrar');
+    } else { hl.removeAttribute('role'); hl.removeAttribute('tabindex'); hl.removeAttribute('aria-label'); }
     $('v-main').textContent = mainText;
     const unit = $('v-unit');
     unit.textContent = m.unit;
@@ -442,7 +664,7 @@
     // Tarjetas: todas menos la seleccionada, en orden fijo.
     $('grid').innerHTML = METRICS.filter(x => x.key !== selected).map(x =>
       '<button type="button" class="tile" data-key="' + x.key + '" aria-label="Ver ' + x.label + ' como dato principal">' +
-      '<div class="t-label">' + x.label + '</div>' +
+      '<div class="t-label">' + (x.labelOf ? x.labelOf(last) : x.label) + '</div>' +
       '<div class="t-val"><span>' + fmt(valueOf(x, last), x.dec) + '</span>' +
       (x.unit ? '<small>' + x.unit + '</small>' : '') + '</div>' +
       '<div class="t-sub">' + (x.tileSub(last) || '&nbsp;') + '</div></button>'
@@ -451,11 +673,20 @@
     if (m.yearly) {
       $('chart-title').textContent = 'Lluvia por mes · ' + dayKey(now).slice(0, 4);
       renderMonthBars();
+    } else if (m.key === 'lluvia' && rainRows.length) {
+      const v = rainView(last);
+      $('chart-title').textContent = 'Lluvia acumulada · ' + (v.mode === 'hoy' ? 'desde las 00:00' : 'desde ' + when(v.chartFrom));
+      renderLine(m, rainCurve(v), 'acum');
     } else {
       $('chart-title').textContent = m.label + ' · últimas 24 h';
       renderLine(m);
     }
   }
+
+  $('h-label').addEventListener('click', () => { if (selected === 'lluvia') openRainDialog(); });
+  $('h-label').addEventListener('keydown', (e) => {
+    if (selected === 'lluvia' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openRainDialog(); }
+  });
 
   $('grid').addEventListener('click', (e) => {
     const t = e.target.closest('.tile');
@@ -463,22 +694,23 @@
   });
 
   // Línea única de la métrica elegida, con mín/máx rotulados y tooltip.
-  function renderLine(m) {
+  function renderLine(m, source, column) {
     const wrap = $('chart');
-    const pts = readings.filter(r => isNum(r[m.col]));
+    const col = column || m.col;
+    const pts = (source || readings).filter(r => isNum(r[col]));
     if (pts.length < 2) { wrap.innerHTML = ''; return; }
     const W = 912, H = 260, PAD_T = 44, PAD_B = 44;
     const u = m.deg ? '°' : (m.unit ? ' ' + m.unit : '');
     const dec = m.key === 'presion' ? 1 : m.dec;
     const t0 = new Date(pts[0].observed_at).getTime();
     const t1 = new Date(pts[pts.length - 1].observed_at).getTime();
-    const vals = pts.map(p => Number(p[m.col]));
+    const vals = pts.map(p => Number(p[col]));
     let lo = Math.min(...vals), hi = Math.max(...vals);
     const minSpan = m.key === 'lluvia' || m.key === 'uv' ? 1 : 2;
     if (hi - lo < minSpan) { const c = (hi + lo) / 2; lo = c - minSpan / 2; hi = c + minSpan / 2; }
     const x = (t) => ((t - t0) / Math.max(1, t1 - t0)) * W;
     const y = (v) => PAD_T + (1 - (v - lo) / (hi - lo)) * (H - PAD_T - PAD_B);
-    const xy = pts.map(p => [x(new Date(p.observed_at).getTime()), y(Number(p[m.col]))]);
+    const xy = pts.map(p => [x(new Date(p.observed_at).getTime()), y(Number(p[col]))]);
     const line = xy.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' ');
     const area = line + ' L' + W + ' ' + H + ' L0 ' + H + ' Z';
 
@@ -573,6 +805,7 @@
       const blob = await window.htmlToImage.toBlob(card, {
         width: 1080, height: 1920, pixelRatio: 1,
         style: { transform: 'none', borderRadius: '0' },
+        filter: (n) => !(n.classList && n.classList.contains('no-captura')),
       });
       const file = new File([blob], 'estacion-' + dayKey(new Date()) + '.png', { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -599,6 +832,8 @@
   loadReadings();
   loadLatest();
   loadYearRain();
+  loadRainRows();
+  setInterval(loadRainRows, 5 * 60 * 1000); // lluvia de 72 h para "última lluvia" y "desde"
   setInterval(render, 60 * 1000);           // refresca "hace cuánto"
   setInterval(loadLatest, 60 * 1000);       // lo último, por si se corta el tiempo real
   setInterval(loadReadings, 5 * 60 * 1000); // historial, ídem

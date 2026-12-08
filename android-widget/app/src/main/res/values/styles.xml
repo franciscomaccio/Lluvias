@@ -17,6 +17,9 @@
         <item name="android:maxLines">1</item>
         <item name="android:textColor">@color/ink_faint</item>
         <item name="android:textSize">10sp</item>
+        <item name="android:shadowColor">@color/sombra</item>
+        <item name="android:shadowDy">1</item>
+        <item name="android:shadowRadius">3</item>
     </style>
     <style name="PastillaValor">
         <item name="android:layout_width">wrap_content</item>
@@ -25,5 +28,21 @@
         <item name="android:text">—</item>
         <item name="android:textColor">@color/ink</item>
         <item name="android:textSize">14sp</item>
+        <item name="android:shadowColor">@color/sombra</item>
+        <item name="android:shadowDy">1</item>
+        <item name="android:shadowRadius">3</item>
+    </style>
+    <style name="Atajo">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginEnd">4dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingStart">0dp</item>
+        <item name="android:paddingEnd">0dp</item>
+        <item name="android:backgroundTint">#16262F</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textSize">13sp</item>
     </style>
 </resources>

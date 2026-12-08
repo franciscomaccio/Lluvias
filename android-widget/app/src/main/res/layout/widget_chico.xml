@@ -1,28 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- El fondo va en una imagen aparte para poder cambiarle la opacidad (setImageAlpha). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/raiz"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/fondo"
-    android:gravity="center"
-    android:orientation="vertical"
-    android:padding="8dp">
+    android:layout_height="match_parent">
 
-    <TextView
-        android:id="@+id/temp"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:fontFamily="serif"
-        android:includeFontPadding="false"
-        android:text="—"
-        android:textColor="@color/ink"
-        android:textSize="30sp" />
+    <ImageView
+        android:id="@+id/fondo"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/fondo" />
 
-    <TextView
-        android:id="@+id/resumen"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:maxLines="1"
-        android:textColor="@color/ink_soft"
-        android:textSize="11sp" />
-</LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="8dp">
+
+        <TextView
+            android:id="@+id/temp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="serif"
+            android:includeFontPadding="false"
+            android:text="—"
+            android:textColor="@color/ink"
+            android:shadowColor="@color/sombra"
+            android:shadowDy="1"
+            android:shadowRadius="3"
+            android:textSize="30sp" />
+
+        <TextView
+            android:id="@+id/resumen"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:textColor="@color/ink_soft"
+            android:shadowColor="@color/sombra"
+            android:shadowDy="1"
+            android:shadowRadius="3"
+            android:textSize="11sp" />
+    </LinearLayout>
+</FrameLayout>
