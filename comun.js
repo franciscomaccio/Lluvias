@@ -3,7 +3,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '1.27';
+  const VERSION = '1.28';
   const VERSION_DATE = '8 de diciembre de 2026';
 
   const ALL_PAGES = [
@@ -12,6 +12,7 @@
     { id: 'indoor', href: 'adentro.html', name: 'Adentro', card: 'indoor', privado: true },
     { id: 'weekly', href: 'semanal.html', name: 'Semana', card: 'week' },
     { id: 'sky', href: 'cielo.html', name: 'Sol, luna y aire', card: 'sky' },
+    { id: 'smn', href: 'alertas.html', name: 'Alertas SMN', card: 'smn' },
     { id: 'radar', href: 'radar.html', name: 'Radar', card: 'radar', privado: true }, // en prueba
     { id: 'dams', href: 'diques.html', name: 'Diques', card: 'dams' },
     { id: 'rivers', href: 'rios.html', name: 'Ríos', card: 'rivers' },
@@ -168,6 +169,7 @@
     '<dt>Clima</dt><dd>Datos relevados por mi estación meteorológica, ubicada en Malagueño, Córdoba, Argentina.</dd>' +
     '<dt>Estación</dt><dd>Equipo y plataforma de datos de <a href="https://www.ecowitt.com/" target="_blank" rel="noopener">Ecowitt</a>. Las estaciones de otros usuarios son de sus propios equipos Ecowitt, cargadas por ellos.</dd>' +
     '<dt>Radar</dt><dd>Lluvia del radar del <a href="https://www.smn.gob.ar/" target="_blank" rel="noopener">SMN</a> publicada por <a href="https://www.rainviewer.com/" target="_blank" rel="noopener">RainViewer</a>. Nubes del satélite GOES-19 (<a href="https://www.earthdata.nasa.gov/gibs" target="_blank" rel="noopener">NASA GIBS</a>). El granizo es una estimación propia con el radar y el pronóstico de Open-Meteo, no un dato medido.</dd>' +
+    '<dt>Alertas</dt><dd>Alertas oficiales del Sistema de Alerta Temprana del <a href="https://www.smn.gob.ar/alertas" target="_blank" rel="noopener">SMN</a>, tomadas de su feed público CAP (CC BY 4.0) cada 10 minutos.</dd>' +
     '<dt>Diques</dt><dd>Niveles obtenidos de <a href="https://www.diquesdecordoba.com.ar/" target="_blank" rel="noopener">diquesdecordoba.com.ar</a> (APRHI Córdoba).</dd>' +
     '<dt>Ríos</dt><dd>Alturas de la Red Hidrológica Nacional, publicadas por el <a href="https://alerta.ina.gob.ar/" target="_blank" rel="noopener">INA</a> (Sistema de Información y Alerta Hidrológico).</dd>' +
     '<dt>Incendios</dt><dd>Peligro estimado con el índice FWI canadiense, calculado con datos de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). No es el índice oficial: ver el del <a href="https://www.smn.gob.ar/" target="_blank" rel="noopener">SMN</a>. Focos de calor de <a href="https://firms.modaps.eosdis.nasa.gov/" target="_blank" rel="noopener">NASA FIRMS</a> (VIIRS).</dd>' +
