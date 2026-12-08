@@ -3,14 +3,14 @@
 (() => {
   'use strict';
 
-  const VERSION = '1.25';
+  const VERSION = '1.26';
   const VERSION_DATE = '8 de diciembre de 2026';
 
   const ALL_PAGES = [
     { id: 'station', href: './', name: 'Estación' },
-    // Privada: solo aparece para los usuarios habilitados (ver privado.js).
+    // Privadas: solo aparecen para los usuarios habilitados (ver privado.js).
     { id: 'indoor', href: 'adentro.html', name: 'Adentro', card: 'indoor', privado: true },
-    { id: 'radar', href: 'radar.html', name: 'Radar', card: 'radar' },
+    { id: 'radar', href: 'radar.html', name: 'Radar', card: 'radar', privado: true }, // en prueba
     { id: 'dams', href: 'diques.html', name: 'Diques', card: 'dams' },
     { id: 'rivers', href: 'rios.html', name: 'Ríos', card: 'rivers' },
     { id: 'fires', href: 'incendios.html', name: 'Incendios', card: 'fires' },

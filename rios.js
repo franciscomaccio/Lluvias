@@ -97,6 +97,23 @@
   });
 
   // ---------- Render ----------
+  // Si el texto de la derecha no entra al lado del número grande, se achica de a poco
+  // (primero ese texto, después el número) para que nunca se corte en el margen.
+  function fitHero() {
+    const hero = document.querySelector('.r-hero');
+    const side = hero.querySelector('.d-hero-side');
+    const lines = side.querySelectorAll('.c-line');
+    const main = $('v-state');
+    lines.forEach(l => { l.style.fontSize = ''; });
+    main.style.fontSize = '';
+    const over = () => hero.scrollWidth > hero.clientWidth + 1 || side.scrollWidth > side.clientWidth + 1;
+    for (let f = 32; over() && f >= 24; f -= 2) lines.forEach(l => { l.style.fontSize = f + 'px'; });
+    const base = parseFloat(getComputedStyle(main).fontSize);
+    for (let f = base - 6; over() && f >= base * 0.7; f -= 6) main.style.fontSize = f + 'px';
+  }
+  // Con la letra definitiva (Fraunces) los anchos cambian: se vuelve a medir.
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (rivers.length) fitHero(); });
+
   function render() {
     const ok = rivers.filter(r => r.last);
     if (!ok.length) { setStatus('Todavía no hay alturas cargadas.'); return; }
@@ -132,6 +149,7 @@
       $('v-l1').innerHTML = riser && riser.d6 >= MOV_M ? 'Sube más <b>' + esc(riser.river) + ' ' + cm(riser.d6) + '</b>' : 'Ninguno sube';
       $('v-l2').innerHTML = high && high.over >= 0.1 ? 'Más alto <b>' + esc(high.river) + ' ' + cm(high.over) + '</b>' : 'Niveles normales';
     }
+    fitHero();
 
     $('grid').innerHTML = rivers.map((r, i) => {
       const head = '<button type="button" class="d-tile r-tile s-' + r.state + (r.id === selected ? ' on' : '') +

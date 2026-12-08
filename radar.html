@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="estacion.css?v=202612081830">
 <link rel="stylesheet" href="diques.css?v=202612062200">
 <link rel="stylesheet" href="incendios.css?v=202612062200">
-<link rel="stylesheet" href="radar.css?v=202612071900">
+<link rel="stylesheet" href="radar.css?v=202612082230">
 </head>
 <body>
 <main class="wrap">
@@ -85,6 +85,13 @@
         <div class="f-tile"><div class="t-label">Próx. 3 h</div><div class="f-val sm" id="v-prob">—</div><div class="t-sub">prob. de lluvia</div></div>
       </section>
 
+      <!-- Mientras se prueba, sin sesión de un usuario habilitado la tarjeta solo muestra este aviso. -->
+      <div class="i-lock" id="lock" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+        <p>Esta tarjeta es privada.</p>
+        <p class="i-lock-sub">Iniciá sesión desde la <a href="./?login">pantalla principal</a> con una cuenta habilitada.</p>
+      </div>
+
       <footer class="d-foot">
         <div>Radar SMN vía RainViewer · GOES-19 NASA · Open-Meteo</div>
         <div>climatejas.pages.dev</div>
@@ -99,13 +106,13 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js?v=5bde630"></script>
 <script src="cordoba-geo.js?v=202612062200"></script>
-<script src="radar.js?v=202612071910"></script>
-<script src="privado.js?v=202612071200"></script>
+<script src="radar.js?v=202612082230"></script>
+<script src="privado.js?v=202612082230"></script>
 <script src="foto.js?v=202612081400"></script>
 <script src="estaciones.js?v=202612072215"></script>
 <script src="estadisticas.js?v=202612081830"></script>
 <script src="configuracion.js?v=202612081830"></script>
-<script src="comun.js?v=202612081830"></script>
+<script src="comun.js?v=202612082230"></script>
 <script src="pwa.js?v=202612081315"></script>
 </body>
 </html>
