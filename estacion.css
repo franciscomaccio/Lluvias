@@ -263,6 +263,13 @@ dialog.foto-dlg h2 { margin-bottom: 12px; }
 .foto-row input { flex: 1; accent-color: var(--accent); }
 .foto-actions { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; }
 .foto-actions .tbtn { flex: 1; padding: 10px 14px; }
+.foto-video[hidden] { display: none; }
+/* Con video hay tres controles más: la vista previa se achica para que entren los botones. */
+dialog.foto-dlg.es-video .foto-prev { width: min(100%, calc((100vh - 380px) * 9 / 16)); }
+.foto-val { width: 44px; flex: none; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
+.foto-check { cursor: pointer; }
+.foto-check input { flex: none; width: 18px; height: 18px; margin: 0; }
+.foto-check span { width: auto; }
 
 /* ---------- Configuración (cuenta y tarjetas) ---------- */
 .cfg-btn { position: relative; }
