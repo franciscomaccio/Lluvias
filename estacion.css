@@ -255,7 +255,7 @@ dialog.foto-dlg h2 { margin-bottom: 12px; }
 .foto-prev canvas { width: 100%; height: 100%; display: block; cursor: grab; }
 .foto-prev canvas:active { cursor: grabbing; }
 .foto-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  background: rgba(6, 12, 18, .55); color: var(--ink-soft); font-size: 14px; }
+  background: rgba(6, 12, 18, .55); color: var(--ink-soft); font-size: 14px; padding: 16px; text-align: center; line-height: 1.4; }
 .foto-wait[hidden] { display: none; }
 .foto-hint { margin: 8px 0 4px; text-align: center; font-size: 12.5px; color: var(--ink-faint); }
 .foto-row { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--ink-soft); margin-top: 6px; }
@@ -264,6 +264,8 @@ dialog.foto-dlg h2 { margin-bottom: 12px; }
 .foto-actions { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; }
 .foto-actions .tbtn { flex: 1; padding: 10px 14px; }
 .foto-video[hidden] { display: none; }
+.foto-total { margin: 0 0 2px; text-align: center; font-size: 12.5px; color: var(--ink-soft); }
+.foto-total:empty { display: none; }
 /* Con video hay tres controles más: la vista previa se achica para que entren los botones. */
 dialog.foto-dlg.es-video .foto-prev { width: min(100%, calc((100vh - 380px) * 9 / 16)); }
 .foto-val { width: 44px; flex: none; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
