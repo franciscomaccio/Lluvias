@@ -124,30 +124,31 @@
     const hi = best('temp_max', (a, b) => a > b);
     const lo = best('temp_min', (a, b) => a < b);
     const gust = best('gust_max', (a, b) => a > b);
-    const rate = best('rain_rate_max', (a, b) => a > b);
     const uv = best('uvi_max', (a, b) => a > b);
     const avg = (key) => { const v = st.map(r => r.d[key]).filter(isNum); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
     const tAvg = avg('temp_avg'), hAvg = avg('hum_avg');
     const tile = (label, val, sub) => '<div class="w-tile"><div class="t-label">' + label + '</div><div class="w-val">' + val + '</div><div class="t-sub">' + (sub || '&nbsp;') + '</div></div>';
     const NA = '<span style="color:var(--ink-faint)">—</span>';
+    // Lluvia acumulada en el año hasta el último día de la semana.
+    let year = 0;
+    for (let x = end.slice(0, 4) + '-01-01'; x <= end; x = addDays(x, 1)) year += rainOf(x);
+    const acum = tile('Acumulado', mm(year) + '<small>mm</small>', 'en el año al ' + dnum(end) + ' ' + MONTHS[+end.slice(5, 7) - 1].slice(0, 3) + '.');
     if (solo) {
       // Sin estación: récords de lluvia del pluviómetro.
       const top = rows.reduce((a, r) => r.rain > a.rain ? r : a, rows[0]);
-      let year = 0, prev = 0;
-      for (let x = end.slice(0, 4) + '-01-01'; x <= end; x = addDays(x, 1)) year += rainOf(x);
+      let prev = 0;
       for (let i = 7; i < 14; i++) prev += rainOf(addDays(end, -i));
       $('grid').innerHTML = [
         tile('Mayor lluvia', top.rain > 0 ? mm(top.rain) + '<small>mm</small>' : NA, top.rain > 0 ? cuando(top.day) : 'sin lluvia'),
         tile('Semana previa', mm(prev) + '<small>mm</small>', dnum(addDays(end, -13)) + ' al ' + dnum(addDays(end, -7)) + ' ' + MONTHS[+addDays(end, -7).slice(5, 7) - 1].slice(0, 3) + '.'),
-        tile('En el año', mm(year) + '<small>mm</small>', 'hasta el ' + dnum(end) + ' de ' + MONTHS[+end.slice(5, 7) - 1].slice(0, 3) + '.'),
+        acum,
       ].join('');
     } else $('grid').innerHTML = [
       tile('Máxima', hi ? deg(hi.d.temp_max) + '°' : NA, hi ? cuando(hi.day, hi.d.temp_max_at) : ''),
       tile('Mínima', lo ? deg(lo.d.temp_min) + '°' : NA, lo ? cuando(lo.day, lo.d.temp_min_at) : ''),
       tile('Promedio', isNum(tAvg) ? deg(tAvg) + '°' : NA, isNum(hAvg) ? 'humedad ' + fmt(hAvg) + ' %' : ''),
       tile('Ráfaga', gust ? fmt(gust.d.gust_max) + '<small>km/h</small>' : NA, gust ? [cardinal(gust.d.gust_dir) && 'del ' + cardinal(gust.d.gust_dir), cuando(gust.day)].filter(Boolean).join(' · ') : ''),
-      tile('Lluvia fuerte', rate && rate.d.rain_rate_max > 0 ? fmt(rate.d.rain_rate_max, rate.d.rain_rate_max < 10 ? 1 : 0) + '<small>mm/h</small>' : NA,
-        rate && rate.d.rain_rate_max > 0 ? cuando(rate.day, rate.d.rain_rate_max_at) : 'sin lluvia'),
+      acum,
       tile('UV máximo', uv ? fmt(uv.d.uvi_max) : NA, uv ? cuando(uv.day, uv.d.uvi_max_at) : ''),
     ].join('');
 
