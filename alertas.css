@@ -49,3 +49,4 @@
 
 .a-dlg h2 { margin-top: 0; }
 .a-dlg p { line-height: 1.45; }
+.a-hero .c-hero-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

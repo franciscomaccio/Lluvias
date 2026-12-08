@@ -21,6 +21,7 @@
       await ctx.client.from('user_settings').upsert({ user_id: ctx.session.user.id, station_id: id, updated_at: new Date().toISOString() });
     }
     if (esLaEstacion()) location.reload();
+    else window.dispatchEvent(new CustomEvent('clima-estacion', { detail: { id } }));
   }
 
   let ctx = null;     // { client, session }

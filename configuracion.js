@@ -98,6 +98,7 @@
     '<h2>Configuración</h2>' +
     '<section class="cfg-sec" id="cfg-cuenta"></section>' +
     '<section class="cfg-sec" id="cfg-estacion" hidden></section>' +
+    '<section class="cfg-sec" id="cfg-avisos" hidden></section>' +
     '<section class="cfg-sec" id="cfg-stats" hidden></section>' +
     '<section class="cfg-sec">' +
       '<h3>Tarjetas</h3>' +
@@ -111,9 +112,10 @@
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
   const est = () => window.ClimaEstaciones;
   function pintarEstacion() { if (est() && client) est().montar($('cfg-estacion'), { client, session }); }
+  function pintarAvisos() { if (window.ClimaAvisos && client) window.ClimaAvisos.montar($('cfg-avisos'), { client, session }); }
   function pintarStats() { if (window.ClimaEstadisticas && client) window.ClimaEstadisticas.montar($('cfg-stats'), { client, session }); }
   function abrir(foco) {
-    pintarCuenta(); pintarEstacion(); pintarStats(); pintarTarjetas();
+    pintarCuenta(); pintarEstacion(); pintarAvisos(); pintarStats(); pintarTarjetas();
     if (!dlg.open) dlg.showModal();
     const f = foco && dlg.querySelector(foco);
     if (f) f.focus();
@@ -326,7 +328,7 @@
       try { localStorage.setItem('pluviometro_owner_device', '1'); } catch (e) { /* sin localStorage */ }
     }
     if ((s && s.user.id) !== antes) {
-      if (dlg.open) { pintarCuenta(); pintarEstacion(); pintarStats(); pintarTarjetas(); }
+      if (dlg.open) { pintarCuenta(); pintarEstacion(); pintarAvisos(); pintarStats(); pintarTarjetas(); }
       if (s) traerDeLaCuenta();
     }
   }
@@ -339,7 +341,10 @@
     });
   }
   // La tarjeta privada aparece o desaparece según la cuenta: se rearma la lista.
-  window.addEventListener('clima-privado', () => { if (dlg.open) pintarTarjetas(); });
+  window.addEventListener('clima-privado', () => {
+    if (window.ClimaAvisos && client) window.ClimaAvisos.init(client);
+    if (dlg.open) { pintarAvisos(); pintarTarjetas(); }
+  });
   // ./?login abre directo el cuadro para entrar (lo usa el Historial).
   if (/[?&]login\b/.test(location.search)) {
     history.replaceState(null, '', location.pathname + location.hash);

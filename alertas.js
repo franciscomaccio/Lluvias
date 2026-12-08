@@ -4,7 +4,9 @@
   // Tarjeta "Alertas del SMN": avisos oficiales vigentes que tocan la provincia de Córdoba.
   // Los carga la Edge Function smn-alerts-sync (feed CAP del SMN) en smn_alerts cada 10 minutos.
   const TZ = 'America/Argentina/Cordoba';
-  const HOME = { name: 'Tejas', lon: -64.312, lat: -31.438 };
+  // Punto de referencia: la estación elegida en Configuración (por defecto, la de Tejas).
+  const TEJAS = { name: 'Tejas del Sur', short: 'Tejas', lon: -64.312, lat: -31.438, tejas: true };
+  let HOME = TEJAS;
   const CITIES = [
     { name: 'Cruz del Eje', lon: -64.80, lat: -30.72 },
     { name: 'Villa María', lon: -63.24, lat: -32.41 },
@@ -46,7 +48,7 @@
     const day = days === 0 ? 'hoy' : days === 1 ? 'mañana' : days === -1 ? 'ayer'
       : d.toLocaleDateString('es-AR', { timeZone: TZ, weekday: 'long', day: 'numeric' });
     const t = hhmm(d);
-    return day + ' ' + (t.endsWith(':00') ? t.slice(0, 2).replace(/^0/, '') : t) + ' h';
+    return day + ' a las ' + (t.endsWith(':00') ? String(Number(t.slice(0, 2))) : t) + ' h';
   }
   function span(a) {
     const now = Date.now();
@@ -71,14 +73,39 @@
   // ---------- Datos ----------
   let alerts = [], sync = null, loaded = false;
 
+  async function station() {
+    let id = null;
+    try { id = localStorage.getItem('climaEstacion'); } catch (e) { /* sin localStorage */ }
+    if (!id) return TEJAS;
+    const { data } = await client.from('stations').select('id, name, location_label, lat, lon, builtin').eq('id', id).maybeSingle();
+    if (!data || data.builtin || data.lat == null || data.lon == null) return TEJAS;
+    const name = String(data.name || 'Tu estación').split(' - ')[0].trim();
+    return { name, short: name.length > 18 ? name.slice(0, 17) + '…' : name, lat: +data.lat, lon: +data.lon, tejas: false };
+  }
+  // ¿La alerta alcanza a la estación elegida? Para Tejas lo decide la función (también mira las zonas
+  // sin polígono); para otra estación, si su punto cae dentro de algún polígono de la alerta.
+  const alcanza = (a) => HOME.tejas ? a.local : (a.polygons || []).some(p => insidePoly(HOME, p));
+  function insidePoly(pt, poly) {
+    let c = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [yi, xi] = poly[i], [yj, xj] = poly[j];
+      if ((yi > pt.lat) !== (yj > pt.lat) && pt.lon < (xj - xi) * (pt.lat - yi) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  }
+  const enCordoba = () => HOME.lat >= B.s && HOME.lat <= B.n && HOME.lon >= B.w && HOME.lon <= B.e;
+
   async function load() {
-    const [a, s] = await Promise.all([
+    const [a, s, h] = await Promise.all([
       client.from('smn_alerts').select('*').limit(100),
       client.from('smn_sync').select('checked_at, ok, error, count').eq('id', 1).maybeSingle(),
+      station().catch(() => TEJAS),
     ]);
+    HOME = h;
     if (a.error) { setStatus('No se pudieron leer las alertas.'); return; }
     const now = Date.now();
     alerts = (a.data || []).filter(x => !x.expires || Date.parse(x.expires) > now)
+      .map(x => Object.assign(x, { local: alcanza(x) }))
       .sort((x, y) => (y.local - x.local) || (levelOf(y).rank - levelOf(x).rank) ||
         (Date.parse(x.onset || 0) - Date.parse(y.onset || 0)));
     sync = s.data || null;
@@ -101,7 +128,7 @@
     $('c-age').textContent = checked ? 'consultado ' + hhmm(checked) + ' h' : 'sin consultar';
 
     // Héroe: el nivel más alto que alcanza a Tejas del Sur.
-    $('h-label').textContent = top ? 'Alerta en Tejas del Sur' : 'En Tejas del Sur';
+    $('h-label').textContent = (top ? 'Alerta en ' : 'En ') + HOME.name;
     const main = $('v-level');
     main.textContent = top ? (top.level ? lv.name : top.event) : LEVELS.verde.name;
     main.style.color = lv.color;
@@ -112,9 +139,11 @@
       $('v-l1').innerHTML = '<b>' + esc(events.join(' · ')) + '</b> · ' + esc(span(top).replace(/^V/, 'v'));
     } else {
       const n = alerts.length;
-      $('v-l1').innerHTML = n
-        ? 'Hay <b>' + n + (n === 1 ? ' alerta' : ' alertas') + '</b> en otras zonas de Córdoba'
-        : 'No hay alertas vigentes en <b>Córdoba</b>';
+      $('v-l1').innerHTML = !enCordoba()
+        ? 'Tu estación está fuera de Córdoba: esta tarjeta solo mira <b>Córdoba</b>' + (n ? ' (' + n + (n === 1 ? ' alerta)' : ' alertas)') : '')
+        : n
+          ? 'Hay <b>' + n + (n === 1 ? ' alerta' : ' alertas') + '</b> en otras zonas de Córdoba'
+          : 'No hay alertas vigentes en <b>Córdoba</b>';
     }
 
     // Mapa: polígonos de cada alerta, de menor a mayor nivel (el más grave queda arriba).
@@ -122,16 +151,17 @@
     const shapes = byLevel.map(a => (a.polygons || []).map(p =>
       '<path d="' + polyPath(p) + '" fill="' + levelOf(a).color + '" fill-opacity=".62" stroke="' + levelOf(a).color + '" stroke-width="3" stroke-linejoin="round"/>').join('')).join('');
     // Alertas que no traen polígono pero alcanzan a Tejas: se pinta un halo alrededor de casa.
-    const noPoly = local.filter(a => !(a.polygons || []).length);
+    const noPoly = enCordoba() ? local.filter(a => !(a.polygons || []).length) : [];
     const halo = noPoly.length
       ? '<circle cx="' + px(HOME.lon).toFixed(1) + '" cy="' + py(HOME.lat).toFixed(1) + '" r="70" fill="' + lv.color + '" fill-opacity=".45"/>' : '';
     const city = (c, home) => {
+      if (home && !enCordoba()) return '';
       const x = px(c.lon), y = py(c.lat);
       const right = x < MAP_W - 150;
       return (home
         ? '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="12" fill="none" stroke="#fff" stroke-width="4"/><circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="5" fill="#fff"/>'
         : '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="5" fill="rgba(8,14,20,.8)"/>') +
-        '<text x="' + (x + (right ? 20 : -20)).toFixed(1) + '" y="' + (y + 9).toFixed(1) + '" text-anchor="' + (right ? 'start' : 'end') + '" class="a-city' + (home ? ' home' : '') + '">' + c.name + '</text>';
+        '<text x="' + (x + (right ? 20 : -20)).toFixed(1) + '" y="' + (y + 9).toFixed(1) + '" text-anchor="' + (right ? 'start' : 'end') + '" class="a-city' + (home ? ' home' : '') + '">' + esc(home ? c.short : c.name) + '</text>';
     };
     $('map').innerHTML = '<svg viewBox="0 0 ' + MAP_W + ' ' + MAP_H + '" width="' + MAP_W + '" height="' + MAP_H + '" role="img" aria-label="Mapa de alertas en Córdoba">' +
       '<defs><clipPath id="prov"><path d="' + outlinePath + '"/></clipPath>' +
@@ -139,7 +169,7 @@
       '<path d="' + outlinePath + '" fill="' + (alerts.length ? '#16232d' : 'rgba(76,195,138,.18)') + '" filter="url(#shadow)"/>' +
       '<g clip-path="url(#prov)">' + shapes + halo + '</g>' +
       '<path d="' + outlinePath + '" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="3" stroke-linejoin="round"/>' +
-      CITIES.map(c => city(c, false)).join('') + city(HOME, true) + '</svg>';
+      CITIES.filter(c => !enCordoba() || Math.hypot(c.lat - HOME.lat, c.lon - HOME.lon) > 0.4).map(c => city(c, false)).join('') + city(HOME, true) + '</svg>';
 
     // Leyenda: los cuatro niveles, con el de Tejas resaltado y cuántas alertas hay de cada uno.
     $('legend').innerHTML = ['rojo', 'naranja', 'amarillo', 'verde'].map(k => {
@@ -157,7 +187,7 @@
       return '<button type="button" class="a-item" data-i="' + i + '" style="--c:' + L.color + '">' +
         '<div class="a-top"><span class="a-ev">' + esc(a.event) + '</span>' +
         '<span class="a-lv">' + (a.level ? 'Alerta ' + L.name.toLowerCase() : 'Aviso') + '</span></div>' +
-        '<div class="a-when">' + esc(span(a)) + (a.local ? ' · <b>incluye Tejas</b>' : '') + '</div>' +
+        '<div class="a-when">' + esc(span(a)) + (a.local ? ' · <b>incluye ' + esc(HOME.short) + '</b>' : '') + '</div>' +
         (a.areas ? '<div class="a-areas">' + esc(a.areas) + '</div>' : '') +
         (a.description ? '<div class="a-desc">' + esc(a.description) + '</div>' : '') +
         '</button>';
@@ -177,7 +207,7 @@
       $('dlg-body').innerHTML = '<h2>Alertas en Córdoba</h2>' + alerts.map((a, i) =>
         '<p><button type="button" class="a-link" data-i="' + i + '" style="color:' + levelOf(a).color + '">' + esc(a.event) +
         (a.level ? ' · alerta ' + levelOf(a).name.toLowerCase() : '') + '</button><br>' + esc(span(a)) +
-        (a.local ? ' · <b>incluye Tejas</b>' : '') + (a.areas ? '<br><small>' + esc(a.areas) + '</small>' : '') + '</p>').join('');
+        (a.local ? ' · <b>incluye ' + esc(HOME.short) + '</b>' : '') + (a.areas ? '<br><small>' + esc(a.areas) + '</small>' : '') + '</p>').join('');
       dlg.showModal();
       return;
     }
@@ -251,5 +281,7 @@
 
   load();
   setInterval(load, 5 * 60 * 1000);
+  // Si se elige otra estación en Configuración, se recalcula con ese punto.
+  window.addEventListener('clima-estacion', load);
   setInterval(render, 60 * 1000); // "hasta mañana" cambia aunque no lleguen datos nuevos
 })();

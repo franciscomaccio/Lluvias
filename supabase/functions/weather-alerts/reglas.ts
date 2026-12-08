@@ -20,7 +20,7 @@ export const NIGHT_TO = 7;
 const MIN = 60e3;
 const HOUR = 3600e3;
 
-export type Kind = "lluvia" | "rafaga" | "granizo" | "presion" | "helada";
+export type Kind = "lluvia" | "rafaga" | "granizo" | "presion" | "helada" | "smn";
 
 export interface Reading {
   observed_at: string;
@@ -63,6 +63,7 @@ export interface State {
   pressureAt?: number;
   hailAt?: number;
   frostDay?: string;
+  smnSent?: Record<string, number>; // alerta del SMN (id + nivel) -> cuándo se avisó
 }
 
 const isNum = (v: unknown): v is number => v !== null && v !== undefined && v !== "" && !isNaN(Number(v));
@@ -280,4 +281,64 @@ export function evaluate(
   }
 
   return { alerts, state: st, info };
+}
+
+// ---------- Alertas oficiales del SMN ----------
+// Filas de smn_alerts (las carga smn-alerts-sync). Se avisa una vez por alerta y nivel
+// (si sube de amarilla a naranja, se vuelve a avisar). De noche solo naranja y roja;
+// una amarilla nocturna se avisa a la mañana si sigue vigente.
+export interface SmnAlert {
+  id: string;
+  event: string;
+  level: string | null;
+  headline: string | null;
+  description: string | null;
+  onset: string | null;
+  expires: string | null;
+  local: boolean;
+}
+const SMN_NAME: Record<string, string> = { amarillo: "amarilla", naranja: "naranja", rojo: "roja" };
+
+function whenLabel(iso: string, now: number): string {
+  const t = new Date(iso).getTime();
+  const days = Math.round((Date.parse(dayKey(t)) - Date.parse(dayKey(now))) / 86400e3);
+  const day = days === 0 ? "hoy" : days === 1 ? "mañana"
+    : new Date(t).toLocaleDateString("es-AR", { timeZone: TZ, weekday: "long", day: "numeric" });
+  const hm = timeLabel(t);
+  return day + " a las " + (hm.endsWith(":00") ? String(Number(hm.slice(0, 2))) : hm) + " h";
+}
+
+export function evaluateSmn(rows: SmnAlert[], prev: State, now: number): { alerts: Alert[]; state: State } {
+  const st: State = JSON.parse(JSON.stringify(prev || {}));
+  const sent = st.smnSent ?? {};
+  const alerts: Alert[] = [];
+  const night = isNight(now);
+  for (const a of rows) {
+    if (!a.local) continue;
+    if (a.expires && Date.parse(a.expires) <= now) continue;
+    const key = a.id + "|" + (a.level ?? "");
+    if (sent[key]) continue;
+    const serious = a.level === "naranja" || a.level === "rojo";
+    if (night && !serious) continue;
+    sent[key] = now;
+    const started = !a.onset || Date.parse(a.onset) <= now;
+    const span = a.expires
+      ? (started ? "Vigente hasta " + whenLabel(a.expires, now) : "Desde " + whenLabel(a.onset!, now) + " hasta " + whenLabel(a.expires, now))
+      : (started ? "Vigente ahora" : "Desde " + whenLabel(a.onset!, now));
+    let detail = (a.description || a.headline || "").replace(/\s+/g, " ").trim();
+    if (detail.length > 140) detail = detail.slice(0, 137).replace(/\s+\S*$/, "") + "…";
+    alerts.push({
+      kind: "smn",
+      title: (a.level ? "Alerta " + SMN_NAME[a.level] : "Aviso") + " del SMN: " + a.event,
+      body: span + " para tu zona." + (detail ? " " + detail : ""),
+      url: "alertas.html",
+      tag: "smn-" + a.id,
+      ttl: a.expires ? Math.max(600, Math.min(48 * 3600, Math.round((Date.parse(a.expires) - now) / 1000))) : 12 * 3600,
+      urgent: serious,
+    });
+  }
+  // Se olvidan las de hace más de 3 días.
+  for (const k of Object.keys(sent)) if (now - sent[k] > 72 * HOUR) delete sent[k];
+  st.smnSent = sent;
+  return { alerts, state: st };
 }
