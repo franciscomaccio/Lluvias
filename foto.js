@@ -198,14 +198,38 @@
   from.addEventListener('input', () => { syncVideoControls(); if (photo && isVideo) photo.currentTime = +from.value; });
   len.addEventListener('input', syncVideoControls);
 
-  // El mejor formato que pueda grabar este navegador; mp4 primero porque Instagram lo acepta.
-  function pickType() {
+  // Formatos posibles, del mejor al peor. H.264 (avc1) en mp4 es lo que mejor acepta Instagram;
+  // si no hay AAC para el audio, se usa opus. webm queda de último recurso.
+  const TYPES = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2',
+    'video/mp4;codecs=avc1.640028,opus', 'video/mp4;codecs=avc1,opus', 'video/mp4;codecs=avc1', 'video/mp4',
+    'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  let goodType = null; // el primero que grabó bien en este celular
+
+  // Algunos celulares dicen que pueden grabar un formato y después fallan: se prueba medio segundo
+  // de grabación con cada uno hasta encontrar uno que realmente entregue datos.
+  function probeType(stream, type) {
+    return new Promise((ok) => {
+      let rec;
+      try { rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 6e6, audioBitsPerSecond: 128e3 }); }
+      catch (e) { ok(false); return; }
+      let bytes = 0, failed = false;
+      rec.ondataavailable = (e) => { if (e.data) bytes += e.data.size; };
+      rec.onerror = () => { failed = true; };
+      rec.onstop = () => ok(!failed && bytes > 0);
+      try { rec.start(200); } catch (e) { ok(false); return; }
+      setTimeout(() => { try { if (rec.state !== 'inactive') rec.stop(); } catch (e) { ok(false); } }, 700);
+      setTimeout(() => ok(false), 3000);
+    });
+  }
+
+  async function pickType(stream) {
     if (!window.MediaRecorder) return null;
-    // H.264 (avc1) es lo que mejor acepta Instagram; si no hay AAC para el audio, se usa opus.
-    const list = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2',
-      'video/mp4;codecs=avc1.640028,opus', 'video/mp4;codecs=avc1,opus', 'video/mp4;codecs=avc1', 'video/mp4',
-      'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
-    return list.find((t) => MediaRecorder.isTypeSupported(t)) || null;
+    if (goodType) return goodType;
+    for (const t of TYPES) {
+      if (!MediaRecorder.isTypeSupported(t)) continue;
+      if (await probeType(stream, t)) { goodType = t; return t; }
+    }
+    return null;
   }
 
   function audioTrack() {
@@ -229,15 +253,19 @@
   }
 
   async function recordVideo() {
-    const type = pickType();
-    if (!type || !canvas.captureStream) throw new Error('sin-grabacion');
+    if (!canvas.captureStream || !window.MediaRecorder) throw new Error('sin-grabacion');
     const dur = Math.min(+len.value, maxLen());
     const stream = canvas.captureStream(30);
     const at = audioTrack();
     if (at) stream.addTrack(at);
-    const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8e6, audioBitsPerSecond: 128e3 });
+    if (!goodType) { wait.textContent = 'Preparando la grabación…'; wait.hidden = false; }
+    const type = await pickType(stream);
+    if (!type) { stream.getVideoTracks().forEach((t) => t.stop()); photo.muted = true; throw new Error('sin-grabacion'); }
+    const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 6e6, audioBitsPerSecond: 128e3 });
     const chunks = [];
+    let recError = null;
     rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onerror = (e) => { recError = (e && e.error && (e.error.name + ': ' + e.error.message)) || 'error'; };
     const done = new Promise((ok) => { rec.onstop = ok; });
     let cancelled = false;
     recording = { rec, cancel: () => { cancelled = true; if (rec.state !== 'inactive') rec.stop(); } };
@@ -267,6 +295,7 @@
     wait.hidden = true;
     if (cancelled) return null;
     photo.play().catch(() => {});
+    if (!chunks.length) { goodType = null; throw new Error('grabacion: ' + (recError || 'sin datos') + ' (' + type + ')'); }
     const base = type.split(';')[0];
     return new File([new Blob(chunks, { type: base })],
       'clima-video-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '') + (base === 'video/mp4' ? '.mp4' : '.webm'),
@@ -372,27 +401,33 @@
       }
       // Compartir pide que el toque sea reciente; después de grabar se confirma con otro toque.
       if (isVideo && navigator.canShare && navigator.canShare({ files: [file] })) {
-        await shareAfterTap(file);
+        try {
+          await shareAfterTap(file);
+        } catch (err) {
+          if (err && err.name === 'AbortError') throw err;
+          // Si el celular no deja compartirlo directo, se guarda en Descargas.
+          download(file);
+          dlg.close();
+          setStatus('No se pudo compartir directo (' + errText(err) + '). El video quedó en Descargas: subilo como historia desde Instagram.');
+          return;
+        }
         dlg.close();
       } else if (navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({ files: [file], title: document.title });
         dlg.close();
       } else {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(file);
-        a.download = file.name;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        download(file);
         dlg.close();
         setStatus(isVideo ? 'Video descargado. Subilo como historia desde Instagram.'
           : 'Imagen descargada. Subila como historia desde Instagram.');
       }
     } catch (e) {
       if (!(e && e.name === 'AbortError')) {
-        const msg = e && e.message === 'sin-grabacion' ? 'Este navegador no puede grabar video.'
-          : isVideo ? 'No se pudo compartir el video.' : 'No se pudo compartir la imagen.';
+        const msg = e && e.message === 'sin-grabacion' ? 'Este celular no puede grabar video desde la página.'
+          : isVideo ? 'No se pudo armar el video (' + errText(e) + ').' : 'No se pudo compartir la imagen.';
         setStatus(msg);
-        if (isVideo) { wait.hidden = false; wait.textContent = msg; setTimeout(() => { wait.hidden = true; }, 3000); }
+        // Con el detalle del error a la vista, para poder mandar una captura si vuelve a pasar.
+        if (isVideo) { wait.hidden = false; wait.textContent = msg; setTimeout(() => { wait.hidden = true; }, 8000); }
       }
     } finally {
       sendBtn.disabled = false;
@@ -400,6 +435,18 @@
       sendBtn.textContent = 'Compartir';
     }
   });
+
+  function errText(e) { return ((e && e.name && e.name !== 'Error' ? e.name + ': ' : '') + ((e && e.message) || 'sin detalle')).slice(0, 140); }
+
+  function download(file) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file);
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
 
   // El video ya está listo: el botón pasa a "Compartir video" y el siguiente toque lo comparte.
   function shareAfterTap(file) {
@@ -412,7 +459,7 @@
         e.stopImmediatePropagation();
         sendBtn.removeEventListener('click', once, true);
         dlg.removeEventListener('close', onClose);
-        try { await navigator.share({ files: [file], title: document.title }); ok(); } catch (err) { fail(err); }
+        try { await navigator.share({ files: [file] }); ok(); } catch (err) { fail(err); }
       };
       const onClose = () => { sendBtn.removeEventListener('click', once, true); fail(Object.assign(new Error(), { name: 'AbortError' })); };
       sendBtn.addEventListener('click', once, true);
