@@ -297,9 +297,192 @@
     photo.play().catch(() => {});
     if (!chunks.length) { goodType = null; throw new Error('grabacion: ' + (recError || 'sin datos') + ' (' + type + ')'); }
     const base = type.split(';')[0];
-    return new File([new Blob(chunks, { type: base })],
+    let data = new Blob(chunks, { type: base });
+    if (base === 'video/mp4') {
+      try {
+        const fixed = fixMp4(await data.arrayBuffer());
+        if (fixed) data = new Blob([fixed], { type: base });
+      } catch (e) { /* si no se puede rearmar, va el original */ }
+    }
+    return new File([data],
       'clima-video-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '') + (base === 'video/mp4' ? '.mp4' : '.webm'),
       { type: base });
+  }
+
+  // ---------- Arreglo del mp4 ----------
+  // El navegador graba un mp4 "en pedazos" (fragmentado) donde la cabecera dice que dura solo
+  // el primer pedazo (~4 s): Instagram se quedaba con eso. Acá se rearma como mp4 común, con
+  // la tabla de todos los cuadros y la duración real al principio del archivo.
+  function fixMp4(buf) {
+    const d = new DataView(buf);
+    const u8 = new Uint8Array(buf);
+    const type = (o) => String.fromCharCode(u8[o + 4], u8[o + 5], u8[o + 6], u8[o + 7]);
+    function list(start, end) {
+      const out = [];
+      let o = start;
+      while (o + 8 <= end) {
+        let size = d.getUint32(o), hdr = 8;
+        if (size === 1) { size = Number(d.getBigUint64(o + 8)); hdr = 16; }
+        if (size === 0) size = end - o;
+        if (size < hdr || o + size > end) break;
+        out.push({ t: type(o), o, size, b: o + hdr, e: o + size });
+        o += size;
+      }
+      return out;
+    }
+    const find = (arr, t) => arr.find((x) => x.t === t);
+    const kids = (box) => list(box.b, box.e);
+    const fullKids = (box, skip) => list(box.b + skip, box.e);
+
+    const top = list(0, u8.length);
+    const ftyp = find(top, 'ftyp'), moov = find(top, 'moov');
+    if (!moov || !top.some((x) => x.t === 'moof')) return null; // ya es un mp4 común
+    const moovK = kids(moov);
+    const mvhd = find(moovK, 'mvhd');
+    const trex = {};
+    const mvex = find(moovK, 'mvex');
+    if (mvex) for (const x of kids(mvex)) if (x.t === 'trex') {
+      trex[d.getUint32(x.b + 4)] = { sdi: d.getUint32(x.b + 8), dur: d.getUint32(x.b + 12), size: d.getUint32(x.b + 16), flags: d.getUint32(x.b + 20) };
+    }
+    const tracks = {};
+    const order = [];
+    for (const trak of moovK.filter((x) => x.t === 'trak')) {
+      const tk = kids(trak);
+      const tkhd = find(tk, 'tkhd');
+      const id = d.getUint32(tkhd.b + (u8[tkhd.b] === 1 ? 20 : 12));
+      const mdia = find(tk, 'mdia'), mk = kids(mdia);
+      const mdhd = find(mk, 'mdhd');
+      const ts = d.getUint32(mdhd.b + (u8[mdhd.b] === 1 ? 20 : 12));
+      const minf = find(mk, 'minf'), nk = kids(minf);
+      const stbl = find(nk, 'stbl');
+      const stsd = find(kids(stbl), 'stsd');
+      tracks[id] = { id, trak, tkhd, mdhd, hdlr: find(mk, 'hdlr'), minf, nk, stsd, ts, samples: [] };
+      order.push(id);
+    }
+
+    // Recorre los pedazos y junta cada cuadro: dónde está, cuánto pesa, cuánto dura.
+    for (const moof of top.filter((x) => x.t === 'moof')) {
+      for (const traf of kids(moof).filter((x) => x.t === 'traf')) {
+        const tk = kids(traf);
+        const tfhd = find(tk, 'tfhd');
+        const tf = d.getUint32(tfhd.b) & 0xffffff;
+        const id = d.getUint32(tfhd.b + 4);
+        const tr = tracks[id], dx = trex[id] || {};
+        if (!tr) continue;
+        let p = tfhd.b + 8;
+        let base = moof.o;
+        if (tf & 0x1) { base = Number(d.getBigUint64(p)); p += 8; }
+        if (tf & 0x2) p += 4;
+        let defDur = dx.dur || 0, defSize = dx.size || 0, defFlags = dx.flags || 0;
+        if (tf & 0x8) { defDur = d.getUint32(p); p += 4; }
+        if (tf & 0x10) { defSize = d.getUint32(p); p += 4; }
+        if (tf & 0x20) { defFlags = d.getUint32(p); p += 4; }
+        for (const trun of tk.filter((x) => x.t === 'trun')) {
+          const ver = u8[trun.b];
+          const rf = d.getUint32(trun.b) & 0xffffff;
+          const n = d.getUint32(trun.b + 4);
+          let q = trun.b + 8;
+          let off = base;
+          if (rf & 0x1) { off = base + d.getInt32(q); q += 4; }
+          let first = null;
+          if (rf & 0x4) { first = d.getUint32(q); q += 4; }
+          for (let i = 0; i < n; i++) {
+            let dur = defDur, size = defSize, flags = (i === 0 && first !== null) ? first : defFlags, cto = 0;
+            if (rf & 0x100) { dur = d.getUint32(q); q += 4; }
+            if (rf & 0x200) { size = d.getUint32(q); q += 4; }
+            if (rf & 0x400) { flags = d.getUint32(q); q += 4; }
+            if (rf & 0x800) { cto = ver ? d.getInt32(q) : d.getUint32(q); q += 4; }
+            tr.samples.push({ off, size, dur, sync: !(flags & 0x10000), cto });
+            off += size;
+          }
+        }
+      }
+    }
+
+    // ---- Armado del mp4 nuevo ----
+    const parts = [];
+    const be32 = (v) => [(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255];
+    const be64 = (v) => [...be32(Math.floor(v / 4294967296)), ...be32(v >>> 0)];
+    const str = (s) => [...s].map((c) => c.charCodeAt(0));
+    const box = (t, ...body) => {
+      const flat = [];
+      for (const b of body) for (const x of b) flat.push(x);
+      return [...be32(flat.length + 8), ...str(t), ...flat];
+    };
+    const full = (t, v, f, ...body) => box(t, [v, (f >> 16) & 255, (f >> 8) & 255, f & 255], ...body);
+    const raw = (b) => Array.from(u8.subarray(b.o, b.e));
+    // Copia una caja cambiando la duración (mvhd, tkhd y mdhd la tienen en lugares distintos).
+    function withDur(b, durOff32, durOff64, dur) {
+      const a = raw(b);
+      const hdr = b.b - b.o;
+      if (u8[b.b] === 1) a.splice(hdr + durOff64, 8, ...be64(dur));
+      else a.splice(hdr + durOff32, 4, ...be32(Math.min(dur, 0xffffffff)));
+      return a;
+    }
+
+    const movieTs = d.getUint32(mvhd.b + (u8[mvhd.b] === 1 ? 20 : 12));
+    let movieDur = 0;
+    for (const id of order) {
+      const tr = tracks[id];
+      tr.total = tr.samples.reduce((s, x) => s + x.dur, 0);
+      movieDur = Math.max(movieDur, Math.round(tr.total * movieTs / tr.ts));
+    }
+
+    // Los datos van todos juntos en un mdat, pista por pista (un "chunk" por pista).
+    function buildMoov(mdatStart) {
+      const traks = [];
+      let pos = mdatStart;
+      for (const id of order) {
+        const tr = tracks[id];
+        const s = tr.samples;
+        const stts = [];
+        for (const x of s) {
+          const last = stts[stts.length - 1];
+          if (last && last[1] === x.dur) last[0]++; else stts.push([1, x.dur]);
+        }
+        const hasCtts = s.some((x) => x.cto);
+        const ctts = [];
+        if (hasCtts) for (const x of s) {
+          const last = ctts[ctts.length - 1];
+          if (last && last[1] === x.cto) last[0]++; else ctts.push([1, x.cto]);
+        }
+        const allSync = s.every((x) => x.sync);
+        const syncs = [];
+        s.forEach((x, i) => { if (x.sync) syncs.push(i + 1); });
+        const stbl = box('stbl',
+          raw(tr.stsd),
+          full('stts', 0, 0, be32(stts.length), ...stts.map(([c, v]) => [...be32(c), ...be32(v)])),
+          hasCtts ? full('ctts', 1, 0, be32(ctts.length), ...ctts.map(([c, v]) => [...be32(c), ...be32(v >>> 0)])) : [],
+          allSync ? [] : full('stss', 0, 0, be32(syncs.length), ...syncs.map(be32)),
+          full('stsc', 0, 0, be32(1), be32(1), be32(s.length), be32(1)),
+          full('stsz', 0, 0, be32(0), be32(s.length), ...s.map((x) => be32(x.size))),
+          full('co64', 0, 0, be32(1), be64(pos)));
+        pos += s.reduce((a, x) => a + x.size, 0);
+        const minfKids = tr.nk.filter((x) => x.t !== 'stbl').map(raw);
+        const minf = box('minf', ...minfKids, stbl);
+        const mdia = box('mdia', withDur(tr.mdhd, 16, 24, tr.total), raw(tr.hdlr), minf);
+        const tkDur = Math.round(tr.total * movieTs / tr.ts);
+        traks.push(box('trak', withDur(tr.tkhd, 20, 28, tkDur), mdia));
+      }
+      return box('moov', withDur(mvhd, 16, 24, movieDur), ...traks);
+    }
+
+    const ftypB = ftyp ? raw(ftyp) : box('ftyp', str('isom'), be32(512), str('isomiso2avc1mp41'));
+    const totalData = order.reduce((a, id) => a + tracks[id].samples.reduce((b, x) => b + x.size, 0), 0);
+    const big = totalData + 8 > 0xffffffff;
+    const mdatHdr = big ? 16 : 8;
+    const moovLen = buildMoov(0).length;
+    const moovB = buildMoov(ftypB.length + moovLen + mdatHdr);
+    const out = new Uint8Array(ftypB.length + moovB.length + mdatHdr + totalData);
+    let w = 0;
+    out.set(ftypB, w); w += ftypB.length;
+    out.set(moovB, w); w += moovB.length;
+    const dv = new DataView(out.buffer);
+    if (big) { dv.setUint32(w, 1); out.set(str('mdat'), w + 4); dv.setBigUint64(w + 8, BigInt(totalData + 16)); }
+    else { dv.setUint32(w, totalData + 8); out.set(str('mdat'), w + 4); }
+    w += mdatHdr;
+    for (const id of order) for (const x of tracks[id].samples) { out.set(u8.subarray(x.off, x.off + x.size), w); w += x.size; }
+    return out;
   }
 
   // ---------- Elegir foto o video ----------
