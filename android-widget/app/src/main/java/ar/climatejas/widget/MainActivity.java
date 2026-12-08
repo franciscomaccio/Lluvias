@@ -31,10 +31,28 @@ public class MainActivity extends Activity {
                     "Mantené apretada la pantalla de inicio, tocá Widgets y buscá Clima Tejas.");
         }
 
+        mostrarVersion();
+        new Thread(() -> {
+            Version.revisar(this, true);
+            runOnUiThread(this::mostrarVersion);
+            WidgetProvider.dibujarTodos(this, false);
+        }).start();
+        findViewById(R.id.actualizar).setOnClickListener(v ->
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Version.APK))));
+
         findViewById(R.id.fondo).setOnClickListener(v ->
                 startActivity(new Intent(this, FondoActivity.class)));
 
         findViewById(R.id.abrir).setOnClickListener(v ->
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Datos.WEB))));
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Datos.web(this)))));
+    }
+
+    private void mostrarVersion() {
+        if (isFinishing()) return;
+        boolean nueva = Version.hayNueva(this);
+        ((TextView) findViewById(R.id.version)).setText(nueva
+                ? "Versión " + Version.instalada(this) + " · hay una nueva (" + Version.ultima(this) + ")"
+                : "Versión " + Version.instalada(this));
+        findViewById(R.id.actualizar).setVisibility(nueva ? View.VISIBLE : View.GONE);
     }
 }

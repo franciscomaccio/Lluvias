@@ -56,6 +56,21 @@
                 android:shadowRadius="3"
                 android:textSize="11sp" />
 
+            <TextView
+                android:id="@+id/nueva"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/pastilla_nueva"
+                android:paddingStart="8dp"
+                android:paddingTop="2dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="2dp"
+                android:text="Actualizar"
+                android:textColor="#06202F"
+                android:textSize="10sp"
+                android:visibility="gone" />
+
             <ImageView
                 android:id="@+id/refrescar"
                 android:layout_width="28dp"
