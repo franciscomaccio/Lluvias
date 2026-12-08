@@ -2,7 +2,7 @@
 // Regla: con internet todo viene SIEMPRE de la red (los datos en vivo nunca se guardan).
 // Solo se guarda una copia de las páginas, estilos, scripts e íconos para que la app
 // abra aunque no haya conexión.
-const CACHE = 'clima-tejas-v19';
+const CACHE = 'clima-tejas-v20';
 // Las otras tarjetas se guardan la primera vez que se abren (Cloudflare las sirve
 // sin ".html", así que no conviene pedirlas de antemano).
 const SHELL = ['./', 'manifest.webmanifest', 'icons/icono-192.png', 'icons/icono-512.png'];
