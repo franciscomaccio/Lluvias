@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pronóstico extendido · Historia</title>
+<meta name="theme-color" content="#0f1b24">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9B%85%3C/text%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Clima Tejas">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script>/* Oculta la tarjeta hasta que comun.js la acomode: evita el parpadeo al cambiar de tarjeta. */
+(function(d){var e=sessionStorage.getItem('cardEnter');d.className+=' cargando'+(e?' entra-'+e:'');setTimeout(function(){d.classList.remove('cargando')},4000)})(document.documentElement);</script>
+<link rel="stylesheet" href="estacion.css?v=202612081830">
+<link rel="stylesheet" href="extendido.css?v=202612090030">
+</head>
+<body>
+<main class="wrap">
+  <nav class="toolbar">
+    <div class="toolbar-links">
+      <a href="./" class="tbtn icon-btn" aria-label="Estación" title="Estación"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0z"/><circle cx="12" cy="17.5" r="1.6" class="fill"/><path d="M12 15.9V9"/></svg></a>
+      <a href="historial.html" class="tbtn icon-btn" aria-label="Historial del clima" title="Historial del clima"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16"/><path d="M7.5 15l3.5-4.5 3 2.5 4.5-6"/></svg></a>
+    </div>
+    <div class="toolbar-actions">
+      <button type="button" id="mode-btn" class="tbtn icon-btn" aria-label="Modo historia" title="Modo historia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+      <button type="button" id="share-btn" class="tbtn primary icon-btn" aria-label="Compartir" title="Compartir"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.8l7.4-4.4M8.3 13.2l7.4 4.4"/></svg></button>
+    </div>
+  </nav>
+
+  <!-- La tarjeta se dibuja siempre en 1080×1920 y se escala a la pantalla. -->
+  <div class="stage" id="stage">
+    <article class="card fcst" id="card">
+      <div class="wx-layer" aria-hidden="true"><div class="f-glow"></div></div>
+      <header class="c-head">
+        <div>
+          <div class="c-place" id="c-place">Pronóstico</div>
+          <div class="c-date" id="c-date">—</div>
+        </div>
+        <div class="c-live" id="c-upd"><span class="dot"></span><span id="c-age">—</span></div>
+      </header>
+
+      <section class="f-hero">
+        <div class="f-hero-icon" id="h-icon"></div>
+        <div class="f-hero-temp" id="h-temp">—</div>
+        <div class="f-hero-side">
+          <div class="f-hero-desc" id="h-desc">&nbsp;</div>
+          <div class="c-line" id="h-l1">&nbsp;</div>
+          <div class="c-line" id="h-l2">&nbsp;</div>
+        </div>
+      </section>
+
+      <!-- Próximas 48 horas: íconos, temperatura y lluvia hora por hora. -->
+      <section class="f-block">
+        <div class="c-chart-title">Próximas 48 horas</div>
+        <div class="f-hours" id="hours"></div>
+      </section>
+
+      <!-- Un renglón por día: de día (6 a 18 h) y de noche (18 a 6 h). -->
+      <section class="f-block">
+        <div class="f-days-head"><span class="c-chart-title">Próximos días</span><span>Día</span><span>Noche</span></div>
+        <div class="f-days" id="days"></div>
+      </section>
+
+      <!-- Del día 17 al 30: tendencia del ensamble ECMWF de 46 días. -->
+      <section class="f-block f-trend-block">
+        <button type="button" class="c-chart-title f-trend-title" id="trend-title">Tendencia hasta el día 30<span class="no-captura"> ⓘ</span></button>
+        <div class="f-trend" id="trend"></div>
+      </section>
+
+      <footer class="d-foot">
+        <div id="foot-src">Fuente: Open-Meteo · ECMWF</div>
+        <div>climatejas.pages.dev</div>
+      </footer>
+    </article>
+  </div>
+
+  <p class="status" id="status" role="status"></p>
+
+  <dialog class="info f-dlg" id="dlg">
+    <form method="dialog"><button class="info-close" aria-label="Cerrar">×</button></form>
+    <div id="dlg-body"></div>
+  </dialog>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
+<script src="config.js?v=5bde630"></script>
+<script src="extendido.js?v=202612090030"></script>
+<script src="privado.js?v=202612082230"></script>
+<script src="foto.js?v=202612081400"></script>
+<script src="estaciones.js?v=202612072215"></script>
+<script src="estadisticas.js?v=202612081830"></script>
+<script src="configuracion.js?v=202612081830"></script>
+<script src="comun.js?v=202612090030"></script>
+<script src="pwa.js?v=202612081315"></script>
+</body>
+</html>
