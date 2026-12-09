@@ -12,9 +12,10 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const TZ = "America/Argentina/Cordoba";
-// Cada cuánto se guarda en el historial. Un poco menos de 10 min para que el
-// atraso de cada corrida no haga saltear un turno.
-const HISTORY_EVERY_MS = 9.5 * 60 * 1000;
+// El historial se guarda en minutos redondos (:00, :10, :20...): la primera
+// lectura de cada tramo de 10 minutos. Si la corrida del minuto redondo falla,
+// guarda la siguiente del mismo tramo.
+const HISTORY_SLOT_MS = 10 * 60 * 1000;
 
 type Field = { value?: string; unit?: string; time?: string } | undefined;
 const num = (f: Field): number | null => {
@@ -94,12 +95,13 @@ Deno.serve(async (req: Request) => {
   const { error: latestErr } = await supabase.from("station_latest")
     .upsert({ id: 1, ...reading, updated_at: new Date().toISOString() });
 
-  // Historial: solo si pasaron ~10 min desde la última lectura guardada.
+  // Historial: solo la primera lectura de cada tramo de 10 minutos.
   const { data: lastRows, error: lastErr } = await supabase.from("station_readings")
     .select("observed_at").order("observed_at", { ascending: false }).limit(1);
   if (lastErr) return json({ ok: false, error: lastErr.message }, 500);
   const lastAt = lastRows?.[0] ? new Date(lastRows[0].observed_at).getTime() : 0;
-  const saveHistory = ts.getTime() - lastAt >= HISTORY_EVERY_MS;
+  const slot = (ms: number) => Math.floor(ms / HISTORY_SLOT_MS);
+  const saveHistory = slot(ts.getTime()) !== slot(lastAt);
 
   if (saveHistory) {
     const { error } = await supabase.from("station_readings").upsert(reading);
