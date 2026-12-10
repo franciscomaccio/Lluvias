@@ -76,6 +76,15 @@ body.story .card { border-radius: 0; }
 .chart .tip { position: absolute; top: -8px; transform: translate(-50%, -100%); background: #fff; color: #0c1820;
   font: 500 26px var(--font-mono); padding: 8px 14px; border-radius: 10px; pointer-events: none; white-space: nowrap; }
 
+.chart.tc-on { -webkit-touch-callout: none; cursor: grab; }
+.chart.tc-on.moving { cursor: grabbing; }
+/* Los puntitos van a la derecha del título: abajo del gráfico no queda lugar antes de las tarjetitas. */
+.chart-dots { position: absolute; right: -8px; top: -58px; display: flex; gap: 0; }
+.chart-dots[hidden] { display: none; }
+.chart-dots button { width: 34px; height: 34px; padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.chart-dots button::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: rgba(255,255,255,.22); transition: background .2s, transform .2s; }
+.chart-dots button.on::before { background: rgba(242,246,248,.8); transform: scale(1.15); }
+
 .c-grid { margin-top: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
 .tile { background: var(--tile); border: 1px solid var(--line); border-radius: 32px; padding: 30px 30px 26px;
   font: inherit; color: inherit; text-align: left; cursor: pointer; transition: background .15s, border-color .15s; }
@@ -411,3 +420,4 @@ dialog.info .st-datos dt { text-transform: none; letter-spacing: 0; font-size: 1
 .st-toggle[aria-expanded="true"] span { transform: rotate(90deg); }
 .st-cuerpo { margin-top: 10px; }
 .st-cuerpo[hidden] { display: none; }
+body.story .chart-dots { display: none; }
