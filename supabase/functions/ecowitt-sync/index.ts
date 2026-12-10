@@ -2,7 +2,8 @@
 // La lectura pisa la única fila de station_latest (lo que se muestra en vivo)
 // y se guarda en el historial station_readings solo cada 10 minutos, para que
 // la base no crezca de más. Si hay lluvia en el día, la vuelca a rain_entries sin
-// pisar registros manuales (ver sync_station_rain en la migración).
+// pisar registros manuales (ver sync_station_rain en la migración); a medianoche
+// usa la hora del dato de lluvia para no cargar hoy lo de ayer.
 // Los datos de adentro van a indoor_readings, que no es pública.
 //
 // Secretos requeridos (Supabase > Edge Functions > Secrets):
@@ -123,13 +124,35 @@ Deno.serve(async (req: Request) => {
     if (inErr) indoorError = inErr.message;
   }
 
-  if (reading.rain_daily_mm && reading.rain_daily_mm > 0) {
-    const { error: rainErr } = await supabase.rpc("sync_station_rain", {
-      p_user: Deno.env.get("STATION_USER_ID") ?? null,
-      p_date: todayInTz(ts),
-      p_mm: reading.rain_daily_mm,
-    });
-    if (rainErr) return json({ ok: false, error: rainErr.message }, 500);
+  // Lluvia del día a rain_entries. El día sale de la hora del propio dato de lluvia:
+  // justo a medianoche la API puede devolver todavía el acumulado de ayer (la
+  // estación reinicia el contador unos minutos después) y no hay que cargarlo hoy.
+  const rainTime = Number(rain.daily?.time);
+  const rainDay = todayInTz(rainTime ? new Date(rainTime * 1000) : ts);
+  const today = todayInTz(ts);
+  const userId = Deno.env.get("STATION_USER_ID") ?? null;
+  if (rainDay === today && reading.rain_daily_mm !== null) {
+    if (reading.rain_daily_mm > 0) {
+      const { error: rainErr } = await supabase.rpc("sync_station_rain", {
+        p_user: userId,
+        p_date: today,
+        p_mm: reading.rain_daily_mm,
+      });
+      if (rainErr) return json({ ok: false, error: rainErr.message }, 500);
+    } else {
+      // Contador en 0: si quedó un registro de la estación para hoy (de antes del
+      // reinicio), se borra. Los registros manuales no se tocan.
+      let owner = userId;
+      if (!owner) {
+        const { data: def } = await supabase.from("profiles").select("id")
+          .order("is_default", { ascending: false, nullsFirst: false }).limit(1);
+        owner = def?.[0]?.id ?? null;
+      }
+      if (owner) {
+        await supabase.from("rain_entries").delete()
+          .eq("user_id", owner).eq("date", today).eq("source", "estacion");
+      }
+    }
   }
 
   // ?debug muestra qué grupos de datos manda la estación (sin claves).
