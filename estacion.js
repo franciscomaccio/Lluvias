@@ -624,6 +624,7 @@
 
   function select(key) {
     selected = key;
+    tcP = 0; tcHover = null;
     history.replaceState(null, '', key === 'temperatura' ? location.pathname + location.search : '#' + key);
     render();
   }
@@ -685,6 +686,8 @@
       const v = rainView(last);
       $('chart-title').textContent = 'Lluvia acumulada · ' + (v.mode === 'hoy' ? 'desde las 00:00' : v.mode === '24h' ? 'últimas 24 h' : 'desde ' + when(v.chartFrom));
       renderLine(m, rainCurve(v), 'acum');
+    } else if (m.key === 'temperatura') {
+      renderTemp(m);
     } else {
       $('chart-title').textContent = m.label + ' · últimas 24 h';
       renderLine(m);
@@ -704,6 +707,7 @@
   // Línea única de la métrica elegida, con mín/máx rotulados y tooltip.
   function renderLine(m, source, column) {
     const wrap = $('chart');
+    wrap.classList.remove('tc-on');
     const col = column || m.col;
     const pts = (source || readings).filter(r => isNum(r[col]));
     if (pts.length < 2) { wrap.innerHTML = ''; return; }
@@ -758,9 +762,290 @@
     svg.addEventListener('pointerleave', () => { xh.setAttribute('visibility', 'hidden'); tip.hidden = true; });
   }
 
+  // ---------- Temperatura: últimas 24 h ↔ próximas 24 h ----------
+  // Deslizando sobre el gráfico se corre hacia el pronóstico por hora (Open-Meteo, el mismo de la
+  // tarjeta Pronóstico extendido). Mantener apretado medio segundo y arrastrar muestra el marcador.
+  const DAY_MS = 864e5;
+  let om = null; // pronóstico por hora: { t: [ms], temp: [], prob: [] }
+  function setHourly(f) {
+    if (!f || !f.t || !f.temp) return;
+    const off = (f.offset || 0) * 1000;
+    om = { t: f.t.map(s => Date.parse(s + ':00Z') - off), temp: f.temp, prob: f.prob || [] };
+  }
+  async function loadHourly() {
+    // Al toque, lo que haya guardado la tarjeta de pronóstico (si es de esta estación y reciente).
+    if (!om) {
+      try {
+        const c = JSON.parse(localStorage.getItem('climaPronostico') || 'null');
+        if (c && c.fc && c.key === (STATION || '') && Date.now() - c.at < 3 * 3600e3) { setHourly(c.fc); render(); }
+      } catch (e) { /* nada */ }
+    }
+    try {
+      let q = client.from('stations').select('lat, lon');
+      q = STATION ? q.eq('id', STATION) : q.eq('builtin', true);
+      const { data } = await q.maybeSingle();
+      const lat = data && isNum(data.lat) ? +data.lat : LAT;
+      const lon = data && isNum(data.lon) ? +data.lon : LON;
+      const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon +
+        '&hourly=temperature_2m,precipitation_probability&forecast_days=3&timezone=auto');
+      if (!r.ok) throw new Error('forecast ' + r.status);
+      const j = await r.json();
+      setHourly({ t: j.hourly.time, temp: j.hourly.temperature_2m, prob: j.hourly.precipitation_probability, offset: j.utc_offset_seconds });
+      render();
+    } catch (e) { /* sin pronóstico: el gráfico queda como siempre */ }
+  }
+
+  let tc = null;      // { m, past: [{t, v}], fut: [{t, v, p, h}], t0, t1 }
+  let tcP = 0;        // 0 = últimas 24 h, 1 = próximas 24 h (valores intermedios mientras se mueve)
+  let tcHover = null; // instante marcado con el dedo
+  let tcAnim = 0, tcGesture = null;
+  const TC_W = 912, TC_H = 260, TC_PT = 44, TC_PB = 44;
+
+  function renderTemp(m) {
+    const past = readings.filter(r => isNum(r.temp_c)).map(r => ({ t: Date.parse(r.observed_at), v: Number(r.temp_c) }));
+    if (past.length < 2) { tc = null; renderLine(m); return; }
+    const t0 = past[0].t, t1 = past[past.length - 1].t;
+    const fut = [];
+    if (om) {
+      for (let i = 0; i < om.t.length; i++) {
+        const t = om.t[i];
+        if (!isNum(om.temp[i]) || t > t1 + DAY_MS + 3600e3) continue;
+        // El primer punto, en "Ahora", interpolado entre las dos horas que lo rodean.
+        if (t > t1 && !fut.length && i > 0 && isNum(om.temp[i - 1])) {
+          const f = (t1 - om.t[i - 1]) / (t - om.t[i - 1]);
+          fut.push({ t: t1, v: om.temp[i - 1] + (om.temp[i] - om.temp[i - 1]) * f, p: null, h: false });
+        }
+        if (t > t1) fut.push({ t, v: Number(om.temp[i]), p: isNum(om.prob[i]) ? Number(om.prob[i]) : null, h: true });
+      }
+    }
+    tc = { m, past, fut: fut.length >= 3 ? fut : [], t0, t1 };
+    if (!tc.fut.length) tcP = 0;
+    const wrap = $('chart');
+    if (!wrap.querySelector('svg.tc')) {
+      wrap.innerHTML = '<svg class="tc" viewBox="0 0 ' + TC_W + ' ' + TC_H + '" preserveAspectRatio="none" role="img"></svg>' +
+        '<div class="tip" hidden></div>' +
+        '<div class="chart-dots no-captura" hidden><button type="button" data-p="0" aria-label="Ver las últimas 24 horas"></button>' +
+        '<button type="button" data-p="1" aria-label="Ver el pronóstico de las próximas 24 horas"></button></div>';
+    }
+    wrap.classList.add('tc-on');
+    drawTemp();
+  }
+
+  function drawTemp() {
+    const wrap = $('chart');
+    const svg = wrap.querySelector('svg.tc');
+    if (!tc || !svg) return;
+    const { m, past, fut, t0, t1 } = tc;
+    const W = TC_W, H = TC_H;
+    const p = tcP, q = Math.min(1, Math.max(0, p));
+    const mix = (a, b) => a + (b - a) * q;
+    // Ventana visible: de [t0, t1] (lo registrado) a [t1, t1 + 24 h] (pronóstico).
+    const span = mix(t1 - t0, DAY_MS);
+    const ws = t0 + (t1 - t0) * p;
+    const x = (t) => (t - ws) / span * W;
+    const range = (vals) => {
+      let lo = Math.min(...vals), hi = Math.max(...vals);
+      if (hi - lo < 2) { const c = (hi + lo) / 2; lo = c - 1; hi = c + 1; }
+      return [lo, hi];
+    };
+    const A = range(past.map(d => d.v));
+    const B = fut.length ? range(fut.filter(d => d.t <= t1 + DAY_MS).map(d => d.v).concat(past[past.length - 1].v)) : A;
+    const lo = mix(A[0], B[0]), hi = mix(A[1], B[1]);
+    const y = (v) => TC_PT + (1 - (v - lo) / (hi - lo)) * (H - TC_PT - TC_PB);
+    const path = (arr) => arr.map((d, i) => (i ? 'L' : 'M') + x(d.t).toFixed(1) + ' ' + y(d.v).toFixed(1)).join(' ');
+    const areaOf = (arr, line) => line + ' L' + x(arr[arr.length - 1].t).toFixed(1) + ' ' + H + ' L' + x(arr[0].t).toFixed(1) + ' ' + H + ' Z';
+    const mono = 'font-family="IBM Plex Mono, monospace"';
+    const label = (d, above, color, opacity, extra) => {
+      const px = x(d.t), py = y(d.v);
+      if (opacity <= 0.01 || px < -30 || px > W + 30) return '';
+      const anchor = px < 60 ? 'start' : (px > W - 60 ? 'end' : 'middle');
+      return '<g opacity="' + opacity.toFixed(2) + '"><circle cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="8" fill="' + color + '" stroke="#0c1820" stroke-width="4"/>' +
+        '<text x="' + px.toFixed(1) + '" y="' + (above ? py - 20 : py + 40).toFixed(1) + '" text-anchor="' + anchor + '" fill="#f2f6f8" font-size="28" ' + mono + '>' + extra + '</text></g>';
+    };
+    const u = '°';
+    let s = '<defs><linearGradient id="tg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc4ec" stop-opacity=".28"/><stop offset="1" stop-color="#7cc4ec" stop-opacity="0"/></linearGradient>' +
+      '<linearGradient id="tgf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc94a" stop-opacity=".16"/><stop offset="1" stop-color="#ffc94a" stop-opacity="0"/></linearGradient>' +
+      '<clipPath id="tclip"><rect x="0" y="-60" width="' + W + '" height="' + (H + 120) + '"/></clipPath></defs>' +
+      '<line x1="0" y1="' + H + '" x2="' + W + '" y2="' + H + '" stroke="rgba(255,255,255,.12)" stroke-width="2"/>';
+    // Lo registrado.
+    const pl = path(past);
+    s += '<g clip-path="url(#tclip)"><path d="' + areaOf(past, pl) + '" fill="url(#tg)"/>' +
+      '<path d="' + pl + '" fill="none" stroke="#7cc4ec" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>';
+    // El pronóstico: probabilidad de lluvia abajo, línea amarilla con un punto por hora.
+    if (fut.length && p > 0.005) {
+      fut.forEach(d => {
+        if (!d.h || !(d.p >= 10) || d.t - t1 < 2.5 * 3600e3) return; // que no tape "Ahora"
+        const bw = W / 24 * 0.55, bh = d.p / 100 * 46;
+        s += '<rect x="' + (x(d.t) - bw / 2).toFixed(1) + '" y="' + (H - bh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="4" fill="rgba(124,196,236,' + (d.p >= 40 ? '.45' : '.22') + ')"/>';
+      });
+      const fl = path(fut);
+      s += '<path d="' + areaOf(fut, fl) + '" fill="url(#tgf)"/>' +
+        '<path d="' + fl + '" fill="none" stroke="#ffc94a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>';
+      fut.forEach(d => { if (d.h) s += '<circle cx="' + x(d.t).toFixed(1) + '" cy="' + y(d.v).toFixed(1) + '" r="5" fill="#ffc94a"/>'; });
+    }
+    s += '</g>';
+    // Rayita de "Ahora".
+    if (fut.length && p > 0.005) {
+      const nx = x(t1), op = Math.min(1, q * 3).toFixed(2);
+      s += '<g opacity="' + op + '"><line x1="' + nx.toFixed(1) + '" x2="' + nx.toFixed(1) + '" y1="6" y2="' + H + '" stroke="rgba(255,255,255,.45)" stroke-width="2" stroke-dasharray="6 8"/>' +
+        '<text x="' + (nx + 10).toFixed(1) + '" y="' + (H - 12) + '" fill="rgba(242,246,248,.7)" font-size="24" ' + mono + '>Ahora</text></g>';
+    }
+    // Máxima y mínima: de lo registrado y del pronóstico, cada una según qué parte se ve.
+    const ext = (arr) => {
+      let iMax = 0, iMin = 0;
+      arr.forEach((d, i) => { if (d.v > arr[iMax].v) iMax = i; if (d.v < arr[iMin].v) iMin = i; });
+      return [arr[iMax], arr[iMin]];
+    };
+    const [pMax, pMin] = ext(past);
+    const dec = m.dec;
+    s += label(pMax, true, '#7cc4ec', 1 - q, fmt(pMax.v, dec) + u);
+    if (pMin !== pMax && pMin.v !== pMax.v) s += label(pMin, false, '#7cc4ec', 1 - q, fmt(pMin.v, dec) + u);
+    if (fut.length) {
+      const hrs = fut.filter(d => d.h && d.t <= t1 + DAY_MS);
+      if (hrs.length) {
+        const [fMax, fMin] = ext(hrs);
+        const hh = (d) => ' <tspan font-size="22" fill="rgba(242,246,248,.6)">' + hourOf(d.t) + ' h</tspan>';
+        s += label(fMax, true, '#ffc94a', q, fmt(fMax.v) + u + hh(fMax));
+        if (fMin !== fMax && fMin.v !== fMax.v) s += label(fMin, false, '#ffc94a', q, fmt(fMin.v) + u + hh(fMin));
+      }
+    }
+    // Marcador.
+    const tip = wrap.querySelector('.tip');
+    const hv = tcHover && nearest(tcHover);
+    if (hv) {
+      const hx = x(hv.t);
+      s += '<line x1="' + hx.toFixed(1) + '" x2="' + hx.toFixed(1) + '" y1="0" y2="' + H + '" stroke="rgba(255,255,255,.4)" stroke-width="2"/>' +
+        '<circle cx="' + hx.toFixed(1) + '" cy="' + y(hv.v).toFixed(1) + '" r="7" fill="' + (hv.fc ? '#ffc94a' : '#7cc4ec') + '" stroke="#0c1820" stroke-width="3"/>';
+      tip.hidden = false;
+      tip.style.left = Math.min(100, Math.max(0, hx / W * 100)) + '%';
+      tip.textContent = hv.fc
+        ? hourOf(hv.t) + ' h · ' + fmt(hv.v) + u + (isNum(hv.p) ? ' · lluvia ' + hv.p + '%' : '')
+        : timeLabel(new Date(hv.t)) + ' · ' + fmt(hv.v, dec) + u;
+    } else tip.hidden = true;
+    svg.innerHTML = s;
+    const future = q > 0.5;
+    svg.setAttribute('aria-label', future
+      ? 'Pronóstico de temperatura de las próximas 24 horas'
+      : m.label + ' de las últimas 24 horas, entre ' + fmt(pMin.v, dec) + ' y ' + fmt(pMax.v, dec) + u);
+    const title = m.label + ' · ' + (future ? 'próximas 24 h' : 'últimas 24 h');
+    if ($('chart-title').textContent !== title) $('chart-title').textContent = title;
+    const dots = wrap.querySelector('.chart-dots');
+    dots.hidden = !fut.length;
+    dots.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', (i === 1) === future));
+
+    // Punto más cercano al instante marcado, entre lo registrado y las horas del pronóstico visibles.
+    function nearest(t) {
+      let best = null;
+      const consider = (d, isFc) => {
+        const px = x(d.t);
+        if (px < -1 || px > W + 1) return;
+        if (!best || Math.abs(d.t - t) < Math.abs(best.t - t)) best = { t: d.t, v: d.v, p: d.p, fc: isFc };
+      };
+      past.forEach(d => consider(d, false));
+      if (p > 0.005) fut.forEach(d => { if (d.h) consider(d, true); });
+      return best;
+    }
+  }
+  const hourOf = (t) => Number(new Date(t).toLocaleTimeString('es-AR', { timeZone: TZ, hour: '2-digit', hourCycle: 'h23' }).slice(0, 2));
+
+  // Instante (ms) bajo el dedo, según la ventana que se ve ahora.
+  function timeAt(clientX) {
+    const svg = $('chart').querySelector('svg.tc');
+    const r = svg.getBoundingClientRect();
+    const fx = Math.min(1, Math.max(0, (clientX - r.left) / r.width));
+    const q = Math.min(1, Math.max(0, tcP));
+    const span = (tc.t1 - tc.t0) + (DAY_MS - (tc.t1 - tc.t0)) * q;
+    return tc.t0 + (tc.t1 - tc.t0) * tcP + fx * span;
+  }
+  function scrubAt(clientX) { tcHover = timeAt(clientX); drawTemp(); }
+  function hideScrub() { if (tcHover != null) { tcHover = null; drawTemp(); } }
+
+  function animateTo(target) {
+    cancelAnimationFrame(tcAnim);
+    const from = tcP, d0 = performance.now();
+    const dur = Math.max(180, 420 * Math.abs(target - from));
+    const step = (now) => {
+      const k = Math.min(1, (now - d0) / dur);
+      const e = 1 - Math.pow(1 - k, 3); // sale rápido y frena suave
+      tcP = from + (target - from) * e;
+      drawTemp();
+      if (k < 1) tcAnim = requestAnimationFrame(step);
+    };
+    tcAnim = requestAnimationFrame(step);
+  }
+
+  (function chartGestures() {
+    const box = $('chart');
+    const active = () => tc && selected === 'temperatura' && box.querySelector('svg.tc');
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('.chart-dots button');
+      if (b && active()) { hideScrub(); animateTo(Number(b.dataset.p)); }
+    });
+    box.addEventListener('contextmenu', (e) => { if (active()) e.preventDefault(); });
+    box.addEventListener('pointerdown', (e) => {
+      if (!active() || e.button !== 0 || e.target.closest('.chart-dots')) return;
+      cancelAnimationFrame(tcAnim);
+      const g = tcGesture = { id: e.pointerId, x0: e.clientX, y0: e.clientY, p0: tcP, mode: 'wait', lx: e.clientX, lt: performance.now(), vx: 0, mouse: e.pointerType === 'mouse' };
+      g.timer = setTimeout(() => {
+        if (tcGesture !== g || g.mode !== 'wait') return;
+        g.mode = 'scrub';
+        try { box.setPointerCapture(g.id); } catch (err) { /* nada */ }
+        if (navigator.vibrate) navigator.vibrate(8);
+        scrubAt(g.lx);
+      }, 450);
+    });
+    box.addEventListener('pointermove', (e) => {
+      if (!active()) return;
+      const g = tcGesture;
+      if (!g) { if (e.pointerType === 'mouse') scrubAt(e.clientX); return; } // mouse sin apretar: marcador
+      if (e.pointerId !== g.id) return;
+      const now = performance.now(), dt = now - g.lt;
+      if (dt > 0) g.vx = 0.7 * ((e.clientX - g.lx) / dt) + 0.3 * g.vx;
+      g.lx = e.clientX; g.lt = now;
+      const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+      if (g.mode === 'wait') {
+        if (Math.hypot(dx, dy) < 10) return;
+        clearTimeout(g.timer);
+        if (Math.abs(dx) < Math.abs(dy)) { g.mode = 'none'; return; }
+        // Sin pronóstico, el arrastre muestra el marcador como siempre.
+        g.mode = tc.fut.length ? 'pan' : 'scrub';
+        try { box.setPointerCapture(g.id); } catch (err) { /* nada */ }
+        if (g.mode === 'pan') { tcHover = null; box.classList.add('moving'); }
+      }
+      if (g.mode === 'pan') {
+        const w = box.getBoundingClientRect().width;
+        let p = g.p0 - dx / w;
+        if (p < 0) p /= 4; else if (p > 1) p = 1 + (p - 1) / 4; // resistencia en los bordes
+        tcP = p;
+        drawTemp();
+      } else if (g.mode === 'scrub') scrubAt(e.clientX);
+    });
+    const end = (e, cancel) => {
+      const g = tcGesture;
+      if (!g || e.pointerId !== g.id) return;
+      tcGesture = null;
+      clearTimeout(g.timer);
+      box.classList.remove('moving');
+      if (g.mode === 'pan') {
+        const dx = e.clientX - g.x0;
+        let target = Math.round(Math.min(1, Math.max(0, g.p0)));
+        if (!cancel && (Math.abs(dx) > 40 || Math.abs(g.vx) > 0.3)) target = (Math.abs(g.vx) > 0.3 ? g.vx : dx) < 0 ? 1 : 0;
+        animateTo(target);
+      } else if (g.mode === 'scrub' && !g.mouse) hideScrub();
+    };
+    box.addEventListener('pointerup', (e) => end(e, false));
+    box.addEventListener('pointercancel', (e) => end(e, true));
+    box.addEventListener('pointerleave', (e) => { if (!tcGesture && e.pointerType === 'mouse' && active()) hideScrub(); });
+    // Mientras se usa el marcador, el dedo no mueve la página.
+    box.addEventListener('touchmove', (e) => {
+      if (tcGesture && (tcGesture.mode === 'scrub' || tcGesture.mode === 'pan') && e.cancelable) e.preventDefault();
+    }, { passive: false });
+  })();
+
   // Barras de lluvia por mes del año en curso (desde el histórico).
   function renderMonthBars() {
     const wrap = $('chart');
+    wrap.classList.remove('tc-on');
     if (!yearRain) { wrap.innerHTML = ''; return; }
     const W = 912, H = 260, PAD_T = 40, PAD_B = 36, GAP = 14;
     const max = Math.max(1, ...yearRain.byMonth);
@@ -841,6 +1126,8 @@
   loadLatest();
   loadYearRain();
   loadRainRows();
+  loadHourly();
+  setInterval(loadHourly, 30 * 60 * 1000);   // pronóstico por hora para el gráfico de temperatura
   setInterval(loadRainRows, 5 * 60 * 1000); // lluvia de 72 h para "última lluvia" y "desde"
   setInterval(render, 60 * 1000);           // refresca "hace cuánto"
   setInterval(loadLatest, 60 * 1000);       // lo último, por si se corta el tiempo real
