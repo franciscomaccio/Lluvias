@@ -3,7 +3,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.0';
+  const VERSION = '2.1';
   const VERSION_DATE = '11 de diciembre de 2026';
 
   const ALL_PAGES = [
@@ -24,7 +24,7 @@
   const GRUPOS = [
     { id: 'ahora', name: 'Ahora', ids: ['station', 'indoor', 'sky', 'smn'] },
     { id: 'pron', name: 'Pronóstico', ids: ['forecast', 'radar'] },
-    { id: 'lluvia', name: 'Lluvia', ids: ['weekly'], extra: [{ name: 'Historial', href: 'historial.html' }] },
+    { id: 'lluvia', name: 'Lluvia', ids: ['weekly'] },
     { id: 'agua', name: 'Agua y fuego', ids: ['dams', 'rivers', 'fires'] },
   ];
   const grupoDe = (id) => Math.max(0, GRUPOS.findIndex(g => g.ids.includes(id)));
@@ -74,9 +74,19 @@
   window.addEventListener('clima-tarjetas', () => { buildPages(); renderDots(); });
   stage.insertAdjacentElement('beforebegin', tabs);
   stage.insertAdjacentElement('beforebegin', subs);
-  // Con pestañas sobran los accesos de la izquierda de la barra (Estación, Historial, Ecowitt):
-  // Historial queda en Lluvia y el enlace a Ecowitt en el cuadro de info.
+  // Con pestañas sobra el acceso a la Estación de la barra (está en Ahora). Historial y Ecowitt
+  // quedan arriba como accesos generales, en todas las tarjetas.
   document.body.classList.add('con-pestanas');
+  const links = document.querySelector('.toolbar-links');
+  if (links && !links.querySelector('a[href*="ecowitt.net"]')) {
+    const eco = document.createElement('a');
+    eco.href = 'https://www.ecowitt.net/home/share?authorize=0CT38Y';
+    eco.className = 'tlink';
+    eco.target = '_blank';
+    eco.rel = 'noopener';
+    eco.textContent = 'Ecowitt ↗';
+    links.appendChild(eco);
+  }
   // Recuerda la última tarjeta vista de cada pestaña, para volver a ella.
   try { sessionStorage.setItem('climaTab' + grupoDe(PAGES[current].id), PAGES[current].id); } catch (e) {}
   tabs.addEventListener('click', (e) => {
@@ -241,7 +251,7 @@
     '<dl>' +
     '<dt>Desarrollo</dt><dd><a href="mailto:francisco.maccio@gmail.com">Francisco Macció</a></dd>' +
     '<dt>Clima</dt><dd>Datos relevados por mi estación meteorológica, ubicada en Malagueño, Córdoba, Argentina.</dd>' +
-    '<dt>Estación</dt><dd>Equipo y plataforma de datos de <a href="https://www.ecowitt.com/" target="_blank" rel="noopener">Ecowitt</a>. Las estaciones de otros usuarios son de sus propios equipos Ecowitt, cargadas por ellos. <a href="https://www.ecowitt.net/home/share?authorize=0CT38Y" target="_blank" rel="noopener">Ver mi estación en Ecowitt ↗</a></dd>' +
+    '<dt>Estación</dt><dd>Equipo y plataforma de datos de <a href="https://www.ecowitt.com/" target="_blank" rel="noopener">Ecowitt</a>. Las estaciones de otros usuarios son de sus propios equipos Ecowitt, cargadas por ellos.</dd>' +
     '<dt>Radar</dt><dd>Lluvia del radar del <a href="https://www.smn.gob.ar/" target="_blank" rel="noopener">SMN</a> publicada por <a href="https://www.rainviewer.com/" target="_blank" rel="noopener">RainViewer</a>. Nubes del satélite GOES-19 (<a href="https://www.earthdata.nasa.gov/gibs" target="_blank" rel="noopener">NASA GIBS</a>). El granizo es una estimación propia con el radar y el pronóstico de Open-Meteo, no un dato medido.</dd>' +
     '<dt>Alertas</dt><dd>Alertas oficiales del Sistema de Alerta Temprana del <a href="https://www.smn.gob.ar/alertas" target="_blank" rel="noopener">SMN</a>, tomadas de su feed público CAP (CC BY 4.0) cada 10 minutos.</dd>' +
     '<dt>Diques</dt><dd>Niveles obtenidos de <a href="https://www.diquesdecordoba.com.ar/" target="_blank" rel="noopener">diquesdecordoba.com.ar</a> (APRHI Córdoba).</dd>' +
