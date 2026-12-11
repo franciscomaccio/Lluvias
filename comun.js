@@ -3,22 +3,31 @@
 (() => {
   'use strict';
 
-  const VERSION = '1.32';
-  const VERSION_DATE = '9 de diciembre de 2026';
+  const VERSION = '2.0';
+  const VERSION_DATE = '11 de diciembre de 2026';
 
   const ALL_PAGES = [
     { id: 'station', href: './', name: 'Estación' },
     // Privadas: solo aparecen para los usuarios habilitados (ver privado.js).
     { id: 'indoor', href: 'adentro.html', name: 'Adentro', card: 'indoor', privado: true },
-    { id: 'forecast', href: 'extendido.html', name: 'Pronóstico extendido', card: 'fcst' },
+    { id: 'forecast', href: 'extendido.html', name: 'Pronóstico extendido', corto: 'Extendido', card: 'fcst' },
     { id: 'weekly', href: 'semanal.html', name: 'Semana', card: 'week' },
-    { id: 'sky', href: 'cielo.html', name: 'Sol, luna y aire', card: 'sky' },
-    { id: 'smn', href: 'alertas.html', name: 'Alertas SMN', card: 'smn' },
+    { id: 'sky', href: 'cielo.html', name: 'Sol, luna y aire', corto: 'Sol y luna', card: 'sky' },
+    { id: 'smn', href: 'alertas.html', name: 'Alertas SMN', corto: 'Alertas', card: 'smn' },
     { id: 'radar', href: 'radar.html', name: 'Radar', card: 'radar', privado: true }, // en prueba
     { id: 'dams', href: 'diques.html', name: 'Diques', card: 'dams' },
     { id: 'rivers', href: 'rios.html', name: 'Ríos', card: 'rivers' },
     { id: 'fires', href: 'incendios.html', name: 'Incendios', card: 'fires' },
   ];
+  // Las tarjetas se agrupan en 4 pestañas. Dentro de cada una se respeta el orden elegido en
+  // Configuración. Las Alertas SMN no ocupan lugar: aparecen como franja arriba solo si hay aviso.
+  const GRUPOS = [
+    { id: 'ahora', name: 'Ahora', ids: ['station', 'indoor', 'sky', 'smn'] },
+    { id: 'pron', name: 'Pronóstico', ids: ['forecast', 'radar'] },
+    { id: 'lluvia', name: 'Lluvia', ids: ['weekly'], extra: [{ name: 'Historial', href: 'historial.html' }] },
+    { id: 'agua', name: 'Agua y fuego', ids: ['dams', 'rivers', 'fires'] },
+  ];
+  const grupoDe = (id) => Math.max(0, GRUPOS.findIndex(g => g.ids.includes(id)));
   // Configuración (configuracion.js) muestra esta lista para ordenar y ocultar tarjetas.
   window.ClimaTarjetas = { todas: () => ALL_PAGES.slice() };
   const canSeePrivate = () => !!(window.ClimaPrivado && window.ClimaPrivado.allowed());
@@ -28,7 +37,8 @@
   function buildPages() {
     // Orden y tarjetas ocultas que eligió el usuario (la que está abierta siempre queda).
     const base = window.ClimaAjustes ? window.ClimaAjustes.aplicar(ALL_PAGES, onPage) : ALL_PAGES;
-    PAGES = base.filter(p => !p.privado || canSeePrivate() || onPage(p));
+    PAGES = base.filter(p => (!p.privado || canSeePrivate() || onPage(p)) && (p.id !== 'smn' || onPage(p)))
+      .map((p, i) => ({ p, i })).sort((a, b) => (grupoDe(a.p.id) - grupoDe(b.p.id)) || (a.i - b.i)).map(x => x.p);
     const found = PAGES.findIndex(onPage);
     current = found < 0 ? 0 : found;
   }
@@ -36,24 +46,87 @@
   const stage = document.getElementById('stage');
   if (!stage) return;
 
-  // ---------- Puntitos de página ----------
-  const dots = document.createElement('nav');
-  dots.className = 'pager';
-  dots.setAttribute('aria-label', 'Tarjetas');
+  // ---------- Pestañas (Ahora, Pronóstico, Lluvia, Agua y fuego) ----------
+  const tabs = document.createElement('nav');
+  tabs.className = 'tabs';
+  tabs.setAttribute('aria-label', 'Secciones');
+  const subs = document.createElement('nav');
+  subs.className = 'subtabs';
+  subs.setAttribute('aria-label', 'Tarjetas de la sección');
   function renderDots() {
-    dots.innerHTML = PAGES.map((p, i) =>
-      '<button type="button" class="pager-dot' + (i === current ? ' on' : '') + '" data-i="' + i + '" aria-label="' + p.name + '"' +
-      (i === current ? ' aria-current="page"' : '') + '></button>').join('');
+    const g = grupoDe(PAGES[current].id);
+    const visibles = GRUPOS.map((gr, gi) => ({ gr, gi, pages: PAGES.map((p, i) => ({ p, i })).filter(x => grupoDe(x.p.id) === gi) }))
+      .filter(x => x.pages.length || x.gr.extra);
+    tabs.innerHTML = visibles.map(x =>
+      '<button type="button" class="tab' + (x.gi === g ? ' on' : '') + '" data-g="' + x.gi + '"' +
+      (x.gi === g ? ' aria-current="page"' : '') + '>' + x.gr.name + '</button>').join('');
+    const mine = visibles.find(x => x.gi === g);
+    const items = (mine ? mine.pages : []).map(x =>
+      '<button type="button" class="sub' + (x.i === current ? ' on' : '') + '" data-i="' + x.i + '"' +
+      (x.i === current ? ' aria-current="page"' : '') + '>' + (x.p.corto || x.p.name) + '</button>')
+      .concat((GRUPOS[g].extra || []).map(e => '<a class="sub" href="' + e.href + '">' + e.name + '</a>'));
+    subs.innerHTML = items.length > 1 ? items.join('') : '';
+    subs.hidden = items.length < 2;
   }
   renderDots();
   // Si cambia la sesión (entrar o salir), se rearma la lista.
   window.addEventListener('clima-privado', () => { buildPages(); renderDots(); });
   window.addEventListener('clima-tarjetas', () => { buildPages(); renderDots(); });
-  stage.insertAdjacentElement('afterend', dots);
-  dots.addEventListener('click', (e) => {
-    const b = e.target.closest('.pager-dot');
+  stage.insertAdjacentElement('beforebegin', tabs);
+  stage.insertAdjacentElement('beforebegin', subs);
+  // Con pestañas sobran los accesos de la izquierda de la barra (Estación, Historial, Ecowitt):
+  // Historial queda en Lluvia y el enlace a Ecowitt en el cuadro de info.
+  document.body.classList.add('con-pestanas');
+  // Recuerda la última tarjeta vista de cada pestaña, para volver a ella.
+  try { sessionStorage.setItem('climaTab' + grupoDe(PAGES[current].id), PAGES[current].id); } catch (e) {}
+  tabs.addEventListener('click', (e) => {
+    const b = e.target.closest('.tab');
+    if (!b) return;
+    const gi = +b.dataset.g;
+    if (gi === grupoDe(PAGES[current].id)) return;
+    let last = null;
+    try { last = sessionStorage.getItem('climaTab' + gi); } catch (er) {}
+    let i = PAGES.findIndex(p => p.id === last);
+    if (i < 0) i = PAGES.findIndex(p => grupoDe(p.id) === gi);
+    if (i >= 0) go(i);
+    else if (GRUPOS[gi].extra) location.href = GRUPOS[gi].extra[0].href;
+  });
+  subs.addEventListener('click', (e) => {
+    const b = e.target.closest('button.sub');
     if (b && +b.dataset.i !== current) go(+b.dataset.i);
   });
+
+  // ---------- Franja de alertas del SMN (solo si hay aviso para Tejas) ----------
+  const strip = document.createElement('a');
+  strip.className = 'alerta-strip';
+  strip.href = 'alertas.html';
+  strip.hidden = true;
+  subs.insertAdjacentElement('afterend', strip);
+  const NIVEL = { rojo: [3, 'roja', '#e5483b'], naranja: [2, 'naranja', '#f28a3c'], amarillo: [1, 'amarilla', '#f5c542'] };
+  const esc = (t) => String(t || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  function mostrarAlertas(lista) {
+    const now = Date.now();
+    const vig = (lista || []).filter(a => !a.expires || Date.parse(a.expires) > now);
+    if (!vig.length || PAGES[current].id === 'smn') { strip.hidden = true; return; }
+    const top = vig.reduce((m, a) => ((NIVEL[a.level] || [0])[0] > (NIVEL[m.level] || [0])[0] ? a : m), vig[0]);
+    const n = NIVEL[top.level] || [0, '', '#8fb3c9'];
+    const eventos = [...new Set(vig.map(a => String(a.event || '').toLowerCase()))].join(', ');
+    strip.style.setProperty('--nivel', n[2]);
+    strip.innerHTML = '<span class="as-dot"></span><span class="as-text">' + (n[1] ? 'Alerta ' + n[1] : 'Aviso') +
+      ' por ' + esc(eventos) + '</span><span class="as-more">ver ›</span>';
+    strip.hidden = false;
+  }
+  if (typeof SUPABASE_URL !== 'undefined' && typeof SUPABASE_ANON_KEY !== 'undefined') {
+    let cache = null;
+    try { cache = JSON.parse(sessionStorage.getItem('climaAlertasSMN')); } catch (e) {}
+    if (cache && Date.now() - cache.t < 5 * 60e3) mostrarAlertas(cache.a);
+    else fetch(SUPABASE_URL + '/rest/v1/smn_alerts?select=event,level,expires&local=is.true', {
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + SUPABASE_ANON_KEY },
+    }).then(r => r.ok ? r.json() : Promise.reject()).then(a => {
+      try { sessionStorage.setItem('climaAlertasSMN', JSON.stringify({ t: Date.now(), a })); } catch (e) {}
+      mostrarAlertas(a);
+    }).catch(() => {});
+  }
 
   // ---------- Navegación con animación ----------
   function go(i, fromDrag) {
@@ -168,7 +241,7 @@
     '<dl>' +
     '<dt>Desarrollo</dt><dd><a href="mailto:francisco.maccio@gmail.com">Francisco Macció</a></dd>' +
     '<dt>Clima</dt><dd>Datos relevados por mi estación meteorológica, ubicada en Malagueño, Córdoba, Argentina.</dd>' +
-    '<dt>Estación</dt><dd>Equipo y plataforma de datos de <a href="https://www.ecowitt.com/" target="_blank" rel="noopener">Ecowitt</a>. Las estaciones de otros usuarios son de sus propios equipos Ecowitt, cargadas por ellos.</dd>' +
+    '<dt>Estación</dt><dd>Equipo y plataforma de datos de <a href="https://www.ecowitt.com/" target="_blank" rel="noopener">Ecowitt</a>. Las estaciones de otros usuarios son de sus propios equipos Ecowitt, cargadas por ellos. <a href="https://www.ecowitt.net/home/share?authorize=0CT38Y" target="_blank" rel="noopener">Ver mi estación en Ecowitt ↗</a></dd>' +
     '<dt>Radar</dt><dd>Lluvia del radar del <a href="https://www.smn.gob.ar/" target="_blank" rel="noopener">SMN</a> publicada por <a href="https://www.rainviewer.com/" target="_blank" rel="noopener">RainViewer</a>. Nubes del satélite GOES-19 (<a href="https://www.earthdata.nasa.gov/gibs" target="_blank" rel="noopener">NASA GIBS</a>). El granizo es una estimación propia con el radar y el pronóstico de Open-Meteo, no un dato medido.</dd>' +
     '<dt>Alertas</dt><dd>Alertas oficiales del Sistema de Alerta Temprana del <a href="https://www.smn.gob.ar/alertas" target="_blank" rel="noopener">SMN</a>, tomadas de su feed público CAP (CC BY 4.0) cada 10 minutos.</dd>' +
     '<dt>Diques</dt><dd>Niveles obtenidos de <a href="https://www.diquesdecordoba.com.ar/" target="_blank" rel="noopener">diquesdecordoba.com.ar</a> (APRHI Córdoba).</dd>' +
