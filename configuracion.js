@@ -102,7 +102,7 @@
     '<section class="cfg-sec" id="cfg-stats" hidden></section>' +
     '<section class="cfg-sec">' +
       '<h3>Tarjetas</h3>' +
-      '<p class="cfg-hint">Prendé o apagá las que querés ver. Para cambiar el orden, arrastrá desde las rayitas o usá las flechas.</p>' +
+      '<p class="cfg-hint">Prendé o apagá las que querés ver. Para cambiar el orden, arrastrá desde las rayitas o usá las flechas. Las pestañas siguen ese orden: cada una aparece donde está su primera tarjeta.</p>' +
       '<ol class="cfg-list" id="cfg-list"></ol>' +
       '<div class="cfg-foot"><span class="cfg-note" id="cfg-note"></span><button type="button" class="cfg-link" id="cfg-reset">Restablecer</button></div>' +
     '</section>';
@@ -139,7 +139,8 @@
       const on = fija || !p.ocultas.includes(t.id);
       return '<li class="cfg-row' + (on ? '' : ' off') + '" data-id="' + esc(t.id) + '">' +
         '<span class="cfg-grip' + (fija ? ' fija' : '') + '" aria-hidden="true"></span>' +
-        '<span class="cfg-name">' + esc(t.name) + (fija ? '<small>Inicio · siempre primera</small>' : (t.privado ? '<small>Privada</small>' : '')) + '</span>' +
+        '<span class="cfg-name">' + esc(t.name) + (fija ? '<small>Inicio · siempre primera</small>' :
+          '<small>' + esc(t.id === 'smn' ? 'Franja arriba si hay alerta' : 'Pestaña ' + (t.pestana || '')) + (t.privado ? ' · privada' : '') + '</small>') + '</span>' +
         (fija ? '' :
           '<button type="button" class="cfg-arrow" data-mv="-1" aria-label="Subir ' + esc(t.name) + '"' + (i <= 1 ? ' disabled' : '') + '>↑</button>' +
           '<button type="button" class="cfg-arrow" data-mv="1" aria-label="Bajar ' + esc(t.name) + '"' + (i === lista.length - 1 ? ' disabled' : '') + '>↓</button>') +
