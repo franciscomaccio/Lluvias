@@ -3,7 +3,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.1';
+  const VERSION = '2.2';
   const VERSION_DATE = '11 de diciembre de 2026';
 
   const ALL_PAGES = [
@@ -29,16 +29,22 @@
   ];
   const grupoDe = (id) => Math.max(0, GRUPOS.findIndex(g => g.ids.includes(id)));
   // Configuración (configuracion.js) muestra esta lista para ordenar y ocultar tarjetas.
-  window.ClimaTarjetas = { todas: () => ALL_PAGES.slice() };
+  window.ClimaTarjetas = { todas: () => ALL_PAGES.map(p => Object.assign({ pestana: GRUPOS[grupoDe(p.id)].name }, p)) };
   const canSeePrivate = () => !!(window.ClimaPrivado && window.ClimaPrivado.allowed());
   // Cloudflare sirve diques.html como /diques, así que se mira la tarjeta y no la URL.
   const onPage = (p) => p.card && document.querySelector('.card.' + p.card);
-  let PAGES, current;
+  let PAGES, current, ordenGrupos = [];
   function buildPages() {
     // Orden y tarjetas ocultas que eligió el usuario (la que está abierta siempre queda).
     const base = window.ClimaAjustes ? window.ClimaAjustes.aplicar(ALL_PAGES, onPage) : ALL_PAGES;
-    PAGES = base.filter(p => (!p.privado || canSeePrivate() || onPage(p)) && (p.id !== 'smn' || onPage(p)))
-      .map((p, i) => ({ p, i })).sort((a, b) => (grupoDe(a.p.id) - grupoDe(b.p.id)) || (a.i - b.i)).map(x => x.p);
+    const vistas = base.filter(p => (!p.privado || canSeePrivate() || onPage(p)) && (p.id !== 'smn' || onPage(p)));
+    // Las pestañas siguen el orden de Configuración: cada una va donde está su primera tarjeta,
+    // y dentro de la pestaña las tarjetas quedan en el orden elegido.
+    const lugar = {};
+    vistas.forEach((p, i) => { const g = grupoDe(p.id); if (!(g in lugar)) lugar[g] = i; });
+    ordenGrupos = GRUPOS.map((g, gi) => gi).sort((a, b) => ((a in lugar ? lugar[a] : 99 + a) - (b in lugar ? lugar[b] : 99 + b)));
+    PAGES = vistas.map((p, i) => ({ p, i }))
+      .sort((a, b) => (lugar[grupoDe(a.p.id)] - lugar[grupoDe(b.p.id)]) || (a.i - b.i)).map(x => x.p);
     const found = PAGES.findIndex(onPage);
     current = found < 0 ? 0 : found;
   }
@@ -55,7 +61,7 @@
   subs.setAttribute('aria-label', 'Tarjetas de la sección');
   function renderDots() {
     const g = grupoDe(PAGES[current].id);
-    const visibles = GRUPOS.map((gr, gi) => ({ gr, gi, pages: PAGES.map((p, i) => ({ p, i })).filter(x => grupoDe(x.p.id) === gi) }))
+    const visibles = ordenGrupos.map(gi => ({ gr: GRUPOS[gi], gi, pages: PAGES.map((p, i) => ({ p, i })).filter(x => grupoDe(x.p.id) === gi) }))
       .filter(x => x.pages.length || x.gr.extra);
     tabs.innerHTML = visibles.map(x =>
       '<button type="button" class="tab' + (x.gi === g ? ' on' : '') + '" data-g="' + x.gi + '"' +
@@ -117,7 +123,9 @@
   function mostrarAlertas(lista) {
     const now = Date.now();
     const vig = (lista || []).filter(a => !a.expires || Date.parse(a.expires) > now);
-    if (!vig.length || PAGES[current].id === 'smn') { strip.hidden = true; return; }
+    // Si ocultó las Alertas SMN en Configuración, tampoco se muestra la franja.
+    const oculta = window.ClimaAjustes && window.ClimaAjustes.leer().ocultas.includes('smn');
+    if (!vig.length || oculta || PAGES[current].id === 'smn') { strip.hidden = true; return; }
     const top = vig.reduce((m, a) => ((NIVEL[a.level] || [0])[0] > (NIVEL[m.level] || [0])[0] ? a : m), vig[0]);
     const n = NIVEL[top.level] || [0, '', '#8fb3c9'];
     const eventos = [...new Set(vig.map(a => String(a.event || '').toLowerCase()))].join(', ');
