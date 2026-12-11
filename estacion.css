@@ -170,6 +170,8 @@ a.sub::after { content: ' ›'; }
 .as-text { flex: 1; }
 .as-text::first-letter { text-transform: uppercase; }
 .as-more { color: var(--ink-soft); font-size: 13px; }
+body.con-pestanas .toolbar-links { display: none; }
+body.con-pestanas .toolbar { justify-content: flex-end; }
 body.story .tabs, body.story .subtabs, body.story .alerta-strip { display: none; }
 
 /* ---------- Botón y cuadro de info ---------- */
