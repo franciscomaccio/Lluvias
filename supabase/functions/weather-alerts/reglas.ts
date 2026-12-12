@@ -285,7 +285,9 @@ export function evaluate(
 
 // ---------- Alertas oficiales del SMN ----------
 // Filas de smn_alerts (las carga smn-alerts-sync). Se avisa una vez por alerta y nivel
-// (si sube de amarilla a naranja, se vuelve a avisar). De noche solo naranja y roja;
+// (si sube de amarilla a naranja, se vuelve a avisar). El SMN repite la misma alerta con
+// ids distintos (en varios archivos del feed, y la vuelve a emitir cada tanto sin cambios),
+// así que también se recuerda por fenómeno + nivel + vencimiento. De noche solo naranja y roja;
 // una amarilla nocturna se avisa a la mañana si sigue vigente.
 export interface SmnAlert {
   id: string;
@@ -308,6 +310,26 @@ function whenLabel(iso: string, now: number): string {
   return day + " a las " + (hm.endsWith(":00") ? String(Number(hm.slice(0, 2))) : hm) + " h";
 }
 
+// Vencimiento redondeado al minuto (el SMN a veces cambia los segundos).
+function minuteKey(iso: string): string {
+  const t = Date.parse(iso);
+  return Number.isFinite(t) ? new Date(Math.round(t / 60e3) * 60e3).toISOString().slice(0, 16) : iso;
+}
+// Por las dudas: entidades HTML que hayan quedado sin decodificar (&#xE1; -> á).
+function unescapeHtml(s: string): string {
+  const named: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+  for (let i = 0; i < 3; i++) {
+    const next = s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
+      if (e[0] !== "#") return named[e.toLowerCase()] ?? m;
+      const n = /^#x/i.test(e) ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+      return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m;
+    });
+    if (next === s) break;
+    s = next;
+  }
+  return s;
+}
+
 export function evaluateSmn(rows: SmnAlert[], prev: State, now: number): { alerts: Alert[]; state: State } {
   const st: State = JSON.parse(JSON.stringify(prev || {}));
   const sent = st.smnSent ?? {};
@@ -317,15 +339,17 @@ export function evaluateSmn(rows: SmnAlert[], prev: State, now: number): { alert
     if (!a.local) continue;
     if (a.expires && Date.parse(a.expires) <= now) continue;
     const key = a.id + "|" + (a.level ?? "");
-    if (sent[key]) continue;
+    const same = "smn|" + a.event.toLowerCase() + "|" + (a.level ?? "") + "|" + (a.expires ? minuteKey(a.expires) : "");
+    if (sent[key] || sent[same]) { sent[key] ??= sent[same]; sent[same] ??= sent[key]; continue; }
     const serious = a.level === "naranja" || a.level === "rojo";
     if (night && !serious) continue;
     sent[key] = now;
+    sent[same] = now;
     const started = !a.onset || Date.parse(a.onset) <= now;
     const span = a.expires
       ? (started ? "Vigente hasta " + whenLabel(a.expires, now) : "Desde " + whenLabel(a.onset!, now) + " hasta " + whenLabel(a.expires, now))
       : (started ? "Vigente ahora" : "Desde " + whenLabel(a.onset!, now));
-    let detail = (a.description || a.headline || "").replace(/\s+/g, " ").trim();
+    let detail = unescapeHtml(a.description || a.headline || "").replace(/\s+/g, " ").trim();
     if (detail.length > 140) detail = detail.slice(0, 137).replace(/\s+\S*$/, "") + "…";
     alerts.push({
       kind: "smn",
