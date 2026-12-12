@@ -3,7 +3,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.3';
+  const VERSION = '2.4';
   const VERSION_DATE = '12 de diciembre de 2026';
 
   const ALL_PAGES = [
@@ -180,7 +180,10 @@
   strip.className = 'alerta-strip';
   strip.href = 'alertas.html';
   strip.hidden = true;
-  subs.insertAdjacentElement('afterend', strip);
+  // Flota dentro de la tarjeta, en el margen de arriba: no ocupa altura ni mueve la tarjeta.
+  // Va en el escenario y no en la tarjeta, así no sale en la imagen que se comparte.
+  strip.classList.add('flotante');
+  stage.appendChild(strip);
   const NIVEL = { rojo: [3, 'roja', '#e5483b'], naranja: [2, 'naranja', '#f28a3c'], amarillo: [1, 'amarilla', '#f5c542'] };
   const esc = (t) => String(t || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   function mostrarAlertas(lista) {
