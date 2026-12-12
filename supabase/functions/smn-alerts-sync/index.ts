@@ -54,7 +54,7 @@ Deno.serve(async (req: Request) => {
       const res = await fetch(it.link, { headers: UA });
       const xml = await res.text();
       if (!res.ok) { report.push({ link: it.link, error: `HTTP ${res.status}` }); continue; }
-      const parsed = parseCap(xml, it.link, it.guid || it.title);
+      const parsed = parseCap(xml, it.link, it.guid || it.title || "");
       report.push(debug ? { item: it, parsed, xml: xml.slice(0, 3000) } : { link: it.link, n: parsed.length });
       rows.push(...parsed);
     } catch (e) {
@@ -62,19 +62,21 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  // Un mismo aviso puede venir repetido (varias zonas): se juntan por id.
-  const byId = new Map<string, Row>();
+  // Un mismo aviso puede venir repetido: varias zonas con el mismo id, y además el SMN
+  // publica la misma alerta en varios archivos del feed (Llanura, Patagonia, Cordillera...)
+  // con ids distintos. Se juntan las que son iguales: mismo fenómeno, nivel, vencimiento y
+  // texto, con inicio a menos de 30 minutos.
+  const merged: Row[] = [];
   for (const r of rows) {
-    const prev = byId.get(r.id);
-    if (!prev) byId.set(r.id, r);
-    else {
-      prev.local ||= r.local;
-      if (!prev.areas.includes(r.areas)) prev.areas += "; " + r.areas;
-      prev.polygons.push(...r.polygons);
-    }
+    const prev = merged.find((m) => m.id === r.id || sameAlert(m, r));
+    if (!prev) { merged.push(r); continue; }
+    prev.local ||= r.local;
+    for (const a of r.areas.split("; ")) if (a && !prev.areas.split("; ").includes(a)) prev.areas = prev.areas ? prev.areas + "; " + a : a;
+    const have = new Set(prev.polygons.map((p) => JSON.stringify(p)));
+    for (const p of r.polygons) if (!have.has(JSON.stringify(p))) { prev.polygons.push(p); have.add(JSON.stringify(p)); }
   }
   const now = Date.now();
-  const current = [...byId.values()].filter((r) => !r.expires || Date.parse(r.expires) > now);
+  const current = merged.filter((r) => !r.expires || Date.parse(r.expires) > now);
 
   if (debug) return json({ ok: true, items: items.length, guardaria: current, report, feed: feed.slice(0, 3000) });
 
@@ -87,6 +89,14 @@ Deno.serve(async (req: Request) => {
   await status(true, null, current.length);
   return json({ ok: true, items: items.length, cordoba: current.length, report });
 });
+
+function sameAlert(a: Row, b: Row): boolean {
+  const near = (x: string | null, y: string | null, ms: number) =>
+    x === y || (!!x && !!y && Math.abs(Date.parse(x) - Date.parse(y)) <= ms);
+  return a.event.toLowerCase() === b.event.toLowerCase() && a.level === b.level &&
+    near(a.expires, b.expires, 60e3) && near(a.onset, b.onset, 30 * 60e3) &&
+    (a.description || "") === (b.description || "") && (a.instruction || "") === (b.instruction || "");
+}
 
 // ---------- CAP ----------
 function parseCap(xml: string, link: string, fallbackId: string): Row[] {
@@ -114,7 +124,7 @@ function parseCap(xml: string, link: string, fallbackId: string): Row[] {
     const all = [event, text(info, "headline"), JSON.stringify(params)].join(" ");
     out.push({
       id: `${id0}#${n}`,
-      event: clean(event),
+      event: clean(event) ?? event,
       level: level(all, text(info, "severity")),
       severity: text(info, "severity"),
       urgency: text(info, "urgency"),
@@ -179,10 +189,32 @@ function text(xml: string, tag: string): string | null {
   const b = blocks(xml, tag);
   return b.length ? decode(b[0]).trim() : null;
 }
+// El SMN a veces manda las entidades escapadas dos veces (&amp;#xE1;) y en hexadecimal
+// (&#xE1;): se decodifica hasta que no cambie más.
+const NAMED: Record<string, string> = {
+  lt: "<", gt: ">", quot: '"', apos: "'", amp: "&", nbsp: " ",
+  aacute: "á", eacute: "é", iacute: "í", oacute: "ó", uacute: "ú", ntilde: "ñ", uuml: "ü",
+  Aacute: "Á", Eacute: "É", Iacute: "Í", Oacute: "Ó", Uacute: "Ú", Ntilde: "Ñ", Uuml: "Ü",
+  ordm: "º", ordf: "ª", deg: "°", iquest: "¿", iexcl: "¡", laquo: "«", raquo: "»",
+  ndash: "–", mdash: "—", hellip: "…", lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”",
+};
+function entities(s: string): string {
+  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
+    if (e[0] === "#") {
+      const n = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+      return Number.isFinite(n) && n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m;
+    }
+    return NAMED[e] ?? NAMED[e.toLowerCase()] ?? m;
+  });
+}
 function decode(s: string): string {
-  return s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&amp;/g, "&");
+  let out = s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1");
+  for (let i = 0; i < 3; i++) {
+    const next = entities(out);
+    if (next === out) break;
+    out = next;
+  }
+  return out;
 }
 function clean(s: string | null): string | null {
   if (!s) return s;
