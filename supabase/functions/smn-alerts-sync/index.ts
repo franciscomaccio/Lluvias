@@ -12,7 +12,12 @@ const FEED = "https://ssl.smn.gob.ar/CAP/AR.php";
 const HOME = { lat: -31.438, lon: -64.312 };
 // Rectángulo de la provincia de Córdoba (con un poco de margen).
 const CBA = { latMin: -35.1, latMax: -29.4, lonMin: -65.9, lonMax: -61.7 };
-const UA = { "User-Agent": "Mozilla/5.0 (compatible; climatejas/1.0; +https://climatejas.pages.dev)" };
+// Sin "Mozilla" en el User-Agent: desde dic-2026 el SMN a veces devuelve una página HTML
+// (para navegadores) en lugar del RSS. Se pide XML explícitamente.
+const UA = {
+  "User-Agent": "climatejas/1.1 (+https://climatejas.pages.dev)",
+  "Accept": "application/rss+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.1",
+};
 
 type Area = { desc: string; polygons: [number, number][][] };
 type Row = {
@@ -33,18 +38,26 @@ Deno.serve(async (req: Request) => {
   };
 
   let feed: string;
+  let items: { title: string | null; link: string | null; guid: string | null; pubDate: string | null }[];
   try {
     const res = await fetch(FEED, { headers: UA });
     feed = await res.text();
-    if (!res.ok || !/<rss/i.test(feed)) throw new Error(`feed HTTP ${res.status}: ${feed.slice(0, 200)}`);
+    if (!res.ok) throw new Error(`feed HTTP ${res.status}: ${feed.slice(0, 200)}`);
+    if (/<rss/i.test(feed)) {
+      items = blocks(feed, "item").map((it) => ({
+        title: text(it, "title"), link: text(it, "link"), guid: text(it, "guid"), pubDate: text(it, "pubDate"),
+      }));
+    } else {
+      // Página HTML: se sacan de ahí los enlaces a los XML CAP.
+      const links = [...new Set([...feed.matchAll(/href\s*=\s*["']([^"']+\.xml)["']/gi)]
+        .map((m) => new URL(decode(m[1]), FEED).href))];
+      if (!links.length) throw new Error(`feed sin RSS ni enlaces XML: ${feed.slice(0, 200)}`);
+      items = links.map((link) => ({ title: null, link, guid: null, pubDate: null }));
+    }
   } catch (e) {
     await status(false, String(e));
     return json({ ok: false, error: String(e) }, 502);
   }
-
-  const items = blocks(feed, "item").map((it) => ({
-    title: text(it, "title"), link: text(it, "link"), guid: text(it, "guid"), pubDate: text(it, "pubDate"),
-  }));
 
   const rows: Row[] = [];
   const report: unknown[] = [];
