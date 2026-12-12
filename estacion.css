@@ -447,3 +447,52 @@ dialog.info .st-datos dt { text-transform: none; letter-spacing: 0; font-size: 1
 .st-cuerpo { margin-top: 10px; }
 .st-cuerpo[hidden] { display: none; }
 body.story .chart-dots { display: none; }
+
+/* ---------- Menú compacto (v2.3): pestañas abajo, barra finita arriba con "⋯" ---------- */
+body.con-pestanas .wrap { padding-top: 8px; gap: 10px; padding-bottom: calc(78px + env(safe-area-inset-bottom)); }
+body.story.con-pestanas .wrap { padding: 0; }
+/* Barra de arriba: queda pegada arriba, se esconde al bajar y vuelve al subir (comun.js). */
+body.con-pestanas .toolbar { position: sticky; top: 0; z-index: 30; padding: 6px 0; margin: -6px 0 -4px;
+  transition: transform .25s ease; }
+body.con-pestanas .toolbar::before { content: ''; position: absolute; top: 0; bottom: 0; left: calc(50% - 50vw); width: 100vw;
+  background: var(--bg); z-index: -1; }
+body.con-pestanas { overflow-x: clip; }
+body.con-pestanas .toolbar.oculta { transform: translateY(-120%); }
+.toolbar-actions { position: relative; }
+.mas-btn { position: relative; }
+.mas-btn[hidden] { display: none; }
+.mas-btn.aviso::before { content: ''; position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--live); box-shadow: 0 0 0 2px var(--bg); }
+.mas-menu { position: absolute; top: calc(100% + 8px); right: 0; min-width: 230px; z-index: 40; display: flex; flex-direction: column;
+  background: #12222d; border: 1px solid var(--line); border-radius: 16px; padding: 6px; box-shadow: 0 14px 36px rgba(0, 0, 0, .5); }
+.mas-menu[hidden] { display: none; }
+.toolbar .mas-menu > .tbtn { width: 100%; height: auto; display: flex; align-items: center; justify-content: flex-start; gap: 14px;
+  padding: 11px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--ink); text-align: left;
+  font: 500 14px var(--font-body); text-decoration: none; position: relative; }
+.toolbar .mas-menu > .tbtn:hover { background: rgba(255, 255, 255, .06); }
+.toolbar .mas-menu > .tbtn svg { flex: none; color: var(--ink-soft); }
+.toolbar .mas-menu > .tbtn::after { content: attr(aria-label); position: static; width: auto; height: auto; background: none;
+  box-shadow: none; border-radius: 0; font: 500 14px var(--font-body); color: var(--ink); }
+.toolbar .mas-menu > .info-btn { font: italic 600 18px var(--font-display); color: var(--ink-soft); padding-left: 19px; gap: 21px; }
+.toolbar .mas-menu > .install-btn svg, .toolbar .mas-menu > .widget-btn.nuevo svg { color: var(--accent); }
+.toolbar .mas-menu .cfg-badge { top: 9px; left: 26px; right: auto; }
+
+/* Pestañas abajo, como barra de app. */
+body.con-pestanas .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; width: 100%; max-width: none;
+  display: flex; justify-content: center; gap: 0; padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+  background: rgba(10, 19, 26, .94); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+body.con-pestanas .tab { flex: 1; max-width: 150px; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 4px 2px; font: 500 11.5px var(--font-body); color: var(--ink-faint); background: transparent; border-radius: 14px; }
+body.con-pestanas .tab svg { width: 56px; height: 30px; padding: 4px 16px; border-radius: 999px; fill: none; stroke: currentColor;
+  stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: background .2s, color .2s; }
+body.con-pestanas .tab:hover { color: var(--ink-soft); }
+body.con-pestanas .tab.on { background: transparent; color: var(--ink); font-weight: 600; }
+body.con-pestanas .tab.on svg { background: rgba(124, 196, 236, .18); color: var(--accent); }
+
+/* Subpestañas chiquitas, pegadas a la tarjeta; franja de alerta más finita. */
+body.con-pestanas .subtabs { margin: -4px 0 -6px; gap: 2px; }
+body.con-pestanas .sub { font-size: 12px; padding: 3px 10px; }
+body.con-pestanas .alerta-strip { padding: 7px 14px; font-size: 13px; border-radius: 12px; }
+body.con-pestanas .as-more { font-size: 12px; }
+body.con-pestanas .widget-aviso { bottom: calc(82px + env(safe-area-inset-bottom)); }
