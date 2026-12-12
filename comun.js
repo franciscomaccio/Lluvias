@@ -3,8 +3,8 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.2';
-  const VERSION_DATE = '11 de diciembre de 2026';
+  const VERSION = '2.3';
+  const VERSION_DATE = '12 de diciembre de 2026';
 
   const ALL_PAGES = [
     { id: 'station', href: './', name: 'Estación' },
@@ -22,10 +22,14 @@
   // Las tarjetas se agrupan en 4 pestañas. Dentro de cada una se respeta el orden elegido en
   // Configuración. Las Alertas SMN no ocupan lugar: aparecen como franja arriba solo si hay aviso.
   const GRUPOS = [
-    { id: 'ahora', name: 'Ahora', ids: ['station', 'indoor', 'sky', 'smn'] },
-    { id: 'pron', name: 'Pronóstico', ids: ['forecast', 'radar'] },
-    { id: 'lluvia', name: 'Lluvia', ids: ['weekly'] },
-    { id: 'agua', name: 'Agua y fuego', ids: ['dams', 'rivers', 'fires'] },
+    { id: 'ahora', name: 'Ahora', ids: ['station', 'indoor', 'sky', 'smn'],
+      icon: '<path d="M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 11v5.5"/>' },
+    { id: 'pron', name: 'Pronóstico', ids: ['forecast', 'radar'],
+      icon: '<path d="M8 3.5v1.2M3.5 8h1.2M4.8 4.8l.9.9M11.2 4.8l-.9.9"/><path d="M5.6 10.4a3 3 0 1 1 5.2-2.6"/><path d="M8.5 20h9a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6 1.2A3 3 0 0 0 8.5 20z"/>' },
+    { id: 'lluvia', name: 'Lluvia', ids: ['weekly'],
+      icon: '<path d="M12 3.5c3.2 4 5.5 7.2 5.5 10.2a5.5 5.5 0 0 1-11 0c0-3 2.3-6.2 5.5-10.2z"/>' },
+    { id: 'agua', name: 'Agua y fuego', ids: ['dams', 'rivers', 'fires'],
+      icon: '<path d="M3 18c1.5 0 1.5 1.5 3 1.5S7.5 18 9 18s1.5 1.5 3 1.5 1.5-1.5 3-1.5 1.5 1.5 3 1.5 1.5-1.5 3-1.5"/><path d="M12 3c2.8 2.6 4.5 4.8 4.5 7.2a4.5 4.5 0 0 1-9 0c0-1.4.6-2.6 1.6-3.7.3 1.2 1 2 1.9 2.3C10.6 6.8 11 4.9 12 3z"/>' },
   ];
   const grupoDe = (id) => Math.max(0, GRUPOS.findIndex(g => g.ids.includes(id)));
   // Configuración (configuracion.js) muestra esta lista para ordenar y ocultar tarjetas.
@@ -65,7 +69,8 @@
       .filter(x => x.pages.length || x.gr.extra);
     tabs.innerHTML = visibles.map(x =>
       '<button type="button" class="tab' + (x.gi === g ? ' on' : '') + '" data-g="' + x.gi + '"' +
-      (x.gi === g ? ' aria-current="page"' : '') + '>' + x.gr.name + '</button>').join('');
+      (x.gi === g ? ' aria-current="page"' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true">' + x.gr.icon +
+      '</svg><span>' + x.gr.name + '</span></button>').join('');
     const mine = visibles.find(x => x.gi === g);
     const items = (mine ? mine.pages : []).map(x =>
       '<button type="button" class="sub' + (x.i === current ? ' on' : '') + '" data-i="' + x.i + '"' +
@@ -78,7 +83,9 @@
   // Si cambia la sesión (entrar o salir), se rearma la lista.
   window.addEventListener('clima-privado', () => { buildPages(); renderDots(); });
   window.addEventListener('clima-tarjetas', () => { buildPages(); renderDots(); });
-  stage.insertAdjacentElement('beforebegin', tabs);
+  // Las pestañas van abajo, como barra fija de app (a mano con el pulgar); las subpestañas,
+  // chiquitas y pegadas a la tarjeta.
+  document.body.appendChild(tabs);
   stage.insertAdjacentElement('beforebegin', subs);
   // Con pestañas sobra el acceso a la Estación de la barra (está en Ahora). Historial y Ecowitt
   // quedan arriba como accesos generales, en todas las tarjetas.
@@ -93,6 +100,62 @@
     eco.textContent = 'Ecowitt ↗';
     links.appendChild(eco);
   }
+  // ---------- Barra de arriba finita: Historial, Ecowitt y Compartir a la vista; el resto en "⋯" ----------
+  const toolbar = document.querySelector('.toolbar');
+  const acciones = document.querySelector('.toolbar-actions');
+  if (toolbar && acciones) {
+    const mas = document.createElement('button');
+    mas.type = 'button';
+    mas.className = 'tbtn icon-btn mas-btn';
+    mas.setAttribute('aria-label', 'Más opciones');
+    mas.setAttribute('aria-haspopup', 'true');
+    mas.setAttribute('aria-expanded', 'false');
+    mas.title = 'Más opciones';
+    mas.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle class="fill" cx="5" cy="12" r="1.7"/><circle class="fill" cx="12" cy="12" r="1.7"/><circle class="fill" cx="19" cy="12" r="1.7"/></svg>';
+    const menu = document.createElement('div');
+    menu.className = 'mas-menu';
+    menu.setAttribute('role', 'menu');
+    menu.hidden = true;
+    acciones.append(mas, menu);
+    // Los demás scripts (configuración, foto, instalar, widget) agregan sus botones cuando quieren:
+    // todo lo que no sea Compartir pasa al menú. Los botones se mueven tal cual, con sus funciones.
+    const fijos = (el) => el === mas || el === menu || el.id === 'share-btn';
+    function acomodar() {
+      [...acciones.children].filter(el => !fijos(el)).forEach(el => menu.prepend(el));
+      const orden = ['foto-btn', 'mode-btn', 'cfg-btn', 'install-btn', 'widget-btn', 'info-btn'];
+      const pos = (el) => { const k = orden.findIndex(c => el.id === c || el.classList.contains(c)); return k < 0 ? 50 : k; };
+      [...menu.children].sort((a, b) => pos(a) - pos(b)).forEach(el => menu.appendChild(el));
+      mas.hidden = !menu.children.length;
+      if (!acciones.querySelector('#share-btn')) acciones.appendChild(mas); // en Adentro no hay Compartir
+      else acciones.insertBefore(mas, acciones.querySelector('#share-btn'));
+      acciones.appendChild(menu);
+      // Puntito en "⋯" si adentro hay algo nuevo (configuración pendiente o widget nuevo).
+      mas.classList.toggle('aviso', !!menu.querySelector('.cfg-badge:not([hidden]), .widget-btn.nuevo'));
+    }
+    acomodar();
+    // Se deja de mirar mientras se acomoda, para no dispararse con sus propios movimientos.
+    const mo = new MutationObserver(() => { mo.disconnect(); acomodar(); mo.observe(acciones, { childList: true }); });
+    mo.observe(acciones, { childList: true });
+    new MutationObserver(() => mas.classList.toggle('aviso', !!menu.querySelector('.cfg-badge:not([hidden]), .widget-btn.nuevo')))
+      .observe(menu, { subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+    const abrir = (on) => { menu.hidden = !on; mas.setAttribute('aria-expanded', on ? 'true' : 'false'); toolbar.classList.toggle('menu-abierto', on); };
+    mas.addEventListener('click', (e) => { e.stopPropagation(); abrir(menu.hidden); });
+    // Elegir una opción cierra el menú (la opción hace lo suyo igual).
+    menu.addEventListener('click', (e) => { if (e.target.closest('button, a')) setTimeout(() => abrir(false), 0); });
+    document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e.target)) abrir(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) abrir(false); });
+
+    // La barra se esconde al bajar y vuelve al subir.
+    let lastY = window.scrollY;
+    window.addEventListener('scroll', () => {
+      const y = window.scrollY;
+      if (Math.abs(y - lastY) < 6) return;
+      const ocultar = y > lastY && y > toolbar.offsetHeight + 16 && menu.hidden;
+      toolbar.classList.toggle('oculta', ocultar);
+      lastY = y;
+    }, { passive: true });
+  }
+
   // Recuerda la última tarjeta vista de cada pestaña, para volver a ella.
   try { sessionStorage.setItem('climaTab' + grupoDe(PAGES[current].id), PAGES[current].id); } catch (e) {}
   tabs.addEventListener('click', (e) => {
