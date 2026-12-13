@@ -65,6 +65,13 @@ El sitio está publicado con GitHub Pages en
 rama `master`. Cualquier push a `master` (o el merge de un PR) actualiza
 el sitio en un par de minutos.
 
+## Sitio aparte: mercado inmobiliario de Córdoba
+
+La carpeta [`inmobiliario/`](inmobiliario/README.md) es otra web, independiente
+del clima, que usa el mismo repo y el mismo Supabase (tablas `inmo_precios` e
+`inmo_macro`). Se publica como un segundo proyecto de Cloudflare Pages con
+directorio de salida `inmobiliario`; los pasos están en su README.
+
 ## Estación meteorológica (Ecowitt)
 
 `index.html` (página de inicio) muestra la estación en vivo en una tarjeta vertical 9:16
