@@ -3,7 +3,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.6';
+  const VERSION = '2.7';
   const VERSION_DATE = '13 de diciembre de 2026';
 
   const ALL_PAGES = [
@@ -353,7 +353,7 @@
     let marcado = false;
     try { marcado = localStorage.getItem('climaPrueba') === '1'; } catch (e) {}
     return marcado || navigator.webdriver === true || /HeadlessChrome/.test(navigator.userAgent) ||
-      !['climatejas.pages.dev', 'franciscomaccio.github.io'].includes(location.hostname);
+      !['climatejas.pages.dev', 'garuapp.pages.dev', 'franciscomaccio.github.io'].includes(location.hostname);
   }
   // Una visita por pestaña abierta (sessionStorage) en la tabla page_visits, que ya usaba el Pluviómetro.
   // Las de los equipos de Fran se marcan como propias. Los números los ve solo Fran (estadisticas.js).
