@@ -9,7 +9,7 @@
   // Todo se pide desde el navegador (no pasa por Supabase) y solo se guarda en memoria.
   const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   const $ = (id) => document.getElementById(id);
-  const HOME = { name: 'Tejas del Sur', lat: -31.438, lon: -64.312 }; // si no se puede leer la estación
+  const HOME = { name: 'Tu estación', lat: -31.438, lon: -64.312 }; // si no se puede leer la estación
   const DAYS = 16;   // del pronóstico común
   const UNTIL = 30;  // hasta acá llega la tendencia
   const DAY_FROM = 6, NIGHT_FROM = 18; // de día: 6 a 18 h; de noche: 18 a 6 h
@@ -44,16 +44,11 @@
     q = id ? q.eq('id', id) : q.eq('builtin', true);
     const { data } = await q.maybeSingle();
     if (data && isNum(data.lat) && isNum(data.lon)) {
-      const name = data.builtin ? HOME.name : shortName(data.location_label || data.name);
+      const name = String(data.name || '').split(' - ')[0].trim() || HOME.name;
       place = { name, lat: +data.lat, lon: +data.lon, key: id || '' };
     } else {
       place = { name: HOME.name, lat: HOME.lat, lon: HOME.lon, key: id || '' };
     }
-  }
-  // "TejasFran - Malagueño, Córdoba, AR" → "Malagueño, Córdoba"
-  function shortName(s) {
-    s = String(s || '').replace(/^.*? - /, '').replace(/, (AR|Argentina)$/i, '');
-    return s || HOME.name;
   }
 
   // ---------- Datos ----------
