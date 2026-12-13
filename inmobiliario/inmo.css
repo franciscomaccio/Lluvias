@@ -36,12 +36,12 @@ body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--sa
 .cba-big { font-family: var(--serif); font-size: 2rem; font-variant-numeric: tabular-nums; margin: 4px 0; }
 .cba-chart { position: relative; min-height: 300px; }
 .cba-chart.cba-short { min-height: 220px; }
-.cba-chart svg { display: block; width: 100%; overflow: visible; }
+.cba-chart svg { display: block; width: 100%; overflow: visible; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .cba-chart .tick text { fill: var(--muted); font-size: 11px; font-family: var(--sans); }
 .cba-chart .domain, .cba-chart .tick line { stroke: var(--axis); }
 .cba-chart .grid line { stroke: var(--grid); }
 .cba-chart .grid .domain { display: none; }
-.cba-tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0,0,0,.15); border-radius: 8px; padding: 8px 10px; font-size: .8rem; line-height: 1.45; white-space: nowrap; z-index: 2; }
+.cba-tip { position: absolute; top: -6px; transform: translateY(-100%); pointer-events: none; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0,0,0,.15); border-radius: 8px; padding: 8px 10px; font-size: .8rem; line-height: 1.45; white-space: nowrap; z-index: 2; }
 .cba-tip b { font-variant-numeric: tabular-nums; }
 .cba-muted { color: var(--muted); }
 .cba-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: .8rem; color: var(--muted); margin-bottom: 8px; }
@@ -65,3 +65,14 @@ body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--sa
 .cba-foot { font-size: .75rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; }
 .cba-foot code { font-size: .72rem; }
 @media (max-width: 500px) { .cba { padding: 18px 12px 30px; } .cba-card { padding: 14px; } }
+
+/* Fuentes */
+.cba-fuentes h3 { font-size: .92rem; font-weight: 600; margin: 18px 0 6px; }
+.cba-fuentes a { color: var(--c-venta); }
+.cba-dl { margin: 0; font-size: .84rem; }
+.cba-dl dt { font-weight: 600; margin-top: 12px; }
+.cba-dl dd { margin: 3px 0 0; color: var(--muted); line-height: 1.5; }
+.cba-nivel { display: inline-block; font-size: .7rem; font-weight: 600; padding: 1px 7px; border-radius: 99px; margin-left: 4px; vertical-align: 1px; white-space: nowrap; }
+.cba-n-dato { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+.cba-n-ancla { background: color-mix(in srgb, var(--c-venta) 16%, transparent); color: var(--c-venta); }
+.cba-n-est { background: color-mix(in srgb, var(--muted) 18%, transparent); color: var(--muted); }

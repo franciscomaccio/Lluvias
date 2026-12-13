@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="inmo.css?v=1">
+<link rel="stylesheet" href="inmo.css?v=3">
 </head>
 <body>
 <main class="cba" id="top">
@@ -145,11 +145,51 @@
     </ul>
   </details>
 
+
+  <section class="cba-card cba-fuentes" id="fuentes">
+    <h2>Fuentes: de dónde sale cada dato</h2>
+    <p class="cba-sub">Para verificar cada número. <b>No todo viene de una fuente:</b> buena parte de la serie es una estimación hecha a mano para completar los años y zonas sin datos públicos. Cada dato dice qué es. Todos los valores salen del script <a href="https://github.com/franciscomaccio/Lluvias/blob/master/inmobiliario/datos/gen_datos.py" target="_blank" rel="noopener">gen_datos.py</a>, que tiene las cifras escritas a mano.</p>
+
+    <h3>Precio de venta</h3>
+    <dl class="cba-dl">
+      <dt>Departamentos, promedio de Córdoba Capital, 2017–2026 <span class="cba-nivel cba-n-dato">Publicado</span></dt>
+      <dd>Zonaprop Index Córdoba: precio pedido en avisos, US$/m², departamentos. Se tomó un valor por año, redondeado. Para verificar: <a href="https://www.zonaprop.com.ar/blog/wp-content/uploads/2025/12/INDEX_CBA_REPORTE_2025-11.pdf" target="_blank" rel="noopener">reporte nov-2025</a> (US$ 1.443), <a href="https://www.zonaprop.com.ar/blog/wp-content/uploads/2026/04/INDEX_CBA_REPORTE_2026-03.pdf" target="_blank" rel="noopener">reporte mar-2026</a> (US$ 1.474), <a href="https://www.zonaprop.com.ar/noticias/wp-content/uploads/2023/08/INDEX_CBA_REPORTE_2023-07.pdf" target="_blank" rel="noopener">reporte jul-2023</a>, <a href="https://www.zonaprop.com.ar/noticias/wp-content/uploads/2021/02/INDEX_CBA_REPORTE_2021-01.pdf" target="_blank" rel="noopener">reporte ene-2021</a>. El valor de 2026 (US$ 1.500) es una proyección del año, no un dato cerrado.</dd>
+
+      <dt>Departamentos, promedio, 2003, 2008 y 2016 <span class="cba-nivel cba-n-ancla">Derivado de un estudio</span></dt>
+      <dd>Santiago Buraschi, <a href="https://www.redalyc.org/journal/5596/559666609011/559666609011.pdf" target="_blank" rel="noopener">“Ciudades competitivas. Valorización inmobiliaria y modo de acumulación en Córdoba”</a>, revista QUID 16 n.º 10 (2018). Promedia avisos de La Voz del Interior de departamentos de 1 dormitorio en Alberdi, Alta Córdoba/Cofico y General Paz, 2003–2016. Ojo: el estudio da precios por unidad (por ejemplo ~US$ 13.000–15.500 en abril de 2003 y ~US$ 45.000–64.000 en 2016) y tasas de crecimiento, no US$/m². El paso a m² y al promedio de la ciudad es una estimación nuestra.</dd>
+
+      <dt>Departamentos, promedio, resto de 1983–2016 <span class="cba-nivel cba-n-est">Estimación propia</span></dt>
+      <dd>Sin fuente publicada para Córdoba. Es una reconstrucción aproximada que sigue los grandes movimientos del país (hiperinflación de 1989, convertibilidad, caída de 2002, suba 2003–2008) y se apoya en las anclas de arriba. Sirve para ver tendencia, no para tasar.</dd>
+
+      <dt>Zonas (Nueva Córdoba, Centro, Norte, Gran Córdoba, etc.), todos los años <span class="cba-nivel cba-n-est">Estimación propia</span></dt>
+      <dd>Cada zona es el promedio de la ciudad por un multiplicador fijado a mano en 1983, 2001, 2008, 2016 y 2026, interpolado entre esos años. El tablero original dice haberse guiado por los rankings de barrios de Zonaprop y Mercado Libre/UdeSA y por la valorización de la periferia que muestra IDECOR, pero no dejó registro de qué valores tomó. Para comparar los de hoy: los reportes de Zonaprop de arriba traen precios por barrio y región (en nov-2025, por ejemplo, la región Argüello US$ 1.867 y Monseñor Pablo Cabrera US$ 936). Los multiplicadores de años anteriores no tienen fuente.</dd>
+
+      <dt>Casas y oficinas, todos los años <span class="cba-nivel cba-n-est">Estimación propia</span></dt>
+      <dd>Departamento × un multiplicador (casas de 0,75 en 1983 a 0,62 en 2026; oficinas de 1,00 a 0,95). Sin fuente: es un supuesto.</dd>
+    </dl>
+
+    <h3>Costo de construcción</h3>
+    <dl class="cba-dl">
+      <dt>2021, 2022, 2024 y 2025 <span class="cba-nivel cba-n-dato">Publicado, convertido</span></dt>
+      <dd>Índice del Costo de la Construcción de Córdoba (vivienda tipo, $/m²), Dirección General de Estadística y Censos de la Provincia: <a href="https://datosestadistica.cba.gov.ar/dataset/indice-de-costo-de-la-construccion" target="_blank" rel="noopener">datos abiertos</a>. Los pesos se pasaron a dólares con el oficial y se redondearon; no se usó un mes ni un tipo de cambio documentado, así que al verificar puede haber diferencias de algunos dólares.</dd>
+      <dt>Resto de 1983–2026 <span class="cba-nivel cba-n-est">Estimación propia</span></dt>
+      <dd>Valores aproximados en US$ oficiales/m², sin fuente año por año. El índice oficial existe para muchos de esos años (mismo link) y es la mejor forma de mejorar esta parte.</dd>
+    </dl>
+
+    <h3>Dólar e inflación</h3>
+    <dl class="cba-dl">
+      <dt>Brecha blue/oficial y años con cepo <span class="cba-nivel cba-n-est">Aproximado</span></dt>
+      <dd>Promedios anuales redondeados a mano, no calculados de una serie. Para verificar: oficial en el <a href="https://www.bcra.gob.ar/estadisticas-indicadores/tipo-cambio-referencia-comunicacion-a-3500-tcnpm/" target="_blank" rel="noopener">BCRA (Comunicación A 3500)</a> y blue en el <a href="https://www.ambito.com/contenidos/dolar-informal-historico.html/1000" target="_blank" rel="noopener">histórico de Ámbito</a>. Antes de 2011 las cotizaciones paralelas tienen pocas fuentes confiables.</dd>
+      <dt>Inflación de EE.UU. (para “dólares de 2026”) <span class="cba-nivel cba-n-dato">Publicado</span></dt>
+      <dd>CPI-U, promedio anual, de la Oficina de Estadísticas Laborales de EE.UU.: <a href="https://fred.stlouisfed.org/data/CUUS0000SA0" target="_blank" rel="noopener">serie CUUS0000SA0 en FRED</a>. El valor de 2026 (331) es una estimación porque el año no terminó.</dd>
+    </dl>
+  </section>
+
   <footer class="cba-foot">Datos: tablas <code>inmo_precios</code> e <code>inmo_macro</code> en Supabase · los filtros quedan en la dirección de la página, así se puede compartir una vista.</footer>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
 <script src="config.js?v=1"></script>
-<script src="inmo.js?v=1"></script>
+<script src="inmo.js?v=2"></script>
 </body>
 </html>

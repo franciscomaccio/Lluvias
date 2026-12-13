@@ -80,10 +80,25 @@
     t.style.display = 'none';
     return t;
   }
-  function placeTip(el, t, x, y) {
+  // Como en los gráficos del clima: el cartel va arriba del gráfico, centrado en el año
+  // marcado, así el dedo no lo tapa. Se acomoda para no salirse por los costados.
+  function placeTip(el, t, x) {
     t.style.display = 'block';
-    t.style.left = Math.max(0, Math.min(el.clientWidth - t.offsetWidth, x + 12)) + 'px';
-    t.style.top = Math.max(0, y - 10) + 'px';
+    const w = t.offsetWidth, W = el.clientWidth;
+    t.style.left = Math.max(0, Math.min(W - w, x - w / 2)) + 'px';
+  }
+  // Todo el alto del gráfico responde al dedo o al mouse (no solo la zona de las líneas):
+  // se toma solo la posición horizontal. pan-y en el CSS deja seguir scrolleando la página.
+  function seguir(svg, W, mover, salir) {
+    const nodo = svg.node();
+    const fn = (ev) => {
+      const rc = nodo.getBoundingClientRect();
+      mover((ev.clientX - rc.left) * (W / rc.width), rc.width / W);
+    };
+    nodo.addEventListener('pointerdown', fn);
+    nodo.addEventListener('pointermove', fn);
+    nodo.addEventListener('pointerleave', salir);
+    nodo.addEventListener('pointercancel', salir);
   }
   function linea(t, label, val, est) {
     const row = document.createElement('div');
@@ -143,11 +158,9 @@
     });
     const guide = svg.append('line').attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--ref)').style('display', 'none');
     const t = tip(el);
-    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.b - m.t)
-      .attr('fill', 'transparent')
-      .on('pointermove', (ev) => {
-        const [px, py] = d3.pointer(ev);
-        const yr = Math.round(x.invert(px));
+    const [a0, a1] = x.domain();
+    seguir(svg, W, (px, k) => {
+        const yr = Math.max(a0, Math.min(a1, Math.round(x.invert(px))));
         const r = rows.find((q) => q.anio === yr); if (!r) return;
         guide.attr('x1', x(yr)).attr('x2', x(yr)).style('display', null);
         t.replaceChildren();
@@ -155,9 +168,8 @@
         series.forEach((s) => linea(t, s.label, 'US$ ' + num(r[s.key]) + '/m²', r[s.cal] !== 'dato'));
         if (series.length === 2) linea(t, 'Venta ÷ costo', r.ratio.toLocaleString('es-AR') + '×');
         if (r.cepo) linea(t, 'Cambio', 'con cepo');
-        placeTip(el, t, px * (el.clientWidth / W), py);
-      })
-      .on('pointerleave', () => { guide.style('display', 'none'); t.style.display = 'none'; });
+        placeTip(el, t, x(yr) * k);
+      }, () => { guide.style('display', 'none'); t.style.display = 'none'; });
   }
 
   function chartRatio(rows) {
@@ -179,17 +191,16 @@
       .attr('d', d3.line().x((r) => x(r.anio)).y((r) => y(r.ratio)));
     const dot = svg.append('circle').attr('r', 4).style('fill', color).style('display', 'none');
     const t = tip(el);
-    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.b - m.t).attr('fill', 'transparent')
-      .on('pointermove', (ev) => {
-        const [px, py] = d3.pointer(ev);
-        const r = rows.find((q) => q.anio === Math.round(x.invert(px))); if (!r) return;
+    const [a0, a1] = x.domain();
+    seguir(svg, W, (px, k) => {
+        const yr = Math.max(a0, Math.min(a1, Math.round(x.invert(px))));
+        const r = rows.find((q) => q.anio === yr); if (!r) return;
         dot.attr('cx', x(r.anio)).attr('cy', y(r.ratio)).style('display', null);
         t.replaceChildren();
         const h = document.createElement('div'); h.style.fontWeight = '600'; h.textContent = String(r.anio); t.appendChild(h);
         linea(t, 'Venta ÷ costo', r.ratio.toLocaleString('es-AR') + '×', r.calidad_venta !== 'dato' || r.calidad_costo !== 'dato');
-        placeTip(el, t, px * (el.clientWidth / W), py);
-      })
-      .on('pointerleave', () => { dot.style('display', 'none'); t.style.display = 'none'; });
+        placeTip(el, t, x(r.anio) * k);
+      }, () => { dot.style('display', 'none'); t.style.display = 'none'; });
   }
 
   function chartZonas(rows) {
