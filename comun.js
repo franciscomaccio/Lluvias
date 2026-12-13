@@ -3,8 +3,8 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.4';
-  const VERSION_DATE = '12 de diciembre de 2026';
+  const VERSION = '2.5';
+  const VERSION_DATE = '13 de diciembre de 2026';
 
   const ALL_PAGES = [
     { id: 'station', href: './', name: 'Estación' },
@@ -12,6 +12,7 @@
     { id: 'indoor', href: 'adentro.html', name: 'Adentro', card: 'indoor', privado: true },
     { id: 'forecast', href: 'extendido.html', name: 'Pronóstico extendido', corto: 'Extendido', card: 'fcst' },
     { id: 'weekly', href: 'semanal.html', name: 'Semana', card: 'week' },
+    { id: 'recap', href: 'recap.html', name: 'Recap del año', corto: 'Recap ' + new Date().getFullYear(), card: 'recap' },
     { id: 'sky', href: 'cielo.html', name: 'Sol, luna y aire', corto: 'Sol y luna', card: 'sky' },
     { id: 'smn', href: 'alertas.html', name: 'Alertas SMN', corto: 'Alertas', card: 'smn' },
     { id: 'radar', href: 'radar.html', name: 'Radar', card: 'radar', privado: true }, // en prueba
@@ -26,8 +27,8 @@
       icon: '<path d="M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 11v5.5"/>' },
     { id: 'pron', name: 'Pronóstico', ids: ['forecast', 'radar'],
       icon: '<path d="M8 3.5v1.2M3.5 8h1.2M4.8 4.8l.9.9M11.2 4.8l-.9.9"/><path d="M5.6 10.4a3 3 0 1 1 5.2-2.6"/><path d="M8.5 20h9a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6 1.2A3 3 0 0 0 8.5 20z"/>' },
-    { id: 'lluvia', name: 'Lluvia', ids: ['weekly'],
-      icon: '<path d="M12 3.5c3.2 4 5.5 7.2 5.5 10.2a5.5 5.5 0 0 1-11 0c0-3 2.3-6.2 5.5-10.2z"/>' },
+    { id: 'lluvia', name: 'Resumen', ids: ['weekly', 'recap'],
+      icon: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 9.5h16M8.5 3v4M15.5 3v4"/><path d="M8.5 16.5v-3M12 16.5v-4.5M15.5 16.5v-2"/>' },
     { id: 'agua', name: 'Agua y fuego', ids: ['dams', 'rivers', 'fires'],
       icon: '<path d="M3 18c1.5 0 1.5 1.5 3 1.5S7.5 18 9 18s1.5 1.5 3 1.5 1.5-1.5 3-1.5 1.5 1.5 3 1.5 1.5-1.5 3-1.5"/><path d="M12 3c2.8 2.6 4.5 4.8 4.5 7.2a4.5 4.5 0 0 1-9 0c0-1.4.6-2.6 1.6-3.7.3 1.2 1 2 1.9 2.3C10.6 6.8 11 4.9 12 3z"/>' },
   ];
