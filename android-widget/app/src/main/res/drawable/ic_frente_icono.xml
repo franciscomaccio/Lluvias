@@ -1,25 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Garua finito: nube con garúa y estación meteorológica (mismo dibujo que icons/icono.svg). -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp" android:viewportWidth="512" android:viewportHeight="512">
-    <group android:translateX="256" android:translateY="256">
-        <group android:scaleX="0.62" android:scaleY="0.62">
-            <group android:translateX="-284" android:translateY="-282">
-                <path android:strokeColor="#1784E0" android:strokeWidth="36" android:strokeLineCap="round" android:strokeLineJoin="round"
-                    android:pathData="M168,338 A58,58 0,0 1,136 230 A82,82 0,0 1,294 202 A58,58 0,0 1,312 320" />
-                <path android:strokeColor="#1EA2EC" android:strokeWidth="26" android:strokeLineCap="round"
-                    android:pathData="M188,376 L216,324 M236,372 L264,320 M284,368 L310,318" />
-                <path android:strokeColor="#14335C" android:strokeWidth="14" android:strokeLineCap="round"
-                    android:pathData="M384,166 V398 M346,166 H422 M446,300 V398" />
-                <path android:fillColor="#14335C"
-                    android:pathData="M310,166 a24,24 0,1 0,48 0 a24,24 0,1 0,-48 0 M410,166 a24,24 0,1 0,48 0 a24,24 0,1 0,-48 0 M372,166 a12,12 0,1 0,24 0 a12,12 0,1 0,-24 0" />
-                <path android:strokeColor="#FFFFFF" android:strokeWidth="6" android:strokeLineCap="round"
-                    android:pathData="M322,172 L336,158 M422,172 L436,158" />
-                <path android:fillColor="#DBEEFC" android:strokeColor="#14335C" android:strokeWidth="8" android:strokeLineJoin="round"
-                    android:pathData="M424,240 H468 L476,256 H416 Z M424,262 H468 L476,278 H416 Z M424,284 H468 L476,300 H416 Z" />
-                <path android:strokeColor="#1D5FD1" android:strokeWidth="16" android:strokeLineCap="round"
-                    android:pathData="M104,424 Q290,370 474,416" />
-            </group>
-        </group>
-    </group>
-</vector>
+<!-- Frente del ícono adaptable: logo Garua finito (con fondo propio, achicado a la zona segura). -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@drawable/ic_frente_icono_img" android:gravity="fill" />
