@@ -1,0 +1,141 @@
+/* Tarjeta "Recap del año": historias de colores. Reutiliza estacion.css. */
+.card.recap { padding: 70px 84px 60px; transition: background 0.6s ease; user-select: none; -webkit-user-select: none; cursor: pointer;
+  --c1: #3b1d6e; --c2: #b0306b; --c3: #f39a4b; --hi: #ffd27a;
+  background: linear-gradient(160deg, var(--c1) 0%, color-mix(in srgb, var(--c1) 55%, #05070c) 70%, #05070c 100%); }
+.card.recap[data-tema="0"] { --c1: #4a1c7c; --c2: #d6408a; --c3: #ff9e5e; --hi: #ffc6e0; }
+.card.recap[data-tema="1"] { --c1: #0d3f7a; --c2: #2f8fe0; --c3: #7fe0ff; --hi: #9fd8f5; }
+.card.recap[data-tema="2"] { --c1: #064a52; --c2: #12a39a; --c3: #b7f5d8; --hi: #7ff0cf; }
+.card.recap[data-tema="3"] { --c1: #252a7a; --c2: #6c5ce7; --c3: #9fd8f5; --hi: #b9b2ff; }
+.card.recap[data-tema="4"] { --c1: #7a3410; --c2: #e8862c; --c3: #ffd35c; --hi: #ffd35c; }
+.card.recap[data-tema="5"] { --c1: #0f5132; --c2: #2fb36a; --c3: #c9f27a; --hi: #c9f27a; }
+.card.recap[data-tema="6"] { --c1: #6d1340; --c2: #e0457b; --c3: #ffb36b; --hi: #ffb3cc; }
+.card.recap[data-tema="7"] { --c1: #5a1414; --c2: #e0502f; --c3: #ffc163; --hi: #ffc163; }
+.card.recap[data-tema="8"] { --c1: #18222d; --c2: #3a5a74; --c3: #7cc4ec; --hi: #7cc4ec; }
+
+/* Manchas de color que flotan atrás. */
+.r-fondo { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.r-fondo i { position: absolute; border-radius: 50%; filter: blur(30px); opacity: .75; transition: background 0.8s ease; }
+.r-fondo .b1 { width: 900px; height: 900px; left: -320px; top: -260px; background: radial-gradient(circle, var(--c2) 0%, transparent 65%); animation: flota 14s ease-in-out infinite alternate; }
+.r-fondo .b2 { width: 800px; height: 800px; right: -340px; top: 620px; background: radial-gradient(circle, var(--c3) 0%, transparent 62%); opacity: .45; animation: flota 18s ease-in-out infinite alternate-reverse; }
+.r-fondo .b3 { width: 700px; height: 700px; left: -200px; bottom: -340px; background: radial-gradient(circle, var(--c2) 0%, transparent 62%); opacity: .5; animation: flota 16s ease-in-out infinite alternate; }
+@keyframes flota { from { transform: translate(0, 0) scale(1); } to { transform: translate(80px, 60px) scale(1.12); } }
+
+/* Barritas de progreso, como en las historias. */
+.r-barras { position: absolute; left: 40px; right: 40px; top: 30px; display: flex; gap: 10px; z-index: 3; }
+.r-barras span { flex: 1; height: 8px; border-radius: 4px; background: rgba(255,255,255,.25); overflow: hidden; }
+.r-barras i { display: block; height: 100%; width: 0; background: #fff; border-radius: 4px; }
+
+.r-head { position: relative; z-index: 2; display: flex; justify-content: space-between; align-items: center; margin-top: 20px; }
+.r-marca { font: 500 36px var(--font-body); letter-spacing: .02em; color: rgba(255,255,255,.85); }
+.r-marca b { font-weight: 600; color: #fff; }
+.r-nav { display: flex; align-items: center; gap: 4px; font: 500 28px var(--font-mono); color: rgba(255,255,255,.75);
+  border: 1px solid rgba(255,255,255,.22); border-radius: 999px; padding: 6px 10px; white-space: nowrap; }
+.r-nav span { padding: 0 12px; }
+.r-arrow { font: 400 44px/1 var(--font-body); color: rgba(255,255,255,.8); background: transparent; border: 0;
+  width: 56px; height: 56px; border-radius: 50%; cursor: pointer; padding: 0 0 6px; }
+.r-arrow:hover { background: rgba(255,255,255,.12); }
+.r-arrow:disabled { opacity: .25; cursor: default; background: transparent; }
+
+.r-slides { position: relative; z-index: 2; flex: 1; }
+.r-slide { position: absolute; inset: 0; display: none; flex-direction: column; justify-content: center; }
+.r-slide.on { display: flex; }
+.r-slide.on > * { animation: sube .7s cubic-bezier(.2,.8,.2,1) both; }
+.r-slide.on > *:nth-child(2) { animation-delay: .12s; }
+.r-slide.on > *:nth-child(3) { animation-delay: .24s; }
+.r-slide.on > *:nth-child(4) { animation-delay: .36s; }
+.r-slide.on > *:nth-child(5) { animation-delay: .48s; }
+.r-slide.on > *:nth-child(6) { animation-delay: .6s; }
+@keyframes sube { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+
+.r-kicker { font: 600 34px var(--font-body); text-transform: uppercase; letter-spacing: .12em; color: var(--hi); margin-bottom: 26px; }
+.r-title { font: 600 104px/1.0 var(--font-display); letter-spacing: -0.03em; color: #fff; margin-bottom: 34px; }
+.r-title.xl { font-size: 180px; line-height: .92; }
+.r-title.sm { font-size: 72px; margin: 8px 0 30px; color: rgba(255,255,255,.9); }
+.r-yearbig { font: 600 300px/0.9 var(--font-display); letter-spacing: -0.05em; margin: 20px 0 40px;
+  background: linear-gradient(100deg, var(--hi), var(--c3) 60%, #fff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.r-big { display: flex; align-items: flex-start; font: 600 300px/0.85 var(--font-display); letter-spacing: -0.05em; color: #fff; margin-bottom: 30px; white-space: nowrap; }
+.r-unit { font: 500 72px/1 var(--font-body); letter-spacing: 0; color: var(--hi); margin: .25em 0 0 20px; }
+.r-text { font: 400 44px/1.35 var(--font-body); color: rgba(255,255,255,.85); margin: 0 0 30px; max-width: 880px; }
+.r-text b { color: #fff; font-weight: 600; }
+.r-text.small { font-size: 30px; color: rgba(255,255,255,.6); margin-top: 26px; }
+.r-pill { align-self: flex-start; font: 400 34px/1.3 var(--font-body); color: #fff; background: rgba(255,255,255,.14);
+  border: 1px solid rgba(255,255,255,.2); border-radius: 999px; padding: 18px 34px; }
+.r-pill b { color: var(--hi); font-weight: 600; }
+.r-hint { margin-top: 40px; font: 500 30px var(--font-body); color: rgba(255,255,255,.55); }
+.r-foot { position: relative; z-index: 2; text-align: center; font: 400 26px var(--font-mono); color: rgba(255,255,255,.5); }
+
+/* Lluvia que cae (pantalla de la lluvia total). */
+.r-drops { position: absolute; left: -84px; right: -84px; top: -200px; bottom: -60px; pointer-events: none; z-index: -1; overflow: hidden; }
+.r-drops i { position: absolute; top: -10%; width: 6px; height: 90px; border-radius: 3px;
+  background: linear-gradient(180deg, transparent, rgba(159,216,245,.55)); animation: cae 2s linear infinite; }
+@keyframes cae { from { transform: translateY(0); } to { transform: translateY(2200px); } }
+.r-slide.on > .r-drops { animation: none; }
+
+/* Vaso que se llena (día más lluvioso). */
+.r-cup { position: absolute; right: 0; bottom: 40px; width: 150px; height: 300px; border: 6px solid rgba(255,255,255,.5); border-top: 0;
+  border-radius: 0 0 36px 36px; overflow: hidden; display: flex; align-items: flex-end; }
+.r-cup div { width: 100%; background: linear-gradient(180deg, var(--hi), var(--c2)); animation: llena 1.6s .4s cubic-bezier(.2,.8,.2,1) both; transform-origin: bottom; }
+@keyframes llena { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.r-slide.on > .r-cup { animation: none; }
+
+/* Barras por mes. */
+.r-months { display: grid; grid-template-columns: repeat(12, 1fr); gap: 12px; height: 620px; margin-top: 20px; }
+.r-mcol { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.r-mval { font: 500 24px var(--font-mono); color: rgba(255,255,255,.7); height: 36px; white-space: nowrap; }
+.r-mbar { flex: 1; width: 100%; display: flex; align-items: flex-end; }
+.r-mbar i { width: 100%; border-radius: 14px 14px 6px 6px; background: rgba(255,255,255,.28); min-height: 6px;
+  animation: crece .9s cubic-bezier(.2,.8,.2,1) both; transform-origin: bottom; }
+@keyframes crece { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.r-mcol.top .r-mbar i { background: linear-gradient(180deg, #fff, var(--hi)); }
+.r-mcol.top .r-mval { color: #fff; font-weight: 600; }
+.r-mcol.dry .r-mbar i { background: rgba(255,210,122,.55); }
+.r-mcol.futuro .r-mbar i { background: rgba(255,255,255,.06); }
+.r-mname { font: 600 30px var(--font-body); color: rgba(255,255,255,.75); margin-top: 14px; }
+
+/* Sol de la sequía. */
+.r-sun { position: absolute; right: -160px; top: -40px; width: 520px; height: 520px; border-radius: 50%; z-index: -1;
+  background: radial-gradient(circle, #ffe27a 0%, #ffb347 45%, rgba(255,179,71,0) 70%); opacity: .55; animation: late 4s ease-in-out infinite alternate; }
+@keyframes late { from { transform: scale(.92); } to { transform: scale(1.06); } }
+.r-slide.on > .r-sun { animation: late 4s ease-in-out infinite alternate; }
+
+/* Gotitas de la racha lluviosa. */
+.r-streak { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 10px; }
+.r-streak i { width: 80px; height: 80px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: linear-gradient(135deg, #fff, var(--hi));
+  animation: pop .5s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes pop { from { opacity: 0; transform: rotate(-45deg) scale(0); } to { opacity: 1; transform: rotate(-45deg) scale(1); } }
+
+/* Año contra año. */
+.r-years { display: flex; flex-direction: column; gap: 30px; margin: 20px 0 50px; }
+.r-yrow { display: grid; grid-template-columns: 130px 1fr 150px; align-items: center; gap: 22px; }
+.r-ylab { font: 600 40px var(--font-mono); color: rgba(255,255,255,.7); }
+.r-yval { font: 500 38px var(--font-mono); color: rgba(255,255,255,.8); text-align: right; }
+.r-ybar { position: relative; height: 84px; border-radius: 20px; background: rgba(255,255,255,.08); }
+.r-ybar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 20px; background: rgba(255,255,255,.35);
+  animation: estira 1s cubic-bezier(.2,.8,.2,1) both; transform-origin: left; }
+@keyframes estira { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.r-yrow.yo .r-ylab, .r-yrow.yo .r-yval { color: #fff; font-weight: 600; }
+.r-yrow.yo .r-ybar i { background: linear-gradient(90deg, var(--hi), #fff); }
+.r-ymark { position: absolute; top: -8px; bottom: -8px; width: 6px; margin-left: -3px; border-radius: 3px; background: #fff; box-shadow: 0 0 0 3px rgba(0,0,0,.25); }
+
+/* Récords de la estación. */
+.r-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.r-tile { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16); border-radius: 36px; padding: 30px 34px 28px; min-width: 0; }
+.r-tl { font: 500 28px var(--font-body); text-transform: uppercase; letter-spacing: .08em; color: var(--hi); }
+.r-tv { font: 600 96px/1.05 var(--font-display); letter-spacing: -0.03em; color: #fff; margin-top: 10px; white-space: nowrap; }
+.r-tv small { font: 400 34px var(--font-body); color: rgba(255,255,255,.7); margin-left: 8px; letter-spacing: 0; }
+.r-ts { font: 400 28px var(--font-mono); color: rgba(255,255,255,.65); margin-top: 6px; }
+
+/* Cierre. */
+.r-list { display: flex; flex-direction: column; border-top: 1px solid rgba(255,255,255,.18); }
+.r-row { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; padding: 24px 4px; border-bottom: 1px solid rgba(255,255,255,.18); }
+.r-row span { font: 400 38px var(--font-body); color: rgba(255,255,255,.75); }
+.r-row b { font: 600 46px var(--font-display); color: #fff; white-space: nowrap; }
+.r-again { margin-top: 40px; align-self: center; font: 500 32px var(--font-body); color: #fff; background: rgba(255,255,255,.14);
+  border-radius: 999px; padding: 18px 40px; cursor: pointer; }
+
+/* Pausa (mantener apretado) y captura: todo quieto y en su lugar final. */
+.card.recap.pausa *, .card.recap.captura * { animation-play-state: paused !important; }
+.card.recap.captura .r-slide.on > *, .card.recap.captura .r-slide.on * { animation: none !important; }
+.card.recap.captura .r-drops { display: none; }
+.card.recap.captura { transition: none; }
+.card.recap.captura .r-yearbig { background: none; color: var(--hi); }
