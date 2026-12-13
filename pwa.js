@@ -2,7 +2,27 @@
 (() => {
   'use strict';
   if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    // La app instalada puede quedar abierta en segundo plano por días: al volver a
+    // primer plano se busca una versión nueva y, si llega, se recarga una vez sola.
+    const habiaControlador = !!navigator.serviceWorker.controller;
+    let recargado = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!habiaControlador || recargado) return;
+      recargado = true;
+      location.reload();
+    });
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+        let ultima = Date.now();
+        const buscar = () => {
+          if (Date.now() - ultima < 60000) return;
+          ultima = Date.now();
+          reg.update().catch(() => {});
+        };
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') buscar(); });
+        window.addEventListener('focus', buscar);
+      }).catch(() => {});
+    });
   }
 
   // Botón "Instalar" discreto: solo aparece si el navegador ofrece instalar
