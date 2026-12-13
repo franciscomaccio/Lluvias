@@ -139,3 +139,10 @@
 .card.recap.captura .r-drops { display: none; }
 .card.recap.captura { transition: none; }
 .card.recap.captura .r-yearbig { background: none; color: var(--hi); }
+
+/* Botón de sonido (no sale en la imagen). */
+.card.recap > .r-sonido { position: absolute; left: auto; right: 40px; bottom: 36px; z-index: 4; width: 84px; height: 84px; border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.25); background: rgba(0,0,0,.22); cursor: pointer; display: grid; place-items: center; padding: 0; }
+.r-sonido svg { width: 44px; height: 44px; fill: none; stroke: rgba(255,255,255,.8); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.r-sonido svg path:first-child { fill: rgba(255,255,255,.8); }
+.r-sonido.on { background: rgba(255,255,255,.16); }
