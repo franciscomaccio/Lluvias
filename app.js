@@ -1248,7 +1248,7 @@
     let marcado = false;
     try { marcado = localStorage.getItem('climaPrueba') === '1'; } catch (e) {}
     return marcado || navigator.webdriver === true || /HeadlessChrome/.test(navigator.userAgent) ||
-      !['climatejas.pages.dev', 'garuapp.pages.dev', 'franciscomaccio.github.io'].includes(location.hostname);
+      !['climatejas.pages.dev', 'garuafinito.pages.dev', 'franciscomaccio.github.io'].includes(location.hostname);
   }
   (function trackVisit() {
     const leer = (k, st) => { try { return st.getItem(k); } catch (e) { return null; } };

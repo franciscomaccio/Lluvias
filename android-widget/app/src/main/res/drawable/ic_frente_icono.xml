@@ -1,13 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Garúa finito: nube con garúa y estación meteorológica (mismo dibujo que icons/icono.svg). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="512" android:viewportHeight="512">
-    <group android:scaleX="0.72" android:scaleY="0.72" android:translateX="72" android:translateY="72">
-        <path android:fillColor="#F4C56A" android:pathData="M318,196m-62,0a62,62 0,1 1,124 0a62,62 0,1 1,-124 0" />
-        <path android:fillColor="#7CC4EC" android:strokeColor="#0C1820" android:strokeWidth="14" android:strokeLineJoin="round"
-            android:pathData="M236,118c-46,64 -82,112 -82,152a82,82 0,0 0,164 0c0,-40 -36,-88 -82,-152z" />
-        <path android:strokeColor="#E8F6FD" android:strokeWidth="12" android:strokeLineCap="round" android:strokeAlpha="0.8"
-            android:pathData="M200,276a38,38 0,0 0,30 38" />
-        <path android:strokeColor="#7CC4EC" android:strokeWidth="12" android:strokeLineCap="round" android:strokeAlpha="0.55"
-            android:pathData="M150,396h212" />
+    <group android:translateX="256" android:translateY="256">
+        <group android:scaleX="0.6" android:scaleY="0.6">
+            <group android:translateX="-290" android:translateY="-282">
+                <path android:strokeColor="#1F8AD6" android:strokeWidth="24" android:strokeLineCap="round" android:strokeLineJoin="round"
+                    android:pathData="M196,336 A56,56 0,0 1,166 232 A80,80 0,0 1,318 206 A56,56 0,0 1,336 318" />
+                <path android:strokeColor="#3AA6E8" android:strokeWidth="18" android:strokeLineCap="round"
+                    android:pathData="M214,352 L240,306 M256,352 L282,306 M298,352 L324,306" />
+                <path android:strokeColor="#14335C" android:strokeWidth="13" android:strokeLineCap="round"
+                    android:pathData="M380,160 V396 M380,160 H346 M380,160 H414" />
+                <path android:strokeColor="#14335C" android:strokeWidth="11"
+                    android:pathData="M311,160 a19,19 0,1 0,38 0 a19,19 0,1 0,-38 0 M411,160 a19,19 0,1 0,38 0 a19,19 0,1 0,-38 0" />
+                <path android:fillColor="#14335C"
+                    android:pathData="M371,160 a9,9 0,1 0,18 0 a9,9 0,1 0,-18 0" />
+                <path android:strokeColor="#14335C" android:strokeWidth="12" android:strokeLineCap="round"
+                    android:pathData="M440,296 V396" />
+                <path android:strokeColor="#14335C" android:strokeWidth="11" android:strokeLineCap="round"
+                    android:pathData="M414,246 H466 M410,268 H470 M414,290 H466" />
+                <path android:strokeColor="#1D5FD1" android:strokeWidth="13" android:strokeLineCap="round"
+                    android:pathData="M110,420 Q290,368 470,414" />
+            </group>
+        </group>
     </group>
 </vector>

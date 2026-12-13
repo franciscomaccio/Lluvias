@@ -28,7 +28,7 @@ public class MainActivity extends Activity {
         } else {
             agregar.setVisibility(View.GONE);
             ((TextView) findViewById(R.id.texto)).setText(
-                    "Mantené apretada la pantalla de inicio, tocá Widgets y buscá GaruApp.");
+                    "Mantené apretada la pantalla de inicio, tocá Widgets y buscá Garua.");
         }
 
         mostrarVersion();
