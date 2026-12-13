@@ -2,8 +2,9 @@
 // - Colchón de acordes + bajo + arpegio con eco, en loop.
 // - Cada pantalla cambia el clima del sonido: lluvia de fondo en las de lluvia, más apagado en la sequía,
 //   "pops" en las gotitas de la racha, todo más abierto en el cierre.
-// - Los navegadores no dejan sonar sin un toque: arranca con el primer toque en la tarjeta.
-// - Botón de parlante (no sale en la imagen). Si se silencia, queda guardado (localStorage 'climaRecapSonido').
+// - Suena por defecto: intenta arrancar apenas abre la página. Si el navegador no lo deja sin un toque
+//   (regla de autoplay), arranca con el primer toque en cualquier lado y el parlante late mientras espera.
+// - Botón de parlante (no sale en la imagen). Silenciar vale solo para esa visita (pedido de Fran).
 (() => {
   'use strict';
   const KEY = 'climaRecapSonido';
@@ -11,7 +12,7 @@
   let ctx = null, master, musica, filtro, lluviaGain, eco, timer = 0, paso = 0, proxima = 0;
   let activo = false, pausado = false, tema = 0;
   let muted = false;
-  try { muted = localStorage.getItem(KEY) === 'no'; } catch (e) {}
+  try { localStorage.removeItem(KEY); } catch (e) {} // antes se guardaba el silencio
 
   const BPM = 84, CORCHEA = 60 / BPM / 2;
   // Fa maj7, La m7, Do maj7, Sol 6 (dos compases cada uno, en corcheas = 16 pasos por acorde).
@@ -136,7 +137,8 @@
     if (activo || muted || !AC) return;
     if (!ctx) crear();
     activo = true;
-    ctx.resume();
+    const r = ctx.resume();
+    if (r && r.then) r.then(boton, boton);
     proxima = ctx.currentTime + 0.1;
     master.gain.cancelScheduledValues(ctx.currentTime);
     master.gain.setValueAtTime(master.gain.value, ctx.currentTime);
@@ -177,6 +179,7 @@
     if (!btn) return;
     const on = activo && !muted;
     btn.classList.toggle('on', on);
+    btn.classList.toggle('espera', on && ctx && ctx.state !== 'running' && !pausado && !document.hidden);
     btn.setAttribute('aria-label', on ? 'Silenciar' : 'Activar sonido');
     btn.title = btn.getAttribute('aria-label');
     btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/>' +
@@ -194,17 +197,20 @@
       boton();
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
+        // Si estaba esperando el permiso del navegador, este toque lo da: no se silencia.
+        if (activo && ctx.state !== 'running') { ctx.resume().then(boton, boton); return; }
         muted = activo; // si estaba sonando, se silencia; si no, se activa
-        try { localStorage.setItem(KEY, muted ? 'no' : 'si'); } catch (er) {}
         if (muted) parar(); else arrancar();
       });
-      // Primer toque en cualquier lado de la tarjeta: arranca (si no está silenciado).
-      const primero = (e) => {
-        if (e.target.closest('.r-sonido')) return;
-        card.removeEventListener('pointerdown', primero);
-        arrancar();
+      // Arranca ya. Si el navegador lo frena, el primer toque o tecla en cualquier lado de la página lo destraba.
+      arrancar();
+      const EVENTOS = ['pointerdown', 'touchend', 'keydown', 'click'];
+      const destrabar = (e) => {
+        if (e.target.closest && e.target.closest('.r-sonido')) return;
+        if (!muted && ctx) { if (!activo) arrancar(); else ctx.resume().then(boton, boton); }
+        if (ctx && ctx.state === 'running') EVENTOS.forEach(ev => document.removeEventListener(ev, destrabar, true));
       };
-      card.addEventListener('pointerdown', primero);
+      EVENTOS.forEach(ev => document.addEventListener(ev, destrabar, true));
     },
     pantalla(nuevo, gotitas) {
       const cambio = nuevo !== tema || gotitas;
@@ -223,6 +229,6 @@
   };
   document.addEventListener('visibilitychange', () => {
     if (!ctx || !activo) return;
-    if (document.hidden) ctx.suspend(); else if (!pausado) ctx.resume();
+    if (document.hidden) ctx.suspend(); else if (!pausado) ctx.resume().then(boton, boton);
   });
 })();
