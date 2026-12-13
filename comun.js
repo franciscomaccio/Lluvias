@@ -3,7 +3,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.7';
+  const VERSION = '2.8';
   const VERSION_DATE = '13 de diciembre de 2026';
 
   const ALL_PAGES = [
@@ -323,6 +323,8 @@
   dlg.innerHTML =
     '<form method="dialog"><button class="info-close" aria-label="Cerrar">×</button></form>' +
     '<h2>Acerca de</h2>' +
+    '<div class="info-logo" style="background:#fff;border-radius:18px;padding:16px 20px;margin:4px auto 14px;max-width:260px;text-align:center">' +
+    '<img src="icons/logo-garua.png" alt="Garua finito" width="560" height="444" style="width:100%;height:auto;display:block"></div>' +
     '<dl>' +
     '<dt>Desarrollo</dt><dd><a href="mailto:francisco.maccio@gmail.com">Francisco Macció</a></dd>' +
     '<dt>Clima</dt><dd>Datos relevados por mi estación meteorológica, ubicada en Malagueño, Córdoba, Argentina.</dd>' +
