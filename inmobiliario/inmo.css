@@ -65,3 +65,14 @@ body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--sa
 .cba-foot { font-size: .75rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; }
 .cba-foot code { font-size: .72rem; }
 @media (max-width: 500px) { .cba { padding: 18px 12px 30px; } .cba-card { padding: 14px; } }
+
+/* Fuentes */
+.cba-fuentes h3 { font-size: .92rem; font-weight: 600; margin: 18px 0 6px; }
+.cba-fuentes a { color: var(--c-venta); }
+.cba-dl { margin: 0; font-size: .84rem; }
+.cba-dl dt { font-weight: 600; margin-top: 12px; }
+.cba-dl dd { margin: 3px 0 0; color: var(--muted); line-height: 1.5; }
+.cba-nivel { display: inline-block; font-size: .7rem; font-weight: 600; padding: 1px 7px; border-radius: 99px; margin-left: 4px; vertical-align: 1px; white-space: nowrap; }
+.cba-n-dato { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+.cba-n-ancla { background: color-mix(in srgb, var(--c-venta) 16%, transparent); color: var(--c-venta); }
+.cba-n-est { background: color-mix(in srgb, var(--muted) 18%, transparent); color: var(--muted); }
