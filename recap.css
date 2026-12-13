@@ -146,3 +146,6 @@
 .r-sonido svg { width: 44px; height: 44px; fill: none; stroke: rgba(255,255,255,.8); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .r-sonido svg path:first-child { fill: rgba(255,255,255,.8); }
 .r-sonido.on { background: rgba(255,255,255,.16); }
+/* Esperando el primer toque para poder sonar (regla de los navegadores). */
+.card.recap > .r-sonido.espera { animation: late-son 1.2s ease-in-out infinite; background: rgba(255,255,255,.28); }
+@keyframes late-son { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,255,255,.35); } 50% { transform: scale(1.12); box-shadow: 0 0 0 18px rgba(255,255,255,0); } }
