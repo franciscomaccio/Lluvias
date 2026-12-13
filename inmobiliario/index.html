@@ -48,6 +48,12 @@
         <option value="costo">Solo costo de construcción</option>
       </select>
     </label>
+    <label class="cba-field">Costo de construcción
+      <select class="cba-input" id="f-costo">
+        <option value="privado">Obra privada</option>
+        <option value="social">Vivienda social tipo (ICC-Cba)</option>
+      </select>
+    </label>
     <label class="cba-field">Desde
       <select class="cba-input" id="f-desde"></select>
     </label>
@@ -79,7 +85,7 @@
     <div class="cba-card">
       <div class="cba-tile-label">Costo de construcción, último año</div>
       <div class="cba-big" id="k-costo">—</div>
-      <div class="cba-tile-label">US$/m² · vivienda social tipo de 50 m² (ICC-Cba), no obra privada</div>
+      <div class="cba-tile-label">US$/m² · <span id="k-costo-tipo">obra privada</span></div>
     </div>
     <div class="cba-card">
       <div class="cba-tile-label">Venta ÷ costo de construcción</div>
@@ -136,7 +142,7 @@
     <ul>
       <li><b>Precio de venta:</b> precio pedido (de publicación) en dólares billete por m². Desde 2017, Zonaprop Index Córdoba (departamentos, promedio de la ciudad). 2003, 2008 y 2016 se anclan en el estudio de la revista QUID 16 sobre avisos de La Voz del Interior en Alberdi, Alta Córdoba y General Paz. 1983–2002 es una reconstrucción aproximada a partir de la evolución nacional (caída de 2002, convertibilidad, hiperinflación).</li>
       <li><b>Zonas y tipos:</b> multiplicadores sobre el promedio de la ciudad, guiados por los rankings actuales de Zonaprop y Mercado Libre/UdeSA y por la valorización de la periferia y Gran Córdoba que muestra IDECOR. Son estimaciones.</li>
-      <li><b>Costo de construcción:</b> Índice del Costo de la Construcción de Córdoba (vivienda social tipo, Dirección General de Estadística y Censos), pasado a dólares oficiales. Una obra privada estándar cuesta bastante más que esta vivienda tipo.</li>
+      <li><b>Costo de construcción:</b> por defecto, obra privada (costo directo de Apymeco en los años que hay dato, estimado el resto; ver Fuentes). Con el selector se puede ver en cambio el Índice del Costo de la Construcción de Córdoba (vivienda social tipo, Dirección General de Estadística y Censos), pasado a dólares oficiales. Una obra privada estándar cuesta bastante más que esta vivienda tipo.</li>
       <li><b>Dólar blue / billete:</b> la moneda en que se publican y escrituran los inmuebles. El costo (en pesos) se divide por el blue.</li>
       <li><b>Dólar oficial:</b> todo pasado a pesos y dividido por el oficial del año. En años de cepo el inmueble "vale" más dólares oficiales.</li>
       <li><b>Dólar accesible:</b> el blue en años de cepo y el oficial cuando se podía comprar libremente.</li>
@@ -168,7 +174,16 @@
       <dd>Departamento × un multiplicador (casas de 0,75 en 1983 a 0,62 en 2026; oficinas de 1,00 a 0,95). Sin fuente: es un supuesto.</dd>
     </dl>
 
-    <h3>Costo de construcción</h3>
+    <h3>Costo de construcción: obra privada (la opción por defecto)</h3>
+    <p class="cba-sub">No hay una serie publicada de costo de obra privada en dólares para Córdoba desde 1983. Se armó con las pocas mediciones en dólares que hay, todas de Apymeco (pymes constructoras de la Provincia de Buenos Aires), y se estimó el resto. Es costo directo: no incluye IVA, terreno, honorarios ni ganancia del desarrollador. En Córdoba suele ser algo más barato que en Buenos Aires.</p>
+    <dl class="cba-dl">
+      <dt>2020, 2025 y 2026 <span class="cba-nivel cba-n-dato">Publicado (Buenos Aires)</span></dt>
+      <dd>Apymeco, costo directo en US$/m². 2026: <a href="https://www.lavozdesanjusto.com.ar/construir-en-la-argentina-volvio-a-encarecerse-el-costo-del-m2-supero-los-225-millones-y-rozo-maximos-en-dolares" target="_blank" rel="noopener">US$ 1.503 en junio</a> (edificio de planta baja + 9 pisos) → 1.500. 2025: <a href="https://www.iprofesional.com/realestate/440754-cual-es-costo-construccion-en-dolares-por-metro-cuadrado-en-argentina" target="_blank" rel="noopener">US$ 1.351 en noviembre</a> y <a href="https://www.iprofesional.com/realestate/448329-sube-fuerte-el-costo-de-construccion-en-dolares-cuanto-hay-que-invertir-por-m2" target="_blank" rel="noopener">US$ 1.334 en diciembre</a> → 1.340. 2020: <a href="https://www.iprofesional.com/realestate/440754-cual-es-costo-construccion-en-dolares-por-metro-cuadrado-en-argentina" target="_blank" rel="noopener">unos US$ 850 de promedio en el 1.er semestre</a>; la nota no dice para qué tipología.</dd>
+      <dt>Resto de 1983–2024 <span class="cba-nivel cba-n-est">Estimación propia</span></dt>
+      <dd>Costo de vivienda social (abajo) × un multiplicador. El multiplicador sale de dividir los datos de Apymeco por la vivienda social de ese año: 1,81 en 2020, 2,23 en 2025 y 2,34 en 2026. Antes de 2020 se usa 1,81 fijo y entre 2020 y 2025 se interpola. Así, por ejemplo, la convertibilidad queda en unos US$ 900/m². Como contraste local, el Colegio de Arquitectos de Córdoba daba <a href="https://www.argentina.gob.ar/sites/default/files/costos_del_metro_cuadrado_de_construccion_en_argentina.pdf" target="_blank" rel="noopener">$52.212/m² en octubre de 2020</a> para una casa de 130 m², unos US$ 650 al oficial de entonces, por debajo de los US$ 850 de Apymeco.</dd>
+    </dl>
+
+    <h3>Costo de construcción: vivienda social tipo (opcional)</h3>
     <dl class="cba-dl">
       <dt>2021, 2022, 2024 y 2025 <span class="cba-nivel cba-n-dato">Publicado, convertido</span></dt>
       <dd>Índice del Costo de la Construcción de Córdoba (vivienda social tipo de 50,25 m²: cocina-comedor, 2 dormitorios y baño, mampostería de ladrillo cerámico y losa; $/m²), Dirección General de Estadística y Censos de la Provincia: <a href="https://datosestadistica.cba.gov.ar/dataset/indice-de-costo-de-la-construccion" target="_blank" rel="noopener">datos abiertos</a>. Los pesos se pasaron a dólares con el oficial y se redondearon; no se usó un mes ni un tipo de cambio documentado, así que al verificar puede haber diferencias de algunos dólares. Como referencia: en mayo de 2026 el ICC-Cba superó los <a href="https://www.lavozdesanjusto.com.ar/el-costo-de-la-construccion-en-cordoba-aumento-13-en-mayo" target="_blank" rel="noopener">$930.000/m²</a>, unos US$ 620–640 al oficial. Una obra privada cuesta mucho más: el costo directo de un edificio de 10 pisos que mide Apymeco en Buenos Aires rondó los <a href="https://www.lavozdesanjusto.com.ar/construir-en-la-argentina-volvio-a-encarecerse-el-costo-del-m2-supero-los-225-millones-y-rozo-maximos-en-dolares" target="_blank" rel="noopener">US$ 1.500/m² en junio de 2026</a>, sin IVA, terreno ni honorarios.</dd>
@@ -190,6 +205,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
 <script src="config.js?v=1"></script>
-<script src="inmo.js?v=2"></script>
+<script src="inmo.js?v=3"></script>
 </body>
 </html>

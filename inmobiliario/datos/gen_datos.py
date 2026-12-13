@@ -54,6 +54,19 @@ COSTO = {1983:300,1984:330,1985:260,1986:290,1987:280,1988:300,1989:220,1990:330
  2012:650,2013:690,2014:610,2015:720,2016:600,2017:700,2018:560,2019:470,2020:470,2021:500,
  2022:620,2023:570,2024:550,2025:600,2026:640}
 CAL_COSTO = {y: ("dato" if y in (2021, 2022, 2024, 2025) else "estimación") for y in AÑOS}
+# Costo de construcción de OBRA PRIVADA en US$ oficiales / m2 (costo directo: sin IVA,
+# terreno ni honorarios). No hay una serie publicada para Córdoba desde 1983, así que se
+# arma como ICC-Cba (vivienda social) × un multiplicador anclado en mediciones de Apymeco
+# (Buenos Aires, costo directo en dólares):
+#   2020: ~US$ 850 (promedio del 1.er semestre)
+#   2025: ~US$ 1.340 (nov-dic 2025)
+#   2026: ~US$ 1.500 (jun-2026, edificio de PB + 9 pisos)
+# Esos tres años se marcan "dato"; el resto usa el multiplicador (constante antes de 2020,
+# interpolado entre anclas) y se marca "estimación".
+COSTO_PRIV_DATO = {2020: 850, 2025: 1340, 2026: 1500}
+MULT_PRIV = {y: COSTO_PRIV_DATO[y] / COSTO[y] for y in COSTO_PRIV_DATO}
+COSTO_PRIV = {y: COSTO_PRIV_DATO.get(y, round(COSTO[y] * interp(MULT_PRIV, y) / 10) * 10) for y in AÑOS}
+CAL_COSTO_PRIV = {y: ("dato" if y in COSTO_PRIV_DATO else "estimación") for y in AÑOS}
 HITOS = {1985:"Plan Austral",1989:"Hiperinflación",1991:"Convertibilidad",2002:"Salida de la convertibilidad",
  2011:"Cepo cambiario",2016:"Fin del cepo",2018:"Crisis cambiaria",2019:"Vuelve el cepo",
  2020:"Pandemia",2023:"Mínimo del ciclo (may-23)",2025:"Salida del cepo (abr-25)"}
@@ -137,3 +150,16 @@ import pathlib
 raiz = pathlib.Path(__file__).resolve().parents[2]
 (raiz / "supabase" / "migrations" / "20261213_inmobiliario.sql").write_text(sql)
 print(len(series), len(filas_k))
+
+# Segunda migración: columnas del costo de obra privada (se agregan sin tocar lo anterior).
+updates = "\n".join(f"update public.inmo_macro set costo_privado_usd_oficial_m2 = {COSTO_PRIV[y]}, calidad_costo_privado = {q(CAL_COSTO_PRIV[y])} where anio = {y};" for y in AÑOS)
+sql2 = f"""-- Costo de construcción de obra privada (US$ oficiales / m2, costo directo).
+-- Generado por inmobiliario/datos/gen_datos.py: no editar a mano, regenerar.
+alter table public.inmo_macro add column if not exists costo_privado_usd_oficial_m2 integer;
+alter table public.inmo_macro add column if not exists calidad_costo_privado text
+  check (calidad_costo_privado in ('dato','estimación'));
+{updates}
+alter table public.inmo_macro alter column costo_privado_usd_oficial_m2 set not null;
+alter table public.inmo_macro alter column calidad_costo_privado set not null;
+"""
+(raiz / "supabase" / "migrations" / "20261213b_inmo_costo_privado.sql").write_text(sql2)

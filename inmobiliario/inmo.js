@@ -2,7 +2,12 @@
 // Lee inmo_precios e inmo_macro de Supabase y dibuja todo con d3.
 // Los filtros viven en la URL (?zona=…&tipo=…), así una vista se puede compartir.
 (() => {
-  const DEF = { zona: 'Promedio Córdoba Capital', tipo: 'Departamento', ref: 'blue', metrica: 'ambas', desde: 1983, hasta: 2026, pmin: null, pmax: null };
+  const DEF = { zona: 'Promedio Córdoba Capital', tipo: 'Departamento', ref: 'blue', metrica: 'ambas', costo: 'privado', desde: 1983, hasta: 2026, pmin: null, pmax: null };
+  // Costo de construcción: obra privada (por defecto) o vivienda social tipo del ICC-Cba.
+  const COSTO = {
+    privado: { campo: 'costo_privado_usd_oficial_m2', cal: 'calidad_costo_privado', txt: 'obra privada, costo directo (sin IVA, terreno ni honorarios)' },
+    social: { campo: 'costo_usd_oficial_m2', cal: 'calidad_costo', txt: 'vivienda social tipo de 50 m² (ICC-Cba)' },
+  };
   const REF = { blue: 'dólar blue / billete', oficial: 'dólar oficial', accesible: 'dólar accesible', constante: 'dólares de 2026' };
   const $ = (id) => document.getElementById(id);
   const num = (v) => Math.round(v).toLocaleString('es-AR');
@@ -23,6 +28,7 @@
     if (!['Departamento', 'Casa', 'Oficina'].includes(p.tipo)) p.tipo = DEF.tipo;
     if (!REF[p.ref]) p.ref = DEF.ref;
     if (!['ambas', 'venta', 'costo'].includes(p.metrica)) p.metrica = DEF.metrica;
+    if (!COSTO[p.costo]) p.costo = DEF.costo;
     return p;
   }
   let P = { ...DEF };
@@ -42,13 +48,13 @@
     return MERCADO
       .filter((r) => r.zona === P.zona && r.tipo === P.tipo && r.anio >= P.desde && r.anio <= P.hasta)
       .map((r) => {
-        const k = macroDe(r.anio);
+        const k = macroDe(r.anio), c = COSTO[P.costo], costoOf = k[c.campo];
         let venta, costo;
-        if (P.ref === 'oficial' || (P.ref === 'accesible' && !k.cepo)) { venta = r.venta_usd_m2 * k.brecha; costo = k.costo_usd_oficial_m2; }
-        else { venta = r.venta_usd_m2; costo = k.costo_usd_oficial_m2 / k.brecha; }
+        if (P.ref === 'oficial' || (P.ref === 'accesible' && !k.cepo)) { venta = r.venta_usd_m2 * k.brecha; costo = costoOf; }
+        else { venta = r.venta_usd_m2; costo = costoOf / k.brecha; }
         if (P.ref === 'constante') { const f = cpiBase / k.cpi_us; venta *= f; costo *= f; }
         return { anio: r.anio, venta: Math.round(venta), costo: Math.round(costo), ratio: Math.round((venta / costo) * 100) / 100,
-          calidad_venta: r.calidad, calidad_costo: k.calidad_costo, cepo: k.cepo, hito: k.hito || '' };
+          calidad_venta: r.calidad, calidad_costo: k[c.cal], cepo: k.cepo, hito: k.hito || '' };
       })
       .sort((a, b) => a.anio - b.anio);
   }
@@ -116,7 +122,7 @@
   // ---------- Dibujo ----------
   function dibujarTextos(k) {
     const set = (id, v) => { $(id).textContent = v; };
-    set('lede-zona', P.zona); set('lede-tipo', P.tipo.toLowerCase()); set('lede-ref', REF[P.ref]); set('k-ref', REF[P.ref]);
+    set('lede-zona', P.zona); set('lede-tipo', P.tipo.toLowerCase()); set('lede-ref', REF[P.ref]); set('k-ref', REF[P.ref]); set('k-costo-tipo', COSTO[P.costo].txt);
     set('rk-anio', String(P.hasta));
     if (!k) { ['lede-ini', 'lede-fin', 'lede-a0', 'lede-a1', 'lede-var', 'k-venta', 'k-var', 'k-costo', 'k-ratio', 'k-ratio-prom'].forEach((id) => set(id, '—')); return; }
     set('lede-ini', usd(k.venta_ini)); set('lede-fin', usd(k.venta_fin));
@@ -240,7 +246,7 @@
 
   function sincronizarControles() {
     const sync = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v == null ? '' : String(v); };
-    sync('f-zona', P.zona); sync('f-tipo', P.tipo); sync('f-ref', P.ref); sync('f-metrica', P.metrica);
+    sync('f-zona', P.zona); sync('f-tipo', P.tipo); sync('f-ref', P.ref); sync('f-metrica', P.metrica); sync('f-costo', P.costo);
     sync('f-desde', P.desde); sync('f-hasta', P.hasta); sync('f-pmin', P.pmin); sync('f-pmax', P.pmax);
   }
 
@@ -263,6 +269,7 @@
     $('f-tipo').addEventListener('change', (e) => setParams({ tipo: e.target.value }));
     $('f-ref').addEventListener('change', (e) => setParams({ ref: e.target.value }));
     $('f-metrica').addEventListener('change', (e) => setParams({ metrica: e.target.value }));
+    $('f-costo').addEventListener('change', (e) => setParams({ costo: e.target.value }));
     $('f-desde').addEventListener('change', (e) => setParams({ desde: Number(e.target.value) }));
     $('f-hasta').addEventListener('change', (e) => setParams({ hasta: Number(e.target.value) }));
     $('f-pmin').addEventListener('change', (e) => setParams({ pmin: e.target.value === '' ? null : Number(e.target.value) }));
@@ -293,7 +300,8 @@
       const [m, k] = await Promise.all([traer('inmo_precios', 'zona,tipo,anio'), traer('inmo_macro', 'anio')]);
       MERCADO = m.map((r) => ({ ...r, anio: Number(r.anio), venta_usd_m2: Number(r.venta_usd_m2) }));
       MACRO = k.map((r) => ({ ...r, anio: Number(r.anio), brecha: Number(r.brecha), cpi_us: Number(r.cpi_us),
-        costo_usd_oficial_m2: Number(r.costo_usd_oficial_m2), cepo: r.cepo === true }));
+        costo_usd_oficial_m2: Number(r.costo_usd_oficial_m2),
+        costo_privado_usd_oficial_m2: Number(r.costo_privado_usd_oficial_m2), cepo: r.cepo === true }));
       ANIOS = MACRO.map((r) => r.anio).sort((a, b) => a - b);
       // Zonas en el orden en que se cargaron (promedio primero, Gran Córdoba al final).
       const orden = ['Promedio Córdoba Capital', 'Nueva Córdoba', 'Centro'];
