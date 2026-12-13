@@ -1,4 +1,4 @@
-// Tarjeta "Recap del año": lo más destacado del año en Tejas, como historias para compartir.
+// Tarjeta "Recap del año": lo más destacado del año en la estación principal, como historias para compartir.
 // Lluvia: registro del pluviómetro (rain_entries de la zona principal) y, si un día no tiene, lo que midió
 // la estación. Temperatura, viento, UV e intensidad: resumen diario de la estación (station_daily),
 // que existe desde el 6/12/2026, así que esa pantalla solo aparece en los años con estación.
@@ -39,12 +39,19 @@
   const daily = new Map(); // día -> fila de station_daily
   const rainBy = new Map(); // día -> mm del pluviómetro
   let firstDay = null, year = +today().slice(0, 4), years = [];
+  // Nombre de la estación principal (de ella son los datos): "Estación Fran - Malagueño, …" → "Estación Fran".
+  let NOMBRE = 'la estación';
+  const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   async function load() {
-    const [d, p] = await Promise.all([
+    const [d, p, b] = await Promise.all([
       client.from('station_daily').select('*').order('day').limit(20000),
       client.from('profiles').select('id').eq('is_default', true).limit(1),
+      client.from('stations').select('name').eq('builtin', true).maybeSingle(),
     ]);
+    const n = b && b.data && String(b.data.name || '').split(' - ')[0].trim();
+    if (n) NOMBRE = n;
+    $('h-place').textContent = NOMBRE;
     daily.clear();
     ((d && d.data) || []).forEach(r => {
       for (const k in r) if (k !== 'day' && !k.endsWith('_at') && r[k] != null) r[k] = Number(r[k]);
@@ -130,7 +137,7 @@
 
     L.push({ tema: 0, html:
       '<div class="r-kicker">Tu año en el cielo de</div>' +
-      '<div class="r-title xl">Tejas<br>del Sur</div>' +
+      '<div class="r-title xl">' + esc(NOMBRE) + '</div>' +
       '<div class="r-yearbig">' + s.y + '</div>' +
       '<p class="r-text">Lluvias, sequías y récords' + (s.estacion ? ' de la estación' : ' del pluviómetro') + (s.completo ? '.' : ', hasta el ' + fecha(s.end) + '.') + '</p>' +
       '<div class="r-hint no-captura">Tocá para seguir →</div>' });
@@ -223,7 +230,7 @@
     const fila = (k, v) => '<div class="r-row"><span>' + k + '</span><b>' + v + '</b></div>';
     L.push({ tema: 8, html:
       '<div class="r-kicker">Así fue</div>' +
-      '<div class="r-title">' + s.y + ' en Tejas</div>' +
+      '<div class="r-title">' + s.y + ' en ' + esc(NOMBRE) + '</div>' +
       '<div class="r-list">' +
       fila('Lluvia total', mm(s.total) + ' mm') +
       fila('Días con lluvia', fmt(s.rainy)) +

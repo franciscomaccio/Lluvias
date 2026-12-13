@@ -5,7 +5,7 @@
   // Los carga la Edge Function smn-alerts-sync (feed CAP del SMN) en smn_alerts cada 10 minutos.
   const TZ = 'America/Argentina/Cordoba';
   // Punto de referencia: la estación elegida en Configuración (por defecto, la de Tejas).
-  const TEJAS = { name: 'Tejas del Sur', short: 'Tejas', lon: -64.312, lat: -31.438, tejas: true };
+  const TEJAS = { name: 'la estación', short: 'la estación', lon: -64.312, lat: -31.438, tejas: true };
   let HOME = TEJAS;
   const CITIES = [
     { name: 'Cruz del Eje', lon: -64.80, lat: -30.72 },
@@ -73,14 +73,18 @@
   // ---------- Datos ----------
   let alerts = [], sync = null, loaded = false;
 
+  // Nombre corto de una estación: "Estación Fran - Malagueño, Córdoba, AR" → "Estación Fran".
+  const corto = (n) => String(n || '').split(' - ')[0].trim();
+  const conNombre = (o, n) => (n = corto(n)) ? Object.assign({}, o, { name: n, short: n.length > 18 ? n.slice(0, 17) + '…' : n }) : o;
   async function station() {
     let id = null;
     try { id = localStorage.getItem('climaEstacion'); } catch (e) { /* sin localStorage */ }
-    if (!id) return TEJAS;
-    const { data } = await client.from('stations').select('id, name, location_label, lat, lon, builtin').eq('id', id).maybeSingle();
-    if (!data || data.builtin || data.lat == null || data.lon == null) return TEJAS;
-    const name = String(data.name || 'Tu estación').split(' - ')[0].trim();
-    return { name, short: name.length > 18 ? name.slice(0, 17) + '…' : name, lat: +data.lat, lon: +data.lon, tejas: false };
+    let q = client.from('stations').select('id, name, location_label, lat, lon, builtin');
+    q = id ? q.eq('id', id) : q.eq('builtin', true);
+    const { data } = await q.maybeSingle();
+    // La principal: su nombre, con la ubicación y la lógica de siempre.
+    if (!data || data.builtin || data.lat == null || data.lon == null) return conNombre(TEJAS, data && data.builtin ? data.name : null);
+    return conNombre({ lat: +data.lat, lon: +data.lon, tejas: false }, data.name || 'Tu estación');
   }
   // ¿La alerta alcanza a la estación elegida? Para Tejas lo decide la función (también mira las zonas
   // sin polígono); para otra estación, si su punto cae dentro de algún polígono de la alerta.
