@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mercado inmobiliario de Córdoba, 1983–2026</title>
+<meta name="description" content="Precio del m² de venta y costo de construcción en Córdoba desde 1983, por zona, tipo de inmueble y tipo de dólar.">
+<meta name="theme-color" content="#f6f3ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16181b" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%A0%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="inmo.css?v=1">
+</head>
+<body>
+<main class="cba" id="top">
+  <header id="encabezado">
+    <h1 class="cba-title">Mercado inmobiliario de Córdoba, 1983–2026</h1>
+    <p class="cba-lede" id="resumen">En <span id="lede-zona">—</span> (<span id="lede-tipo">—</span>), el m² pasó de <b id="lede-ini">—</b> en <span id="lede-a0">—</span> a <b id="lede-fin">—</b> en <span id="lede-a1">—</span>, una variación de <b id="lede-var">—</b>, medido en <span id="lede-ref">—</span>.</p>
+  </header>
+
+  <p class="cba-warn" id="aviso">Ojo: solo el promedio de departamentos de Córdoba Capital desde 2017 (Zonaprop) y algunos años del costo de construcción son datos publicados. El resto (1983–2016, zonas, tipos y Gran Córdoba) son estimaciones para armar la estructura; en el gráfico y la tabla se ven con puntos huecos y en cursiva. Sirven para ver tendencias, no para tasar.</p>
+
+  <section class="cba-filters" id="filtros" aria-label="Filtros">
+    <label class="cba-field">Zona
+      <select class="cba-input" id="f-zona"></select>
+    </label>
+    <label class="cba-field">Tipo de inmueble
+      <select class="cba-input" id="f-tipo">
+        <option value="Departamento">Departamento</option>
+        <option value="Casa">Casa</option>
+        <option value="Oficina">Oficina</option>
+      </select>
+    </label>
+    <label class="cba-field">Referencia en dólares
+      <select class="cba-input" id="f-ref">
+        <option value="blue">Dólar blue / billete</option>
+        <option value="oficial">Dólar oficial de cada año</option>
+        <option value="accesible">Dólar accesible (el que se podía comprar)</option>
+        <option value="constante">Dólar constante de 2026</option>
+      </select>
+    </label>
+    <label class="cba-field">Qué mostrar
+      <select class="cba-input" id="f-metrica">
+        <option value="ambas">Venta y construcción</option>
+        <option value="venta">Solo precio de venta</option>
+        <option value="costo">Solo costo de construcción</option>
+      </select>
+    </label>
+    <label class="cba-field">Desde
+      <select class="cba-input" id="f-desde"></select>
+    </label>
+    <label class="cba-field">Hasta
+      <select class="cba-input" id="f-hasta"></select>
+    </label>
+    <div class="cba-field">Precio de venta US$/m² (filtra el ranking)
+      <div class="cba-range">
+        <input class="cba-input" id="f-pmin" type="number" min="0" step="50" placeholder="mín." aria-label="Precio mínimo">
+        <input class="cba-input" id="f-pmax" type="number" min="0" step="50" placeholder="máx." aria-label="Precio máximo">
+      </div>
+    </div>
+    <div class="cba-field"><button class="cba-btn" id="f-reset" type="button">Restablecer filtros</button></div>
+  </section>
+
+  <p class="cba-error" id="estado" hidden></p>
+
+  <section class="cba-tiles" id="kpis">
+    <div class="cba-card">
+      <div class="cba-tile-label">Precio de venta, último año del período</div>
+      <div class="cba-big" id="k-venta">—</div>
+      <div class="cba-tile-label">US$/m² · <span id="k-ref">—</span></div>
+    </div>
+    <div class="cba-card">
+      <div class="cba-tile-label">Variación en el período elegido</div>
+      <div class="cba-big" id="k-var">—</div>
+      <div class="cba-tile-label">precio de venta, punta a punta</div>
+    </div>
+    <div class="cba-card">
+      <div class="cba-tile-label">Costo de construcción, último año</div>
+      <div class="cba-big" id="k-costo">—</div>
+      <div class="cba-tile-label">US$/m² · vivienda tipo ICC-Cba</div>
+    </div>
+    <div class="cba-card">
+      <div class="cba-tile-label">Venta ÷ costo de construcción</div>
+      <div class="cba-big" id="k-ratio">—</div>
+      <div class="cba-tile-label">promedio del período: <span id="k-ratio-prom">—</span></div>
+    </div>
+  </section>
+
+  <section class="cba-card" id="evolucion">
+    <h2>Precio de venta y costo de construcción por año</h2>
+    <p class="cba-sub">US$/m², promedio anual. Las franjas grises son años con cepo o control de cambios, cuando el dólar oficial y el blue se separan.</p>
+    <div class="cba-legend">
+      <span class="cba-key"><span class="cba-sw c-venta"></span>Precio de venta</span>
+      <span class="cba-key"><span class="cba-sw c-costo"></span>Costo de construcción</span>
+      <span class="cba-key"><span class="cba-dot lleno"></span>Dato publicado</span>
+      <span class="cba-key"><span class="cba-dot hueco"></span>Estimación</span>
+      <span class="cba-key"><span class="cba-band"></span>Cepo / control de cambios</span>
+    </div>
+    <div class="cba-chart" id="chart-evol"></div>
+  </section>
+
+  <div class="cba-two">
+    <section class="cba-card" id="relacion">
+      <h2>Cuántas veces el costo de construir vale el m² vendido</h2>
+      <p class="cba-sub">Venta ÷ costo de construcción. Alto: construir para vender rinde más. Bajo: conviene construir antes que comprar.</p>
+      <div class="cba-chart cba-short" id="chart-ratio"></div>
+    </section>
+    <section class="cba-card" id="ranking-zonas">
+      <h2>Precio de venta por zona en <span id="rk-anio">—</span></h2>
+      <p class="cba-sub">US$/m², mismo tipo y referencia en dólares. Usá el rango de precio para acotar.</p>
+      <div class="cba-chart cba-short" id="chart-zonas"></div>
+    </section>
+  </div>
+
+  <section class="cba-card" id="tabla">
+    <h2>Serie año por año</h2>
+    <p class="cba-sub">En cursiva, los valores estimados.</p>
+    <div class="cba-tablewrap">
+      <table class="cba-table">
+        <thead><tr>
+          <th>Año</th>
+          <th>Venta US$/m²</th>
+          <th>Construcción US$/m²</th>
+          <th>Venta ÷ costo</th>
+          <th>Contexto</th>
+        </tr></thead>
+        <tbody id="tabla-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <details class="cba-notes" id="metodologia">
+    <summary>Cómo se armaron los números y qué significa cada dólar</summary>
+    <ul>
+      <li><b>Precio de venta:</b> precio pedido (de publicación) en dólares billete por m². Desde 2017, Zonaprop Index Córdoba (departamentos, promedio de la ciudad). 2003, 2008 y 2016 se anclan en el estudio de la revista QUID 16 sobre avisos de La Voz del Interior en Alberdi, Alta Córdoba y General Paz. 1983–2002 es una reconstrucción aproximada a partir de la evolución nacional (caída de 2002, convertibilidad, hiperinflación).</li>
+      <li><b>Zonas y tipos:</b> multiplicadores sobre el promedio de la ciudad, guiados por los rankings actuales de Zonaprop y Mercado Libre/UdeSA y por la valorización de la periferia y Gran Córdoba que muestra IDECOR. Son estimaciones.</li>
+      <li><b>Costo de construcción:</b> Índice del Costo de la Construcción de Córdoba (vivienda social tipo, Dirección General de Estadística y Censos), pasado a dólares oficiales. Una obra privada estándar cuesta bastante más que esta vivienda tipo.</li>
+      <li><b>Dólar blue / billete:</b> la moneda en que se publican y escrituran los inmuebles. El costo (en pesos) se divide por el blue.</li>
+      <li><b>Dólar oficial:</b> todo pasado a pesos y dividido por el oficial del año. En años de cepo el inmueble "vale" más dólares oficiales.</li>
+      <li><b>Dólar accesible:</b> el blue en años de cepo y el oficial cuando se podía comprar libremente.</li>
+      <li><b>Dólar constante de 2026:</b> dólares billete ajustados por la inflación de EE.UU. (CPI), para comparar poder de compra entre décadas.</li>
+      <li><b>Brecha cambiaria:</b> promedios anuales aproximados.</li>
+    </ul>
+  </details>
+
+  <footer class="cba-foot">Datos: tablas <code>inmo_precios</code> e <code>inmo_macro</code> en Supabase · los filtros quedan en la dirección de la página, así se puede compartir una vista.</footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="config.js?v=1"></script>
+<script src="inmo.js?v=1"></script>
+</body>
+</html>
+
