@@ -2,7 +2,7 @@
 // Regla: con internet todo viene SIEMPRE de la red (los datos en vivo nunca se guardan).
 // Solo se guarda una copia de las páginas, estilos, scripts e íconos para que la app
 // abra aunque no haya conexión.
-const CACHE = 'clima-tejas-v41';
+const CACHE = 'clima-tejas-v42';
 // Las otras tarjetas se guardan la primera vez que se abren (Cloudflare las sirve
 // sin ".html", así que no conviene pedirlas de antemano).
 const SHELL = ['./', 'manifest.webmanifest', 'icons/icono-192.png', 'icons/icono-512.png'];
@@ -37,9 +37,16 @@ async function networkFirst(e, req, sameSite) {
     if ((res.ok && !res.redirected) || res.type === 'opaque') e.waitUntil(store(req, res.clone(), sameSite));
     return res;
   } catch (err) {
+    // Si hay internet, un segundo intento simple (siguiendo redirecciones, por ejemplo
+    // semanal.html -> /semanal) antes de recurrir a la copia: así nunca se cae al inicio
+    // por un error pasajero.
+    if (req.mode === 'navigate' && self.navigator.onLine !== false) {
+      try { return await fetch(req.url, { credentials: 'same-origin' }); } catch (e2) { /* sigue */ }
+    }
     // Sin conexión: se usa la última copia guardada.
     const cache = await caches.open(CACHE);
     const hit = await cache.match(req, { ignoreSearch: sameSite }) ||
+      (sameSite && /\.html$/.test(url0(req)) ? await cache.match(url0(req).replace(/\.html$/, ''), { ignoreSearch: true }) : null) ||
       (req.mode === 'navigate' ? await cache.match('./', { ignoreSearch: true }) : null);
     if (hit) return hit;
     throw err;
@@ -83,3 +90,6 @@ self.addEventListener('notificationclick', (e) => {
     await self.clients.openWindow(target);
   })());
 });
+
+// Dirección sin parámetros (para buscar la copia de "pagina.html" guardada como "pagina").
+function url0(req) { const u = new URL(req.url); return u.origin + u.pathname; }
