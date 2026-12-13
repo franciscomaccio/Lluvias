@@ -11,7 +11,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:fontFamily="serif"
-        android:text="Widget Clima Tejas"
+        android:text="Widget GaruApp"
         android:textColor="@color/ink"
         android:textSize="26sp" />
 
@@ -22,7 +22,7 @@
         android:layout_marginTop="12dp"
         android:gravity="center"
         android:lineSpacingExtra="4dp"
-        android:text="Mantené apretada la pantalla de inicio, tocá Widgets y buscá Clima Tejas. O usá el botón de abajo."
+        android:text="Mantené apretada la pantalla de inicio, tocá Widgets y buscá GaruApp. O usá el botón de abajo."
         android:textColor="@color/ink_soft"
         android:textSize="15sp" />
 
@@ -63,7 +63,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:backgroundTint="#16262F"
-        android:text="Abrir Clima Tejas"
+        android:text="Abrir GaruApp"
         android:textAllCaps="false"
         android:textColor="@color/ink" />
 

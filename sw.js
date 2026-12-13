@@ -1,8 +1,8 @@
-// Service worker de Clima Tejas.
+// Service worker de GaruApp.
 // Regla: con internet todo viene SIEMPRE de la red (los datos en vivo nunca se guardan).
 // Solo se guarda una copia de las páginas, estilos, scripts e íconos para que la app
 // abra aunque no haya conexión.
-const CACHE = 'clima-tejas-v34';
+const CACHE = 'clima-tejas-v35';
 // Las otras tarjetas se guardan la primera vez que se abren (Cloudflare las sirve
 // sin ".html", así que no conviene pedirlas de antemano).
 const SHELL = ['./', 'manifest.webmanifest', 'icons/icono-192.png', 'icons/icono-512.png'];
@@ -58,7 +58,7 @@ async function store(req, res, sameSite) {
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Clima Tejas', {
+  e.waitUntil(self.registration.showNotification(d.title || 'GaruApp', {
     body: d.body || '',
     tag: d.tag || 'clima',
     renotify: true,
