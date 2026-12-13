@@ -26,7 +26,10 @@ android {
 
     buildTypes {
         release {
-            minifyEnabled false
+            // R8 achica el APK (las librerías de Wear pesan mucho para un reloj).
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.release
         }
     }
@@ -43,5 +46,5 @@ dependencies {
     implementation 'androidx.wear.tiles:tiles:1.4.1'
     implementation 'androidx.wear.protolayout:protolayout:1.2.1'
     implementation 'androidx.wear:wear-remote-interactions:1.1.0'
-    implementation 'com.google.guava:guava:33.3.1-android'
+    implementation 'androidx.concurrent:concurrent-futures:1.2.0'
 }

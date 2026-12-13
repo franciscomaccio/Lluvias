@@ -13,7 +13,8 @@ import androidx.wear.tiles.RequestBuilders;
 import androidx.wear.tiles.TileBuilders;
 import androidx.wear.tiles.TileService;
 
-import com.google.common.util.concurrent.Futures;
+import androidx.concurrent.futures.CallbackToFutureAdapter;
+
 import com.google.common.util.concurrent.ListenableFuture;
 
 import org.json.JSONObject;
@@ -49,14 +50,15 @@ public class GaruaTile extends TileService {
                 .setFreshnessIntervalMillis(15 * 60 * 1000L)
                 .setTileTimeline(TimelineBuilders.Timeline.fromLayoutElement(raiz))
                 .build();
-        return Futures.immediateFuture(tile);
+        return CallbackToFutureAdapter.getFuture(c -> c.set(tile));
     }
 
     @NonNull
     @Override
     protected ListenableFuture<ResourceBuilders.Resources> onTileResourcesRequest(
             @NonNull RequestBuilders.ResourcesRequest req) {
-        return Futures.immediateFuture(new ResourceBuilders.Resources.Builder().setVersion(RES).build());
+        ResourceBuilders.Resources r = new ResourceBuilders.Resources.Builder().setVersion(RES).build();
+        return CallbackToFutureAdapter.getFuture(c -> c.set(r));
     }
 
     private LayoutElementBuilders.LayoutElement conDatos(JSONObject d) {
