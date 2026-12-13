@@ -87,6 +87,14 @@ Deno.serve(async (req: Request) => {
     solar_wm2: num(sol.solar),
   };
 
+  // Justo a medianoche la API devuelve todavía el contador diario de ayer (se
+  // reinicia unos minutos después). Si el dato de lluvia es de otro día, la
+  // lluvia de hoy todavía es 0: no se guarda lo de ayer como si fuera de hoy.
+  const rainTime = Number(rain.daily?.time);
+  const rainDay = todayInTz(rainTime ? new Date(rainTime * 1000) : ts);
+  const today = todayInTz(ts);
+  if (rainDay !== today && reading.rain_daily_mm !== null) reading.rain_daily_mm = 0;
+
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
@@ -127,9 +135,6 @@ Deno.serve(async (req: Request) => {
   // Lluvia del día a rain_entries. El día sale de la hora del propio dato de lluvia:
   // justo a medianoche la API puede devolver todavía el acumulado de ayer (la
   // estación reinicia el contador unos minutos después) y no hay que cargarlo hoy.
-  const rainTime = Number(rain.daily?.time);
-  const rainDay = todayInTz(rainTime ? new Date(rainTime * 1000) : ts);
-  const today = todayInTz(ts);
   const userId = Deno.env.get("STATION_USER_ID") ?? null;
   if (rainDay === today && reading.rain_daily_mm !== null) {
     if (reading.rain_daily_mm > 0) {
