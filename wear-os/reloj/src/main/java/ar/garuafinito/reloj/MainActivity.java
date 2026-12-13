@@ -47,8 +47,14 @@ public class MainActivity extends Activity {
             return;
         }
         temp.setText(Formato.temp(d));
-        det.setText(Formato.st(d) + " · Hum " + Formato.humedad(d) + "\nViento " + Formato.viento(d)
-                + "\nLluvia hoy " + Formato.lluvia(d) + " mm");
+        String maxMin = "";
+        double max = Formato.num(d, "max_c"), min = Formato.num(d, "min_c");
+        if (!Double.isNaN(max)) maxMin = "  ↑" + Formato.fmt(max, 1) + "°  ↓" + Formato.fmt(min, 1) + "°";
+        det.setText(Formato.st(d) + maxMin);
+        ((TextView) findViewById(R.id.hum)).setText(Formato.humedad(d));
+        String r = Formato.rumbo(Formato.num(d, "wind_dir"));
+        ((TextView) findViewById(R.id.viento)).setText(Formato.fmt(Formato.num(d, "wind_kmh"), 0) + (r.isEmpty() ? "" : " " + r));
+        ((TextView) findViewById(R.id.lluvia)).setText(Formato.lluvia(d) + " mm");
         hace.setText(Formato.hace(d));
     }
 }
