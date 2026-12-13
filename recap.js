@@ -178,7 +178,7 @@
       '<div class="r-sun" aria-hidden="true"></div>' });
 
     // La racha lluviosa.
-    if (s.moja.n >= 2) L.push({ tema: 5, html:
+    if (s.moja.n >= 2) L.push({ tema: 5, gotitas: s.moja.n, html:
       '<div class="r-kicker">La racha más lluviosa</div>' +
       '<div class="r-big">' + big(s.moja.n, fmt(s.moja.n), 'días') + '</div>' +
       '<div class="r-title sm">seguidos con lluvia</div>' +
@@ -263,6 +263,7 @@
     [...cont.children].forEach((el, k) => el.classList.toggle('on', k === idx));
     [...barras.children].forEach((b, k) => { b.firstChild.style.width = k < idx ? '100%' : '0%'; });
     contar(cont.children[idx]);
+    if (window.RecapSonido) RecapSonido.pantalla(lista[idx].tema, lista[idx].gotitas || 0);
     transcurrido = 0; t0 = performance.now();
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(tick);
@@ -298,9 +299,9 @@
   card.addEventListener('pointerdown', (ev) => {
     if (ev.button !== 0 || ev.target.closest('button')) return;
     largo = false;
-    apretado = setTimeout(() => { largo = true; pausa = true; card.classList.add('pausa'); }, 260);
+    apretado = setTimeout(() => { largo = true; pausa = true; card.classList.add('pausa'); if (window.RecapSonido) RecapSonido.pausar(true); }, 260);
   });
-  const soltar = () => { clearTimeout(apretado); if (pausa) { pausa = false; card.classList.remove('pausa'); } };
+  const soltar = () => { clearTimeout(apretado); if (pausa) { pausa = false; card.classList.remove('pausa'); if (window.RecapSonido) RecapSonido.pausar(false); } };
   card.addEventListener('pointerup', soltar);
   card.addEventListener('pointercancel', () => { soltar(); largo = true; });
   card.addEventListener('pointerleave', soltar);
@@ -369,6 +370,7 @@
   const q = new URLSearchParams(location.search);
   window.ClimaRecap = { show: (i) => show(i), pausar: (on) => { pausa = on; } };
 
+  if (window.RecapSonido) RecapSonido.montar(card);
   load().then(() => {
     if (q.has('pantalla')) { show(+q.get('pantalla') - 1); pausa = true; }
   });
