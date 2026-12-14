@@ -59,7 +59,7 @@
 
     <!-- Pastilla 1: temperatura de la estación (texto = temp, título = sensación térmica). -->
     <ComplicationSlot slotId="0" name="temperatura" displayName="Temperatura"
-        x="39" y="262" width="180" height="48" supportedTypes="SHORT_TEXT">
+        x="39" y="262" width="180" height="48" supportedTypes="SHORT_TEXT EMPTY">
       <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY"
           primaryProvider="ar.garuafinito.reloj/ar.garuafinito.reloj.TempComplicacion"
           primaryProviderType="SHORT_TEXT" />
@@ -85,11 +85,12 @@
           </Text>
         </PartText>
       </Complication>
+      <Complication type="EMPTY" />
     </ComplicationSlot>
 
     <!-- Pastilla 2: lluvia de hoy (texto = mm, título = "mm hoy"). -->
     <ComplicationSlot slotId="1" name="lluvia" displayName="Lluvia"
-        x="231" y="262" width="180" height="48" supportedTypes="SHORT_TEXT">
+        x="231" y="262" width="180" height="48" supportedTypes="SHORT_TEXT EMPTY">
       <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY"
           primaryProvider="ar.garuafinito.reloj/ar.garuafinito.reloj.LluviaComplicacion"
           primaryProviderType="SHORT_TEXT" />
@@ -115,11 +116,12 @@
           </Text>
         </PartText>
       </Complication>
+      <Complication type="EMPTY" />
     </ComplicationSlot>
 
     <!-- Línea con humedad y viento. -->
     <ComplicationSlot slotId="2" name="humedadViento" displayName="Humedad y viento"
-        x="45" y="322" width="360" height="34" supportedTypes="LONG_TEXT SHORT_TEXT">
+        x="45" y="322" width="360" height="34" supportedTypes="LONG_TEXT SHORT_TEXT EMPTY">
       <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY"
           primaryProvider="ar.garuafinito.reloj/ar.garuafinito.reloj.ExtraComplicacion"
           primaryProviderType="LONG_TEXT" />
@@ -143,6 +145,7 @@
           </Text>
         </PartText>
       </Complication>
+      <Complication type="EMPTY" />
     </ComplicationSlot>
 
     <!-- Batería del reloj. -->
