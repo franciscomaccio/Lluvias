@@ -3,8 +3,8 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.9';
-  const VERSION_DATE = '13 de diciembre de 2026';
+  const VERSION = '3.0';
+  const VERSION_DATE = '15 de diciembre de 2026';
 
   const ALL_PAGES = [
     { id: 'station', href: './', name: 'Estación' },
@@ -322,9 +322,7 @@
   dlg.className = 'info';
   dlg.innerHTML =
     '<form method="dialog"><button class="info-close" aria-label="Cerrar">×</button></form>' +
-    '<h2>Acerca de</h2>' +
-    '<div class="info-logo" style="margin:4px 0 14px;border-radius:14px;overflow:hidden">' +
-    '<img src="icons/banner-garua.jpg" alt="Garua finito · Estación Meteorológica" width="900" height="301" style="width:100%;height:auto;display:block"></div>' +
+    '<h2>Acerca de Chaparrón</h2>' +
     '<dl>' +
     '<dt>Desarrollo</dt><dd><a href="mailto:francisco.maccio@gmail.com">Francisco Macció</a></dd>' +
     '<dt>Clima</dt><dd>Datos relevados por mi estación meteorológica, ubicada en Malagueño, Córdoba, Argentina.</dd>' +
