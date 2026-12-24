@@ -1,0 +1,51 @@
+name: Reloj Wear OS
+
+on:
+  push:
+    paths:
+      - 'wear-os/**'
+      - '.github/workflows/reloj-wear.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # master publica los APK "oficiales"; cualquier otra rama, unos de prueba.
+      TAG: ${{ github.ref_name == 'master' && 'reloj' || 'reloj-prueba' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Compilar APK
+        run: |
+          set -o pipefail
+          gradle -p wear-os assembleRelease -PversionCode=${{ github.run_number }} --stacktrace 2>&1 | tee build.log
+          cp wear-os/reloj/build/outputs/apk/release/reloj-release.apk garua-reloj.apk
+          cp wear-os/esfera/build/outputs/apk/release/esfera-release.apk garua-esfera.apk
+
+      - name: Publicar en Releases
+        run: |
+          gh release delete "$TAG" --cleanup-tag -y || true
+          gh release create "$TAG" garua-reloj.apk garua-esfera.apk --target "$GITHUB_SHA" --prerelease \
+            --title "Garua finito para Galaxy Watch (${GITHUB_REF_NAME}, #${{ github.run_number }})" \
+            --notes "garua-reloj.apk = datos y tarjeta. garua-esfera.apk = la esfera. Instalar los dos en el reloj. Rama ${GITHUB_REF_NAME}, commit ${GITHUB_SHA::7}."
+
+      - name: Dejar el log si falla
+        if: failure()
+        run: |
+          gh release delete reloj-log --cleanup-tag -y || true
+          gh release create reloj-log build.log --target "$GITHUB_SHA" --prerelease \
+            --title "Log del reloj (falló)" --notes "Build fallido en ${GITHUB_REF_NAME}."
