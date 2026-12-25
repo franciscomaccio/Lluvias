@@ -99,6 +99,7 @@
     '<section class="cfg-sec" id="cfg-cuenta"></section>' +
     '<section class="cfg-sec" id="cfg-estacion" hidden></section>' +
     '<section class="cfg-sec" id="cfg-avisos" hidden></section>' +
+    '<section class="cfg-sec" id="cfg-eventos" hidden></section>' +
     '<section class="cfg-sec" id="cfg-stats" hidden></section>' +
     '<section class="cfg-sec">' +
       '<h3>Tarjetas</h3>' +
@@ -113,9 +114,10 @@
   const est = () => window.ClimaEstaciones;
   function pintarEstacion() { if (est() && client) est().montar($('cfg-estacion'), { client, session }); }
   function pintarAvisos() { if (window.ClimaAvisos && client) window.ClimaAvisos.montar($('cfg-avisos'), { client, session }); }
+  function pintarEventos() { if (window.ClimaEventos) window.ClimaEventos.montar($('cfg-eventos')); }
   function pintarStats() { if (window.ClimaEstadisticas && client) window.ClimaEstadisticas.montar($('cfg-stats'), { client, session }); }
   function abrir(foco) {
-    pintarCuenta(); pintarEstacion(); pintarAvisos(); pintarStats(); pintarTarjetas();
+    pintarCuenta(); pintarEstacion(); pintarAvisos(); pintarEventos(); pintarStats(); pintarTarjetas();
     if (!dlg.open) dlg.showModal();
     const f = foco && dlg.querySelector(foco);
     if (f) f.focus();

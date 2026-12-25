@@ -3,8 +3,8 @@
 (() => {
   'use strict';
 
-  const VERSION = '3.1';
-  const VERSION_DATE = '15 de diciembre de 2026';
+  const VERSION = '3.2';
+  const VERSION_DATE = '24 de diciembre de 2026';
 
   const ALL_PAGES = [
     { id: 'station', href: './', name: 'Estación' },
@@ -335,6 +335,7 @@
     '<dt>Ríos</dt><dd>Alturas de la Red Hidrológica Nacional, publicadas por el <a href="https://alerta.ina.gob.ar/" target="_blank" rel="noopener">INA</a> (Sistema de Información y Alerta Hidrológico).</dd>' +
     '<dt>Incendios</dt><dd>Peligro estimado con el índice FWI canadiense, calculado con datos de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). No es el índice oficial: ver el del <a href="https://www.smn.gob.ar/" target="_blank" rel="noopener">SMN</a>. Focos de calor de <a href="https://firms.modaps.eosdis.nasa.gov/" target="_blank" rel="noopener">NASA FIRMS</a> (VIIRS).</dd>' +
     '<dt>Sol, luna y aire</dt><dd>Salida y puesta del sol y fases de la luna con cálculo astronómico propio (fórmulas de SunCalc). Índice UV de mi estación y de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>; calidad del aire de Open-Meteo con el modelo CAMS de Copernicus (CC BY 4.0).</dd>' +
+    '<dt>Eventos</dt><dd>Fechas y horas calculadas para Córdoba con <a href="https://github.com/cosinekitty/astronomy" target="_blank" rel="noopener">Astronomy Engine</a>. Máximos de las lluvias de estrellas según la <a href="https://www.imo.net/" target="_blank" rel="noopener">IMO</a>. Cada foto lleva el nombre de su autor.</dd>' +
     '<dt>Versión</dt><dd>' + VERSION + ' · ' + VERSION_DATE + '</dd>' +
     '</dl>' +
     '<p class="info-copy">© 2026 Francisco Macció</p>';
