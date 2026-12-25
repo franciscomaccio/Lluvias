@@ -505,3 +505,31 @@ body.con-pestanas .widget-aviso { bottom: calc(82px + env(safe-area-inset-bottom
 .alerta-strip.flotante .as-dot { width: 7px; height: 7px; }
 .alerta-strip.flotante .as-text { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
 .alerta-strip.flotante .as-more { font-size: 10.5px; }
+
+/* ---------- Cartel de eventos del año (eventos.js) ---------- */
+dialog.evento-dlg { width: min(440px, calc(100vw - 28px)); max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); overflow-y: auto; padding: 0; }
+dialog.evento-dlg[open] { animation: ev-entra .28s ease-out; }
+@keyframes ev-entra { from { opacity: 0; transform: translateY(18px); } }
+@media (prefers-reduced-motion: reduce) { dialog.evento-dlg[open] { animation: none; } }
+.ev-foto { margin: 0; }
+.ev-foto img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: #0a131a; }
+.ev-foto figcaption { padding: 6px 22px 0; font-size: 11.5px; line-height: 1.4; color: var(--ink-faint); }
+dialog.evento-dlg .ev-foto a { color: inherit; }
+.ev-x { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border: 0; border-radius: 50%; cursor: pointer;
+  background: rgba(6, 12, 18, .62); color: #fff; font-size: 22px; line-height: 1; }
+.ev-cuerpo { padding: 14px 22px 22px; }
+.ev-cuerpo p { margin: 0 0 12px; font-size: 14.5px; line-height: 1.55; color: var(--ink-soft); }
+.ev-cuerpo .ev-fecha { margin: 0 0 4px; padding-right: 36px; font-size: 13px; color: var(--accent); }
+dialog.evento-dlg h2 { margin: 0 0 10px; font-size: 23px; line-height: 1.2; text-wrap: balance; }
+.ev-cuerpo .ev-resumen { font-size: 15.5px; color: var(--ink); }
+dialog.evento-dlg .ev-datos { display: flex; flex-wrap: wrap; gap: 10px 22px; margin: 0 0 14px; padding: 12px 0;
+  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+dialog.evento-dlg .ev-datos dt { text-transform: none; letter-spacing: 0; font-size: 12px; padding: 0; }
+dialog.evento-dlg .ev-datos dd { font-size: 15px; color: var(--ink); }
+.ev-ok { width: 100%; margin-top: 6px; padding: 12px; }
+.ev-prox { margin: 8px 0 4px; font-size: 12.5px; color: var(--ink-faint); }
+.ev-lista { list-style: none; margin: 0; padding: 0; }
+.ev-lista button { display: flex; gap: 12px; width: 100%; padding: 9px 0; border: 0; border-top: 1px solid var(--line); background: none;
+  color: var(--ink); font: 400 14.5px/1.35 var(--font-body); text-align: left; cursor: pointer; }
+.ev-lista button span { flex: 0 0 52px; color: var(--accent); }
+.ev-lista button:hover { color: var(--accent); }

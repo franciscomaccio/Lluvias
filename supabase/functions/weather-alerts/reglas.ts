@@ -6,6 +6,8 @@
 //   granizo  riesgo de granizo alto (estimación con Open-Meteo)
 //   presion  la presión baja rápido (sin contar la marea diaria)
 //   helada   afuera bajó de 0°
+//   cielo    solsticios, eclipses, lluvias de estrellas... (calendario de /eventos)
+//   clima    fechas del clima: Santa Rosa, época de tormentas... (calendario de /eventos)
 // De noche (23 a 7 h) solo se manda granizo; el resumen de una lluvia nocturna
 // y la helada se avisan a la mañana.
 
@@ -20,7 +22,7 @@ export const NIGHT_TO = 7;
 const MIN = 60e3;
 const HOUR = 3600e3;
 
-export type Kind = "lluvia" | "rafaga" | "granizo" | "presion" | "helada" | "smn";
+export type Kind = "lluvia" | "rafaga" | "granizo" | "presion" | "helada" | "smn" | "cielo" | "clima";
 
 export interface Reading {
   observed_at: string;
@@ -64,6 +66,7 @@ export interface State {
   hailAt?: number;
   frostDay?: string;
   smnSent?: Record<string, number>; // alerta del SMN (id + nivel) -> cuándo se avisó
+  eventosSent?: Record<string, number>; // aviso del calendario (id + hora) -> cuándo se mandó
 }
 
 const isNum = (v: unknown): v is number => v !== null && v !== undefined && v !== "" && !isNaN(Number(v));
@@ -364,5 +367,42 @@ export function evaluateSmn(rows: SmnAlert[], prev: State, now: number): { alert
   // Se olvidan las de hace más de 3 días.
   for (const k of Object.keys(sent)) if (now - sent[k] > 72 * HOUR) delete sent[k];
   st.smnSent = sent;
+  return { alerts, state: st };
+}
+
+// ---------- Eventos del año ----------
+// Calendario de eventos/AAAA.json (lo genera herramientas/generar-eventos.mjs). Cada aviso trae su
+// hora, siempre de día; si la función estuvo caída, se manda igual hasta 3 horas después.
+export interface Evento {
+  id: string;
+  tipo: string;
+  grupo: "cielo" | "clima";
+  avisos: { t: string; titulo: string; texto: string }[];
+}
+const EVENTO_TARDE = 3 * HOUR;
+
+export function evaluateEventos(eventos: Evento[], prev: State, now: number): { alerts: Alert[]; state: State } {
+  const st: State = JSON.parse(JSON.stringify(prev || {}));
+  const sent = st.eventosSent ?? {};
+  const alerts: Alert[] = [];
+  for (const e of eventos) {
+    e.avisos.forEach((a, i) => {
+      const t = Date.parse(a.t), key = e.id + "|" + i;
+      // El segundo aviso de un eclipse ("en un rato empieza") no sirve si ya empezó.
+      const late = i > 0 ? HOUR : EVENTO_TARDE;
+      if (now < t || now >= t + late || sent[key]) return;
+      sent[key] = now;
+      alerts.push({
+        kind: e.grupo,
+        title: a.titulo,
+        body: a.texto,
+        url: "./?evento=" + e.id,
+        tag: "evento-" + e.tipo,
+        ttl: i > 0 ? 3600 : 6 * 3600,
+      });
+    });
+  }
+  for (const k of Object.keys(sent)) if (now - sent[k] > 72 * HOUR) delete sent[k];
+  st.eventosSent = sent;
   return { alerts, state: st };
 }

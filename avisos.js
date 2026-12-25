@@ -12,8 +12,10 @@
     ['presion', 'Presión en baja rápida', 'Baja de 3 hPa o más en 3 horas: suele anticipar tormenta.'],
     ['helada', 'Helada', 'Cuando afuera baja de 0°. Si es de noche, se avisa a la mañana.'],
     ['smn', 'Alerta del SMN', 'Cuando el Servicio Meteorológico Nacional emite una alerta (tormenta, viento, calor...) que incluye tu zona.'],
+    ['cielo', 'Eventos del cielo', 'Solsticios, equinoccios, eclipses, lluvias de estrellas, superluna y planetas.'],
+    ['clima', 'Fechas del clima', 'Santa Rosa, veranito de San Juan, comienzo de la época de tormentas y de incendios.'],
   ];
-  const DEFAULTS = { lluvia: true, rafaga: true, granizo: true, presion: true, helada: true, smn: true };
+  const DEFAULTS = { lluvia: true, rafaga: true, granizo: true, presion: true, helada: true, smn: true, cielo: true, clima: true };
   const PREFS_KEY = 'climaAvisos';
 
   const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
