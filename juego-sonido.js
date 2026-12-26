@@ -1,4 +1,4 @@
-// Sonidos de "Michis al reparo", generados en el navegador (Web Audio), sin archivos.
+// Sonidos de los juegos, generados en el navegador (Web Audio), sin archivos.
 window.MichisSonido = (() => {
   'use strict';
   const KEY = 'michisSilencio';
@@ -63,6 +63,8 @@ window.MichisSonido = (() => {
     },
     contento() { nota('sine', 660, 700, 0.12, 0.2); nota('sine', 880, 930, 0.18, 0.2, 0.1); },
     miau() { nota('sawtooth', 520, 820, 0.14, 0.09); nota('sawtooth', 820, 360, 0.34, 0.11, 0.12); },
+    broche() { nota('square', 900, 500, 0.04, 0.06); },
+    guau() { nota('sawtooth', 300, 130, 0.13, 0.14); nota('sawtooth', 320, 120, 0.15, 0.14, 0.2); },
     ayuda() { [523, 659, 784, 1047].forEach((f, i) => nota('triangle', f, f, 0.14, 0.2, i * 0.07)); },
     trueno() { nota('sawtooth', 90, 32, 0.9, 0.28); },
     fin() { [784, 659, 523].forEach((f, i) => nota('triangle', f, f * 0.98, 0.3, 0.2, i * 0.18)); },

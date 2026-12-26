@@ -4,6 +4,7 @@
 (() => {
   'use strict';
   const A = window.MichisArte, S = window.MichisSonido;
+  const { imagen, imagenes, azar, limitar, elegir, miles, minutos } = window.JuegoComun, C = window.JuegoComun;
   const $ = (id) => document.getElementById(id);
   const raiz = $('juego'), lienzo = $('lienzo'), g = lienzo.getContext('2d');
   const W = 540, VIDAS = 7, ESCALA_GATO = 0.8, ANCHO = 200, ANCHO_GRANDE = 300;
@@ -24,27 +25,7 @@
   let estado = 'inicio', llueveDeVerdad = false, j = null, ultimo = 0;
   let mouseX = null, teclas = 0;
 
-  const azar = (a, b) => a + Math.random() * (b - a);
-  const limitar = (v, a, b) => Math.max(a, Math.min(b, v));
-  const elegir = (l) => l[Math.floor(Math.random() * l.length)];
-  const miles = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
-  const minutos = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
-  const leerRecord = () => { try { return Number(localStorage.getItem(RECORD)) || 0; } catch (e) { return 0; } };
-
   // ---------- Imágenes ----------
-  function imagen(x, y, w, h, dentro, escala = 2.2) {
-    return new Promise((ok, mal) => {
-      const im = new Image();
-      im.onload = () => {
-        const c = document.createElement('canvas');
-        c.width = Math.ceil(w * escala); c.height = Math.ceil(h * escala);
-        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-        ok({ c, x, y, w, h });
-      };
-      im.onerror = mal;
-      im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(A.svg(x, y, w, h, dentro));
-    });
-  }
   async function cargarImagenes() {
     const lista = {
       gota: imagen(-10, -16, 20, 32, A.gota()),
@@ -59,8 +40,7 @@
     for (const pelo of A.PELOS) for (const animo of ['normal', 'feliz', 'asustado', 'enojado']) for (const m of [0, 1]) {
       lista[`gato-${pelo}-${animo}-${m}`] = imagen(-75, -160, 165, 170, A.gato(pelo, animo, m));
     }
-    const nombres = Object.keys(lista), listas = await Promise.all(Object.values(lista));
-    nombres.forEach((n, i) => { img[n] = listas[i]; });
+    img = await imagenes(lista);
   }
   async function cargarFondos() {
     const alto = H;
@@ -269,15 +249,7 @@
   }
 
   // ---------- Dibujo ----------
-  function escribir(t, x, y, tam, color = '#fff', peso = 700, borde = 7, alfa = 1) {
-    g.save();
-    g.globalAlpha *= alfa;
-    g.font = `${peso} ${tam}px Poppins, system-ui, sans-serif`;
-    g.textAlign = 'center'; g.lineJoin = 'round';
-    if (borde) { g.lineWidth = borde; g.strokeStyle = A.TINTA; g.strokeText(t, x, y); }
-    g.fillStyle = color; g.fillText(t, x, y);
-    g.restore();
-  }
+  const escribir = (t, x, y, tam, color, peso, borde, alfa) => C.escribir(g, t, x, y, tam, { color, peso, borde, alfa });
   function sombra(x, s = 1) {
     g.fillStyle = 'rgba(0,0,0,.3)';
     g.beginPath(); g.ellipse(x, piso + 2, 46 * s, 8 * s, 0, 0, 7); g.fill();
@@ -419,8 +391,8 @@
   }
   function pausar() { if (estado === 'jugando') { teclas = 0; cambiar('pausa'); } }
   function terminar() {
-    const antes = leerRecord(), es = j.puntos > antes;
-    if (es) try { localStorage.setItem(RECORD, j.puntos); } catch (e) { /* sin guardar */ }
+    const antes = C.leerRecord(RECORD), es = j.puntos > antes;
+    if (es) C.guardarRecord(RECORD, j.puntos);
     $('final-puntos').textContent = miles(j.puntos);
     $('final-record').textContent = es ? '¡Récord nuevo!' : 'puntos · tu récord: ' + miles(antes);
     $('final-secos').textContent = j.secos;
@@ -456,14 +428,7 @@
       di('¿Me ganás?', 595, 24, '#7fe0ff', W / 2, 600);
       A.PELOS.forEach((pelo, i) => pon(img[`gato-${pelo}-feliz-0`], 76 + i * 97, i % 2 ? 795 : 815, 0.7));
       di('chaparron.pages.dev', 915, 22, '#fff', W / 2, 600);
-      const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.92));
-      const archivo = new File([blob], 'michis-al-reparo.jpg', { type: 'image/jpeg' });
-      if (navigator.canShare && navigator.canShare({ files: [archivo] })) await navigator.share({ files: [archivo], title: 'Michis al reparo' });
-      else {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob); a.download = archivo.name; a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-      }
+      await C.compartir(c, 'michis-al-reparo.jpg', 'Michis al reparo');
     } catch (e) {
       if (e.name !== 'AbortError') { b.textContent = 'No se pudo'; setTimeout(() => { b.textContent = 'Compartir'; }, 2000); }
     } finally { b.disabled = false; }
@@ -471,15 +436,9 @@
 
   // Si la estación está midiendo lluvia ahora, la próxima partida vale doble.
   async function actualizarLluvia() {
-    if (typeof SUPABASE_URL === 'undefined') return;
-    try {
-      const r = await fetch(SUPABASE_URL + '/rest/v1/station_latest?id=eq.1&select=rain_rate_mmh,observed_at', {
-        headers: { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + SUPABASE_ANON_KEY },
-      });
-      const [f] = r.ok ? await r.json() : [];
-      llueveDeVerdad = !!f && Number(f.rain_rate_mmh) > 0 && Date.now() - new Date(f.observed_at) < 30 * 60000;
-    } catch (e) { llueveDeVerdad = false; }
+    llueveDeVerdad = await C.lloviendo();
     raiz.querySelector('.llueve').hidden = !llueveDeVerdad;
+    $('lema').hidden = llueveDeVerdad;
   }
 
   // ---------- Controles ----------
@@ -511,7 +470,7 @@
 
   raiz.classList.toggle('silencio', S.silencio);
   $('vidas').innerHTML = A.svg(-52, -156, 104, 100, A.cabeza('naranja', 'feliz')).repeat(VIDAS);
-  if (leerRecord()) $('lema').textContent = 'Tu récord: ' + miles(leerRecord()) + ' puntos';
+  if (C.leerRecord(RECORD)) $('lema').textContent = 'Tu récord: ' + miles(C.leerRecord(RECORD)) + ' puntos';
   medir();
   actualizarLluvia();
   cargarImagenes().then(() => requestAnimationFrame(cuadro));

@@ -54,3 +54,8 @@ dt { font-size: calc(16 * var(--u)); }
 .juego:is([data-estado=inicio], [data-estado=final]) .hud,
 .juego[data-estado=jugando] .esquina,
 .juego[data-estado=pausa] .hud { display: none; }
+
+/* ¡Salvá la ropa! */
+.ropa h1 span { color: #ffe14d; }
+.ropa .vidas svg { width: calc(15 * var(--u)); }
+.ropa .vidas { gap: calc(9 * var(--u)); padding: 0 calc(16 * var(--u)); }
