@@ -1,0 +1,61 @@
+/* Michis al reparo. Todo se mide en --u: 1/540 del ancho del juego (lo calcula juego.js). */
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; background: #0b1626; overscroll-behavior: none; }
+body { display: grid; place-items: center; font-family: Poppins, system-ui, sans-serif; color: #fff; -webkit-tap-highlight-color: transparent; }
+.juego { position: relative; overflow: hidden; width: 100vw; height: 100vh; height: 100dvh; --u: 1px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+
+.hud { position: absolute; inset: calc(env(safe-area-inset-top) + 18 * var(--u)) calc(18 * var(--u)) auto; pointer-events: none; }
+.fila { display: flex; align-items: center; gap: calc(12 * var(--u)); margin-bottom: calc(10 * var(--u)); }
+.pastilla { display: inline-flex; align-items: center; gap: calc(9 * var(--u)); height: calc(46 * var(--u)); padding: 0 calc(20 * var(--u)); border-radius: 99px; background: rgba(4, 18, 43, .62); font-size: calc(20 * var(--u)); font-weight: 600; white-space: nowrap; }
+.puntos { font-size: calc(24 * var(--u)); font-variant-numeric: tabular-nums; }
+.puntos svg { height: calc(26 * var(--u)); }
+.vidas { height: calc(42 * var(--u)); padding: 0 calc(12 * var(--u)); gap: calc(5 * var(--u)); }
+.vidas svg { width: calc(27 * var(--u)); height: calc(27 * var(--u)); transition: opacity .3s, filter .3s; }
+.vidas .perdida { opacity: .3; filter: grayscale(1); }
+.doble { background: #ffc21a; color: #04122b; height: calc(38 * var(--u)); font-weight: 700; }
+.redondo { display: grid; place-items: center; width: max(44px, calc(50 * var(--u))); height: max(44px, calc(50 * var(--u))); border: 0; border-radius: 50%; background: rgba(4, 18, 43, .62); color: #fff; cursor: pointer; pointer-events: auto; }
+.redondo svg { width: 52%; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+#pausa { margin-left: auto; }
+
+.esquina { position: absolute; left: calc(18 * var(--u)); right: calc(18 * var(--u)); top: calc(env(safe-area-inset-top) + 18 * var(--u)); display: flex; justify-content: space-between; }
+.mudo, .silencio .ondas { display: none; }
+.silencio .mudo { display: inline; }
+
+.panel { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 calc(40 * var(--u)) calc(env(safe-area-inset-bottom) + 34 * var(--u)); }
+/* Entre las nubes y la punta del paraguas, también en pantallas bajas. */
+h1 { margin-top: max(150 * var(--u), min(27vh, 100vh - 694 * var(--u))); font-size: calc(66 * var(--u)); line-height: 1.02; font-weight: 700; }
+h1 span { display: block; color: #7fe0ff; font-size: .84em; }
+h1, .lema, .pausado h2 { -webkit-text-stroke: calc(9 * var(--u)) #04122b; paint-order: stroke fill; }
+.lema { margin-top: calc(14 * var(--u)); font-size: calc(20 * var(--u)); font-weight: 500; line-height: 1.35; -webkit-text-stroke-width: calc(5 * var(--u)); }
+.llueve { margin-top: calc(14 * var(--u)); padding: calc(8 * var(--u)) calc(18 * var(--u)); border-radius: 99px; background: #ffc21a; color: #04122b; font-size: calc(18 * var(--u)); font-weight: 600; }
+.inicio { padding-bottom: calc(env(safe-area-inset-bottom) + 14 * var(--u)); }
+.inicio .boton { margin-top: auto; }
+.boton { min-width: calc(215 * var(--u)); height: calc(70 * var(--u)); padding: 0 calc(26 * var(--u)); border: calc(5 * var(--u)) solid #04122b; border-radius: 99px; background: #ffc21a; color: #04122b; font: 700 calc(25 * var(--u)) Poppins, system-ui, sans-serif; cursor: pointer; }
+.boton:active { transform: translateY(2px); }
+.boton:focus-visible, .redondo:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.celeste { background: #7fe0ff; }
+.pausado { justify-content: center; gap: calc(26 * var(--u)); background: rgba(4, 18, 43, .55); }
+.pausado h2 { font-size: calc(48 * var(--u)); }
+.cuadro { width: 100%; margin-top: calc(env(safe-area-inset-top) + 25vh); padding: calc(24 * var(--u)) calc(12 * var(--u)) calc(26 * var(--u)); border: calc(3 * var(--u)) solid #7fe0ff; border-radius: calc(34 * var(--u)); background: rgba(6, 42, 85, .94); font-size: calc(20 * var(--u)); font-weight: 500; }
+.cuadro h2 { font-size: calc(34 * var(--u)); }
+.cuadro p, .cuadro dt { color: #bfe6ff; }
+.cuadro .total { color: #ffe14d; font-size: calc(80 * var(--u)); font-weight: 700; line-height: 1.15; }
+dl { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: calc(18 * var(--u)); }
+dl div { display: flex; flex-direction: column; }
+dd { font-size: calc(33 * var(--u)); font-weight: 700; }
+dt { font-size: calc(16 * var(--u)); }
+.botones { display: flex; gap: calc(16 * var(--u)); margin-top: auto; }
+
+.juego:not([data-estado=inicio]) .inicio,
+.juego:not([data-estado=pausa]) .pausado,
+.juego:not([data-estado=final]) .final,
+.juego:is([data-estado=inicio], [data-estado=final]) .hud,
+.juego[data-estado=jugando] .esquina,
+.juego[data-estado=pausa] .hud { display: none; }
+
+/* ¡Salvá la ropa! */
+.ropa h1 span { color: #ffe14d; }
+.ropa .vidas svg { width: calc(15 * var(--u)); }
+.ropa .vidas { gap: calc(9 * var(--u)); padding: 0 calc(16 * var(--u)); }

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Michis al reparo · Chaparrón</title>
+<meta name="description" content="Cubrí a los gatos con el paraguas antes de que se empapen.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Chaparrón">
+<meta property="og:title" content="Michis al reparo · Chaparrón">
+<meta property="og:description" content="Cubrí a los gatos con el paraguas antes de que se empapen.">
+<meta property="og:image" content="https://chaparron.pages.dev/icons/icono-512.png">
+<meta property="og:image:width" content="512">
+<meta property="og:image:height" content="512">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0f1b24">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icono-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="juego.css?v=202612261500">
+</head>
+<body>
+<main class="juego" id="juego" data-estado="inicio">
+  <canvas id="lienzo" aria-label="Juego: gatos bajo la lluvia y un paraguas que se mueve"></canvas>
+
+  <div class="hud">
+    <div class="fila">
+      <span class="pastilla puntos"><svg viewBox="-10 -15 20 30" aria-hidden="true"><path d="M0-13C5-4 8 0 8 5A8 8 0 0 1-8 5C-8 0-5-4 0-13Z" fill="#4fc3ff"/></svg><b id="puntos">0</b></span>
+      <span class="pastilla" id="nivel">Garúa</span>
+      <button type="button" class="redondo" id="pausa" aria-label="Pausa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
+    </div>
+    <div class="fila">
+      <span class="pastilla vidas" id="vidas" role="img" aria-label="7 vidas"></span>
+      <span class="pastilla doble" hidden>x2</span>
+    </div>
+  </div>
+
+  <section class="panel inicio">
+    <h1>Michis <span>al reparo</span></h1>
+    <p class="lema" id="lema">¡Que no se empape ningún gato!</p>
+    <p class="llueve" hidden>Está lloviendo en la estación: ¡puntos dobles!</p>
+    <button type="button" class="boton" id="jugar">Jugar</button>
+  </section>
+
+  <section class="panel pausado">
+    <h2>Pausa</h2>
+    <button type="button" class="boton" id="seguir">Seguir</button>
+  </section>
+
+  <section class="panel final">
+    <div class="cuadro">
+      <h2 id="final-titulo">¡Paró de llover!</h2>
+      <p class="total" id="final-puntos">0</p>
+      <p id="final-record"></p>
+      <dl>
+        <div><dd id="final-secos">0</dd><dt>michis secos</dt></div>
+        <div><dd id="final-racha">0</dd><dt>mejor racha</dt></div>
+        <div><dd id="final-tiempo">0:00</dd><dt>minutos</dt></div>
+      </dl>
+    </div>
+    <div class="botones">
+      <button type="button" class="boton" id="otra">Otra vez</button>
+      <button type="button" class="boton celeste" id="compartir">Compartir</button>
+    </div>
+  </section>
+
+  <div class="esquina">
+    <a class="redondo" href="./" aria-label="Volver a Chaparrón"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <button type="button" class="redondo" id="sonido" aria-label="Sonido"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.500L12 18.5v-13L7.5 9.5z"/><path class="ondas" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="mudo" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+  </div>
+</main>
+
+<script src="config.js?v=5bde630"></script>
+<script src="juego-arte.js?v=202612261500"></script>
+<script src="juego-comun.js?v=202612261500"></script>
+<script src="juego-sonido.js?v=202612261500"></script>
+<script src="juego.js?v=202612261500"></script>
+</body>
+</html>
