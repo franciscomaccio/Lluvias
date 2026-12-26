@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Córdoba 2050 · Chaparrón</title>
+<meta name="description" content="Cuidá el monte, el agua y el clima de Córdoba hasta 2050.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Chaparrón">
+<meta property="og:title" content="Córdoba 2050 · Chaparrón">
+<meta property="og:description" content="Cuidá el monte, el agua y el clima de Córdoba hasta 2050.">
+<meta property="og:image" content="https://chaparron.pages.dev/icons/icono-512.png">
+<meta property="og:image:width" content="512">
+<meta property="og:image:height" content="512">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0f1b24">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icono-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="juego.css?v=202612261830">
+<link rel="stylesheet" href="cordoba.css?v=202612261830">
+</head>
+<body>
+<main class="juego cordoba" id="juego" data-estado="inicio">
+  <div class="paisaje" id="paisaje" aria-hidden="true"></div>
+
+  <div class="hud">
+    <div class="fila">
+      <span class="pastilla anio" id="anio">2026</span>
+      <span class="pastilla plata"><i id="moneda" aria-hidden="true"></i><b id="plata" aria-label="Monedas">6</b></span>
+    </div>
+    <div class="fila medidores" id="medidores"></div>
+    <div class="termo" id="termo" role="img"><i><b></b></i><span id="grados"></span></div>
+  </div>
+
+  <section class="panel inicio">
+    <h1>Córdoba <span>2050</span></h1>
+    <p class="lema" id="lema">El clima que viene lo decidís vos</p>
+    <button type="button" class="boton" id="jugar">Empezar</button>
+  </section>
+
+  <section class="mesa" id="mesa" aria-live="polite"></section>
+
+  <section class="panel final">
+    <div class="cuadro" id="cuadro">
+      <h2 id="final-titulo"></h2>
+      <p class="total" id="final-grados"></p>
+      <p>así llegó tu Córdoba a 2050</p>
+      <dl id="final-datos"></dl>
+      <p class="moraleja" id="final-moraleja"></p>
+      <p id="final-record"></p>
+    </div>
+    <div class="botones">
+      <button type="button" class="boton" id="otra">Otra vez</button>
+      <button type="button" class="boton celeste" id="compartir">Compartir</button>
+    </div>
+  </section>
+
+  <div class="esquina">
+    <a class="redondo" href="./" aria-label="Volver a Chaparrón"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <button type="button" class="redondo" id="sonido" aria-label="Sonido"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="ondas" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="mudo" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+  </div>
+</main>
+
+<script src="juego-arte.js?v=202612261500"></script>
+<script src="ropa-arte.js?v=202612261500"></script>
+<script src="cordoba-arte.js?v=202612261830"></script>
+<script src="juego-comun.js?v=202612261500"></script>
+<script src="juego-sonido.js?v=202612261500"></script>
+<script src="cordoba.js?v=202612261830"></script>
+</body>
+</html>

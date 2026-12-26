@@ -1,0 +1,70 @@
+/* Córdoba 2050: se suma a juego.css. --u es 1/540 del ancho del juego. */
+.cordoba .paisaje, .cordoba .paisaje svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cordoba .paisaje svg { animation: aparecer .5s; }
+.cordoba h1 span { color: #ffe14d; font-size: 1.3em; line-height: 1; }
+/* Debajo del sol y las nubes. */
+.cordoba h1 { margin-top: max(172 * var(--u), min(24vh, 100vh - 730 * var(--u))); }
+
+.anio { font-size: calc(27 * var(--u)); font-weight: 700; }
+.plata { font-size: calc(24 * var(--u)); padding-left: calc(12 * var(--u)); }
+.plata i, .precio i { display: grid; }
+.plata svg { width: calc(30 * var(--u)); height: calc(30 * var(--u)); }
+.medidor { position: relative; display: flex; align-items: center; gap: calc(5 * var(--u)); height: calc(38 * var(--u)); padding: 0 calc(13 * var(--u)) 0 calc(6 * var(--u)); border-radius: 99px; background: rgba(4, 18, 43, .66); }
+.medidores { gap: calc(9 * var(--u)); margin-top: calc(17 * var(--u)); }
+.medidor svg { width: calc(30 * var(--u)); height: calc(30 * var(--u)); }
+.medidor .riel { width: calc(76 * var(--u)); height: calc(12 * var(--u)); border-radius: 99px; background: rgba(255, 255, 255, .25); overflow: hidden; }
+.medidor .riel b { display: block; height: 100%; border-radius: 99px; transition: width .7s, background .7s; }
+.cambio { position: absolute; left: 0; right: 0; top: 104%; text-align: center; font-size: calc(18 * var(--u)); font-weight: 700; -webkit-text-stroke: calc(5 * var(--u)) #04122b; paint-order: stroke fill; animation: cambio 2.6s forwards; }
+.cambio.bien { color: #8df06a; }
+.cambio.mal { color: #ff9d8f; }
+.termo { position: absolute; right: 0; top: calc(74 * var(--u)); display: grid; justify-items: center; gap: calc(4 * var(--u)); font-size: calc(20 * var(--u)); font-weight: 700; }
+.termo > i { position: relative; width: calc(26 * var(--u)); height: calc(112 * var(--u)); border: calc(4 * var(--u)) solid #04122b; border-radius: 99px; background: #fff; }
+.termo > i b { position: absolute; inset: auto calc(4 * var(--u)) calc(4 * var(--u)); border-radius: 99px; transition: height .8s, background .8s; }
+.termo span { -webkit-text-stroke: calc(6 * var(--u)) #04122b; paint-order: stroke fill; }
+
+.mesa { position: absolute; inset: auto 0 0; height: calc(360 * var(--u) + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; padding: calc(16 * var(--u)) calc(18 * var(--u)) calc(16 * var(--u) + env(safe-area-inset-bottom)); background: rgba(4, 18, 43, .9); text-align: center; animation: subir .3s; }
+.mesa h2 { font-size: calc(25 * var(--u)); line-height: 1.2; }
+.mesa h2.alerta { color: #ffe14d; }
+.mesa > p { margin-top: calc(3 * var(--u)); font-size: calc(17 * var(--u)); font-weight: 500; line-height: 1.35; }
+.mesa .boton { height: calc(54 * var(--u)); min-width: calc(250 * var(--u)); margin-top: auto; font-size: calc(21 * var(--u)); border-color: #04122b; }
+
+.cartas { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(12 * var(--u)); width: 100%; margin-top: calc(10 * var(--u)); }
+.carta { display: flex; flex-direction: column; align-items: center; height: calc(220 * var(--u)); padding: calc(9 * var(--u)) calc(7 * var(--u)); border: calc(5 * var(--u)) solid transparent; border-radius: calc(22 * var(--u)); background: #fff; color: #04122b; font: 700 calc(17 * var(--u))/1.15 Poppins, system-ui, sans-serif; cursor: pointer; transition: opacity .2s, transform .15s; }
+.carta .dibujo { display: block; width: 100%; border-radius: calc(13 * var(--u)); background: #d5efff; }
+.carta .dibujo svg { display: block; width: 100%; height: calc(74 * var(--u)); }
+.carta .nombre { display: grid; place-items: center; flex: 1; }
+.carta small { min-height: 2.3em; color: #2d6b3a; font-size: calc(15 * var(--u)); font-weight: 600; line-height: 1.15; }
+.precio { display: inline-flex; align-items: center; gap: calc(5 * var(--u)); font-size: calc(19 * var(--u)); }
+.precio svg { width: calc(24 * var(--u)); height: calc(24 * var(--u)); }
+.carta.elegida { border-color: #ffc21a; background: #fff7dc; }
+.carta:disabled:not(.elegida) { opacity: .45; cursor: default; }
+.carta:not(:disabled):active { transform: scale(.97); }
+
+.opciones { display: grid; gap: calc(9 * var(--u)); width: 100%; margin-top: auto; }
+.opcion { display: flex; align-items: center; justify-content: space-between; min-height: calc(74 * var(--u)); padding: calc(6 * var(--u)) calc(22 * var(--u)); border: 0; border-radius: calc(24 * var(--u)); background: #ffc21a; color: #04122b; font: 700 calc(20 * var(--u))/1.2 Poppins, system-ui, sans-serif; text-align: left; cursor: pointer; }
+.opcion small { display: block; margin-top: calc(2 * var(--u)); font-size: calc(16.5 * var(--u)); font-weight: 500; }
+.opcion.verde { background: #7fd64a; }
+.opcion.roja { background: #ff8a7a; }
+.opcion:disabled { opacity: .45; cursor: default; }
+.carta:focus-visible, .opcion:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.novedades { display: grid; gap: calc(7 * var(--u)); margin: auto 0; padding: 0; list-style: none; font-size: calc(19 * var(--u)); font-weight: 500; line-height: 1.3; }
+
+.cordoba .cuadro { margin-top: max(90 * var(--u), min(13vh, 100vh - 740 * var(--u))); }
+.cordoba .cuadro .moraleja { margin-top: calc(14 * var(--u)); color: #ffe14d; font-weight: 600; }
+.cuadro.bien { border-color: #7fe0a0; } .cuadro.bien .total { color: #7fe0a0; }
+.cuadro.medio { border-color: #ffc21a; } .cuadro.medio .total { color: #ffc21a; }
+.cuadro.mal { border-color: #ff8a7a; } .cuadro.mal .total { color: #ff8a7a; }
+.cordoba:not([data-estado=jugando]) .mesa { display: none; }
+/* Jugando, volver y sonido quedan arriba a la derecha. */
+.cordoba[data-estado=jugando] .esquina { display: flex; left: auto; gap: calc(8 * var(--u)); }
+
+@keyframes aparecer { from { opacity: .35; } }
+@keyframes subir { from { transform: translateY(14%); opacity: 0; } }
+@keyframes cambio { 15% { transform: translateY(0); opacity: 1; } 75% { opacity: 1; } 100% { transform: translateY(40%); opacity: 0; } }
+@keyframes flamear { 50% { transform: scale(1.06, 1.16); } }
+@keyframes temblar { 50% { transform: translate(-3px, 1px); } }
+@keyframes humear { 50% { opacity: .3; } }
+.llama { animation: flamear .5s infinite; }
+.tiembla { animation: temblar .18s infinite; }
+.humo { animation: humear 2.6s infinite; }
+@media (prefers-reduced-motion: reduce) { .cordoba * { animation-duration: .01s !important; animation-iteration-count: 1 !important; } .cambio { animation-duration: 2.6s !important; } }
