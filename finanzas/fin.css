@@ -125,6 +125,10 @@ tr.suma th, tr.suma td { padding: 7px 10px; font-weight: 600; }
 .marca { fill: var(--c); stroke: var(--panel); stroke-width: 2; }
 .total { --c: var(--texto); }
 .serie.total { stroke-width: 2.5; }
+.serie.punteada { stroke-dasharray: 6 5; }
+.clave.punteada { background: repeating-linear-gradient(90deg, var(--c) 0 5px, transparent 5px 8px); }
+.fuerte { font-weight: 650; }
+.comentario { text-align: left; }
 /* Tonos más separados entre sí, para distinguir las líneas */
 .leyenda .c-azul, .grafico .c-azul { --c: var(--g-azul); }
 .leyenda .c-naranja, .grafico .c-naranja { --c: var(--g-naranja); }

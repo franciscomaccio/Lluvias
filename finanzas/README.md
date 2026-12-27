@@ -48,4 +48,8 @@ de Chaparrón, solo en la suya.
   o el mes completo, según se elija.
 - **Cotizaciones**: venta de billetes del Banco Nación. Se consultan al entrar con la
   función `../supabase/functions/fin-cotizacion`; si falla, quedan las últimas guardadas.
+- **Resumen**: el mes en curso toma los saldos del día y los guarda en `fin_cierres` cada vez
+  que se entra o se cambia algo; al empezar otro mes, lo último guardado queda como cierre.
+  Resultado de las inversiones = cambio de lo invertido − pesos invertidos / cotización.
+  La proyección repite el cambio promedio del total en los últimos 12 meses cerrados.
 - **Total teórico**: dólares más los pesos de las cuentas marcadas para eso.

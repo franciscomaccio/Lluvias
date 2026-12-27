@@ -96,6 +96,7 @@
     cuentas: ['fin_cuentas', 'id'], items: ['fin_items', 'id'], montos: ['fin_montos', 'item_id,mes'],
     tarjetas: ['fin_tarjetas', 'id'], consumos: ['fin_consumos', 'id'], consumoMontos: ['fin_consumo_montos', 'consumo_id,mes'],
     pagos: ['fin_tarjeta_pagos', 'tarjeta_id,mes'], fima: ['fin_fima', 'mes'], movs: ['fin_fima_movs', 'id'],
+    ahorros: ['fin_movimientos', 'id'], cierres: ['fin_cierres', 'mes'],
   };
   async function todo(tabla, orden) {
     const filas = [], N = 1000; // la API devuelve de a 1000
@@ -130,6 +131,7 @@
       await cargar();
       pintar();
       if (mensaje) avisar(mensaje);
+      registrarCierre();
       return true;
     } catch (e) {
       console.error(e);
@@ -137,6 +139,20 @@
       try { await cargar(); pintar(); } catch (_) { /* sin red: queda lo que había */ }
       return false;
     }
+  }
+  // Guarda cómo está el mes en curso. Al empezar otro mes, lo último guardado queda como cierre.
+  async function registrarCierre() {
+    if (!S) return;
+    const t = C.totales(S, C.hoy()), m = C.mesDe(C.hoy());
+    const previo = S.cierres.find((c) => c.mes === m);
+    const fila = { mes: m, pesos: C.r2(t.pesos), liquido_usd: C.r2(t.liquido), invertido_usd: C.r2(t.invertido),
+      cotizacion: (previo && previo.cotizacion) || S.config.cotiz_usd || null };
+    if (previo && Object.keys(fila).every((k) => previo[k] === fila[k])) return;
+    try {
+      await ok(db.from('fin_cierres').upsert(fila));
+      if (!S) return;
+      if (previo) Object.assign(previo, fila); else S.cierres.push({ comentario: '', ...fila });
+    } catch (e) { console.error(e); }
   }
   const proximoOrden = (xs) => Math.max(0, ...xs.map((x) => x.orden)) + 1;
 
@@ -292,7 +308,7 @@
     if (!S) return;
     if (bna && (S.config.cotiz_usd !== bna.usd || S.config.cotiz_eur !== bna.eur)) {
       await guardar(() => ok(db.from('fin_config').update({ cotiz_usd: bna.usd, cotiz_eur: bna.eur }).eq('id', true)));
-    } else pintar();
+    } else { pintar(); registrarCierre(); }
   }
 
   function vistaDolares() {
@@ -628,7 +644,7 @@
     ? db.from('fin_tarjeta_pagos').upsert({ tarjeta_id: t.id, mes: m })
     : db.from('fin_tarjeta_pagos').delete().eq('tarjeta_id', t.id).eq('mes', m)));
 
-  // Gráfico de líneas: una por tarjeta y el total, 12 meses desde el elegido.
+  // ---------- gráficos ----------
   const sv = (tag, atributos, ...hijos) => {
     const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
     Object.entries(atributos).forEach(([k, v]) => e.setAttribute(k, v));
@@ -636,35 +652,30 @@
     return e;
   };
   const enCorto = (n) => (n >= 1e6 ? nfEdit.format(n / 1e6) + ' M' : n >= 1e3 ? nfEdit.format(n / 1e3) + ' mil' : num(n));
-  function graficoTarjetas(tarjetas) {
-    const ms = Array.from({ length: 12 }, (_, i) => C.masMeses(mes, i));
-    const series = tarjetas.map((t) => ({ nombre: t.nombre, clase: 'c-' + t.color, valores: ms.map((m) => C.tarjetaMes(S, t, m).total) }))
-      .filter((s) => s.valores.some(Boolean));
-    if (!series.length) return null;
-    if (series.length > 1) series.push({ nombre: 'Total', clase: 'total', valores: ms.map((_, i) => series.reduce((a, s) => a + s.valores[i], 0)) });
-
+  // series: [{ nombre, clase, valores }], con null donde no hay dato
+  function graficoLineas({ titulo, controles, ms, series, formato, oculto, etiqueta }) {
+    const datos = series.flatMap((s) => s.valores).filter((v) => v != null);
     const ancho = Math.max(280, $('vista').clientWidth - (window.innerWidth <= 720 ? 58 : 66)), alto = 280;
     const izq = 58, der = 24, arriba = 12, abajo = 30;
-    const max = Math.max(...series.flatMap((s) => s.valores), 1);
-    const min = Math.min(...series.flatMap((s) => s.valores), 0); // una devolución puede dejar un total negativo
+    const max = Math.max(...datos, 1), min = Math.min(...datos, 0);
     const bruto = (max - min) / 4, escala = 10 ** Math.floor(Math.log10(bruto));
     const paso = [1, 2, 2.5, 5, 10].map((x) => x * escala).find((x) => x >= bruto);
     const piso = Math.floor(min / paso) * paso, techo = Math.ceil(max / paso) * paso;
     const x = (i) => izq + (ancho - izq - der) * i / (ms.length - 1);
     const y = (v) => arriba + (alto - arriba - abajo) * (techo - v) / (techo - piso);
-    const oculto = modo === 'mes' && ocultos.has('tarjetas');
 
-    const svg = sv('svg', { viewBox: `0 0 ${ancho} ${alto}`, width: ancho, height: alto, role: 'img', tabindex: '0', 'aria-label': 'Totales de tarjetas por mes. Con las flechas se recorre mes a mes.' });
+    const svg = sv('svg', { viewBox: `0 0 ${ancho} ${alto}`, width: ancho, height: alto, role: 'img', tabindex: '0', 'aria-label': etiqueta + ' Con las flechas se recorre mes a mes.' });
     for (let v = piso; v <= techo + paso / 2; v += paso) {
       svg.append(sv('line', { class: 'guia', x1: izq, x2: ancho - der, y1: y(v), y2: y(v) }),
         sv('text', { x: izq - 8, y: y(v) + 4, 'text-anchor': 'end' }, oculto ? '•••' : enCorto(v)));
     }
-    const cada = ancho < 560 ? 3 : 1;
+    const minimo = ms.length * 62 / (ancho - izq - der);
+    const cada = [1, 2, 3, 6, 12, 24, 36].find((n) => n >= minimo) || 60;
     ms.forEach((m, i) => { if (i % cada === 0) svg.append(sv('text', { x: x(i), y: alto - 8, 'text-anchor': 'middle' }, mesCorto(m))); });
     const cursor = sv('line', { class: 'cursor', y1: arriba, y2: alto - abajo, visibility: 'hidden' });
     svg.append(cursor);
     const puntos = series.map((s) => {
-      svg.append(sv('path', { class: 'serie ' + s.clase, d: s.valores.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('') }));
+      svg.append(sv('path', { class: 'serie ' + s.clase, d: s.valores.map((v, i) => (v == null ? '' : `${i && s.valores[i - 1] != null ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`)).join('') }));
       return sv('circle', { class: 'marca ' + s.clase, r: 4.5, visibility: 'hidden' });
     });
     svg.append(...puntos);
@@ -674,13 +685,15 @@
     let sel = -1;
     const ver = (i) => {
       sel = i;
-      [cursor, ...puntos].forEach((e) => e.setAttribute('visibility', i < 0 ? 'hidden' : 'visible'));
+      cursor.setAttribute('visibility', i < 0 ? 'hidden' : 'visible');
+      puntos.forEach((p, k) => p.setAttribute('visibility', i < 0 || series[k].valores[i] == null ? 'hidden' : 'visible'));
       detalle.hidden = i < 0;
       if (i < 0) return;
       cursor.setAttribute('x1', x(i)); cursor.setAttribute('x2', x(i));
-      series.forEach((s, k) => { puntos[k].setAttribute('cx', x(i)); puntos[k].setAttribute('cy', y(s.valores[i])); });
+      const con = series.filter((s) => s.valores[i] != null);
+      series.forEach((s, k) => { if (s.valores[i] != null) { puntos[k].setAttribute('cx', x(i)); puntos[k].setAttribute('cy', y(s.valores[i])); } });
       detalle.replaceChildren(h('p', { class: 'suave' }, mesLargo(ms[i])),
-        ...series.map((s) => h('p', {}, clave(s), h('strong', {}, oculto ? '••••••' : pesos(s.valores[i])), h('span', { class: 'suave' }, s.nombre))));
+        ...con.map((s) => h('p', {}, clave(s), h('strong', {}, oculto ? '••••••' : formato(s.valores[i])), h('span', { class: 'suave' }, s.nombre))));
       const w = detalle.offsetWidth;
       detalle.style.left = Math.max(0, x(i) + 14 + w > ancho ? x(i) - 14 - w : x(i) + 14) + 'px';
     };
@@ -698,15 +711,23 @@
       e.preventDefault();
       ver(Math.min(ms.length - 1, Math.max(0, sel + d)));
     });
-    return h('section', { class: 'panel' }, h('h2', {}, 'Próximos meses'),
+    return h('section', { class: 'panel' }, h('div', { class: 'cabeza' }, h('h2', {}, titulo), controles),
       h('div', { class: 'leyenda' }, series.map((s) => h('span', {}, clave(s), s.nombre))),
       h('div', { class: 'grafico' }, svg, detalle));
+  }
+  function graficoTarjetas(tarjetas) {
+    const ms = Array.from({ length: 12 }, (_, i) => C.masMeses(mes, i));
+    const series = tarjetas.map((t) => ({ nombre: t.nombre, clase: 'c-' + t.color, valores: ms.map((m) => C.tarjetaMes(S, t, m).total) }))
+      .filter((s) => s.valores.some(Boolean));
+    if (!series.length) return null;
+    if (series.length > 1) series.push({ nombre: 'Total', clase: 'total', valores: ms.map((_, i) => series.reduce((a, s) => a + s.valores[i], 0)) });
+    return graficoLineas({ titulo: 'Próximos meses', ms, series, formato: pesos, oculto: modo === 'mes' && ocultos.has('tarjetas'), etiqueta: 'Totales de tarjetas por mes.' });
   }
   let anchoPintado = window.innerWidth;
   window.addEventListener('resize', () => {
     if (window.innerWidth === anchoPintado) return;
     anchoPintado = window.innerWidth;
-    if (solapa === 'tarjetas') pintar();
+    if (solapa === 'tarjetas' || solapa === 'resumen') pintar();
   });
 
   function vistaTarjetas() {
@@ -827,6 +848,99 @@
     ];
   }
 
+  // ---------- resumen ----------
+  const TIPOS = [['compra', 'Compré dólares'], ['uso', 'Usé o vendí dólares'], ['inversion', 'Invertí pesos'], ['rescate', 'Retiré de inversiones, en pesos']];
+  const enDolares = (tipo) => tipo === 'compra' || tipo === 'uso';
+  const montoAhorro = (a) => (enDolares(a.tipo) ? usd(a.monto) : pesos(a.monto));
+  let horizonte = 12;
+
+  function editarAhorro(a, m) {
+    const tipo = inOpciones(TIPOS, a ? a.tipo : 'inversion'), monto = inMonto(a && a.monto), lugar = inTexto(a && a.lugar, { list: 'lugares' });
+    const cuando = h('input', { type: 'month', value: (a ? a.mes : m).slice(0, 7), max: C.hoy().slice(0, 7), required: true });
+    const lugares = [...new Set([...S.cuentas.filter((c) => c.seccion === 'usd_invertido').map((c) => c.nombre), ...S.ahorros.map((x) => x.lugar)])].filter(Boolean).sort();
+    const titulo = h('span'), campoLugar = campo('Dónde', lugar);
+    const ajustar = () => { titulo.textContent = enDolares(tipo.value) ? 'Monto en dólares' : 'Monto en pesos'; campoLugar.hidden = enDolares(tipo.value); };
+    tipo.addEventListener('change', ajustar);
+    ajustar();
+    dialogo(a ? 'Editar movimiento' : 'Registrar movimiento', [
+      campo('Qué hice', tipo), campo(titulo, monto), campoLugar, campo('Mes', cuando),
+      h('datalist', { id: 'lugares' }, lugares.map((x) => h('option', { value: x }))),
+    ], {
+      guardar: () => {
+        const n = leer(monto);
+        if (!(n > 0)) throw new Error('El monto tiene que ser mayor que cero.');
+        if (!/^\d{4}-\d{2}$/.test(cuando.value) || cuando.value > C.hoy().slice(0, 7)) throw new Error('Elegí un mes que no sea futuro.');
+        const fila = { mes: cuando.value + '-01', tipo: tipo.value, monto: n, lugar: enDolares(tipo.value) ? '' : lugar.value.trim() };
+        return guardar(() => ok(a ? db.from('fin_movimientos').update(fila).eq('id', a.id) : db.from('fin_movimientos').insert(fila)), 'Guardado');
+      },
+      borrar: a && { hacer: () => guardar(() => ok(db.from('fin_movimientos').delete().eq('id', a.id))) },
+    });
+  }
+  function editarCierre(m) {
+    const actual = m === C.mesDe(C.hoy()), c = S.cierres.find((x) => x.mes === m) || {};
+    const cot = inMonto(c.cotizacion || (actual ? S.config.cotiz_usd : null)), comentario = inTexto(c.comentario, { maxlength: '200' });
+    const p = inMonto(c.pesos), l = inMonto(c.liquido_usd), i = inMonto(c.invertido_usd);
+    const abrir = (fn) => { D.close(); fn(); };
+    dialogo(mesLargo(m), [
+      h('div', {}, S.ahorros.filter((a) => a.mes === m).map((a) => h('div', { class: 'fila' }, h('span'),
+        h('button', { type: 'button', class: 'nombre', onclick: () => abrir(() => editarAhorro(a)) }, TIPOS.find(([k]) => k === a.tipo)[1] + (a.lugar ? ', ' + a.lugar : '')),
+        h('span', { class: 'num' }, montoAhorro(a))))),
+      h('button', { type: 'button', class: 'boton', onclick: () => abrir(() => editarAhorro(null, m)) }, 'Registrar movimiento'),
+      campo('Cotización del dólar en el mes', cot),
+      actual ? h('p', { class: 'chico suave' }, 'Los saldos de este mes salen de las otras pestañas. Al terminar el mes queda guardado lo último.')
+        : [campo('Pesos al cierre', p), h('div', { class: 'mitades' }, campo('Dólares líquidos', l), campo('Dólares invertidos', i))],
+      campo('Comentario', comentario),
+    ], {
+      guardar: () => {
+        const n = leer(cot);
+        if (n != null && n <= 0) throw new Error('La cotización tiene que ser mayor que cero.');
+        const fila = { mes: m, cotizacion: n, comentario: comentario.value.trim() };
+        if (!actual) Object.assign(fila, { pesos: leer(p), liquido_usd: leer(l), invertido_usd: leer(i) });
+        return guardar(() => ok(db.from('fin_cierres').upsert(fila)), 'Guardado');
+      },
+    });
+  }
+
+  function vistaResumen() {
+    const { filas, ritmo, meses } = C.resumen(S, C.hoy());
+    const hoy = filas[filas.length - 1], oculto = ocultos.has('resumen');
+    const tapar = (t) => (oculto ? '••••••' : t);
+    const futuro = ritmo == null ? 0 : horizonte;
+    const ms = [...filas.map((f) => f.mes), ...Array.from({ length: futuro }, (_, i) => C.masMeses(hoy.mes, i + 1))];
+    const serie = (nombre, clase, de) => ({ nombre, clase, valores: ms.map((_, i) => (filas[i] ? de(filas[i]) : null)) });
+    const series = [serie('Líquido', 'c-azul', (f) => f.liquido), serie('Invertido', 'c-naranja', (f) => f.invertido), serie('Total', 'total', (f) => f.total)];
+    if (futuro) series.push({ nombre: 'Proyección del total', clase: 'total punteada', valores: ms.map((_, i) => (i < filas.length - 1 ? null : hoy.total + ritmo * (i - filas.length + 1))) });
+    const PLAZOS = [[12, '12 meses'], [24, '2 años'], [60, '5 años'], [120, '10 años']];
+    const cifra = (n, formato = num) => (n == null ? '–' : formato(n));
+    const cambio = (n) => h('td', { class: n < -0.5 ? 'negativo' : '' }, n == null ? '–' : (n > 0.5 ? '+' : n < -0.5 ? '−' : '') + num(Math.abs(n)));
+    const total = (de) => filas.reduce((a, f) => a + (de(f) || 0), 0);
+    const columnas = ['Mes', 'Pesos al cierre', 'Compré u$s', 'Usé u$s', 'Líquido u$s', 'Cambio', 'Invertí $', 'Invertido u$s', 'Cambio', 'Resultado u$s', 'Total u$s', 'Cambio', 'Dólar', 'Comentario'];
+    return [
+      h('section', { class: 'cabeza' }, totalGrande('resumen', 'Ahorro total', usd(hoy.total), `${usd(hoy.liquido)} líquidos y ${usd(hoy.invertido)} invertidos`),
+        h('button', { type: 'button', class: 'boton principal', onclick: () => editarAhorro(null, hoy.mes) }, 'Registrar movimiento')),
+      ms.length > 1 && graficoLineas({
+        titulo: 'Progreso, en dólares', ms, series, formato: usd, oculto, etiqueta: 'Ahorro en dólares por mes y su proyección.',
+        controles: ritmo != null && h('div', { class: 'modo', role: 'group', 'aria-label': 'Plazo de la proyección' }, PLAZOS.map(([n, t]) => h('button', {
+          type: 'button', 'aria-pressed': String(horizonte === n), onclick: () => { horizonte = n; pintar(); } }, t))),
+      }),
+      ritmo != null && h('section', { class: 'panel angosto' }, h('h2', {}, 'Si seguís a este ritmo'),
+        h('div', { class: 'renglones' }, PLAZOS.map(([n, t]) => [h('span', {}, `En ${t}, ${mesLargo(C.masMeses(hoy.mes, n))}`), h('span', { class: 'fuerte' }, tapar(usd(hoy.total + ritmo * n)))])),
+        h('br'),
+        h('p', { class: 'chico suave' }, `Usa el promedio de los últimos ${meses === 1 ? 'mes cerrado' : meses + ' meses cerrados'}: ${tapar(usd(ritmo))} por mes, con el resultado de las inversiones incluido. Es una estimación${meses < 12 ? ' y con tan pocos meses puede cambiar mucho' : ''}.`)),
+      h('div', { class: 'tabla-marco' }, h('table', { class: 'tabla-simple' },
+        h('thead', {}, h('tr', {}, columnas.map((t) => h('th', { scope: 'col' }, t)))),
+        h('tbody', {}, [...filas].reverse().map((f) => h('tr', {},
+          h('th', { scope: 'row' }, h('button', { type: 'button', onclick: () => editarCierre(f.mes) }, mesCorto(f.mes) + (f.enCurso ? ', en curso' : ''))),
+          h('td', {}, cifra(f.pesos)), h('td', {}, cifra(f.compra || null)), h('td', {}, cifra(f.uso || null)),
+          h('td', { class: f.estimado ? 'proyectado' : '' }, cifra(f.liquido)), cambio(f.cambioLiquido),
+          h('td', {}, cifra(f.inversion || null)), h('td', {}, cifra(f.invertido)), cambio(f.cambioInvertido), cambio(f.resultado),
+          h('td', { class: 'fuerte' }, cifra(f.total)), cambio(f.cambioTotal), h('td', {}, cifra(f.cotizacion)), h('td', { class: 'comentario' }, f.comentario))),
+        h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Suma'), h('td'), h('td', {}, num(total((f) => f.compra))), h('td', {}, num(total((f) => f.uso))), h('td'), h('td'),
+          h('td', {}, num(total((f) => f.inversion))), h('td'), h('td'), cambio(total((f) => f.resultado)), h('td'), h('td'), h('td'), h('td'))))),
+      h('p', { class: 'chico suave' }, 'Resultado: lo que cambió lo invertido, menos los pesos que pusiste ese mes pasados a dólares. En cursiva, el líquido estimado con tus compras y usos, en los meses sin cierre. Tocá un mes para editarlo.'),
+    ];
+  }
+
   // ---------- ajustes: huellas ----------
   async function activarHuella() {
     const { error } = await db.auth.registerPasskey();
@@ -860,7 +974,7 @@
   }
 
   // ---------- pintado e ingreso ----------
-  const SOLAPAS = { pesos: ['Pesos', vistaPesos], dolares: ['Dólares', vistaDolares], gastos: ['Gastos', vistaGastos], tarjetas: ['Tarjetas', vistaTarjetas], fima: ['FIMA', vistaFima] };
+  const SOLAPAS = { pesos: ['Pesos', vistaPesos], dolares: ['Dólares', vistaDolares], gastos: ['Gastos', vistaGastos], tarjetas: ['Tarjetas', vistaTarjetas], fima: ['FIMA', vistaFima], resumen: ['Resumen', vistaResumen] };
   // Si se está escribiendo en un monto, se espera a que termine para no pisarlo.
   let pintarDespues = false;
   $('vista').addEventListener('focusout', () => { if (pintarDespues) setTimeout(pintar); });

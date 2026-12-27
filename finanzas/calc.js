@@ -151,6 +151,41 @@
     return out;
   }
 
-  const api = { hoy, mesDe, masMeses, difMeses, finDeMes, dias, habiles, feriados, leerNumero, proyectar, fima, rendimientoFima, valorCuenta, totales, tarjetaMes, flujo, r2 };
+  // Resumen mes a mes, del primer registro al mes actual. El mes actual sale de los saldos
+  // de hoy; los anteriores, de su cierre. Si un mes no tiene cierre en dólares, el líquido se
+  // estima con lo comprado y lo usado, y lo invertido queda sin dato.
+  function resumen(S, hoyF) {
+    const actual = mesDe(hoyF), t = totales(S, hoyF);
+    const cierres = new Map(S.cierres.map((c) => [c.mes, c]));
+    const desde = [...S.cierres, ...S.ahorros].map((x) => x.mes).reduce((a, b) => (a < b ? a : b), actual);
+    const filas = [];
+    for (let mes = desde; mes <= actual; mes = masMeses(mes, 1)) {
+      const previa = filas[filas.length - 1], enCurso = mes === actual;
+      const c = cierres.get(mes) || {};
+      const de = (tipo) => suma(S.ahorros.filter((a) => a.mes === mes && a.tipo === tipo).map((a) => a.monto));
+      const compra = de('compra'), uso = de('uso'), inversion = de('inversion') - de('rescate');
+      const cotizacion = c.cotizacion || (enCurso && S.config.cotiz_usd) || null;
+      const real = enCurso ? t.liquido : c.liquido_usd;
+      const estimado = real == null;
+      const liquido = !estimado ? real : previa && previa.liquido != null ? previa.liquido + compra - uso : null;
+      const invertido = (enCurso ? t.invertido : c.invertido_usd) ?? null;
+      const total = !estimado && invertido != null ? liquido + invertido : null;
+      const dif = (a, b) => (a != null && b != null ? a - b : null);
+      const cambioInvertido = previa ? dif(invertido, previa.invertido) : null;
+      const inversionUsd = inversion === 0 ? 0 : cotizacion ? inversion / cotizacion : null;
+      filas.push({
+        mes, enCurso, compra, uso, inversion, inversionUsd, cotizacion, liquido, estimado, invertido, total,
+        pesos: (enCurso ? t.pesos : c.pesos) ?? null, comentario: c.comentario || '',
+        cambioLiquido: estimado ? compra - uso : previa && !previa.estimado ? dif(liquido, previa.liquido) : null,
+        cambioInvertido, cambioTotal: previa ? dif(total, previa.total) : null,
+        resultado: dif(cambioInvertido, inversionUsd), // lo que ganó o perdió lo invertido
+      });
+    }
+    // Ritmo: promedio de lo que cambió el total en los últimos 12 meses ya cerrados.
+    const cambios = filas.filter((f) => !f.enCurso && f.cambioTotal != null).slice(-12).map((f) => f.cambioTotal);
+    return { filas, ritmo: cambios.length ? suma(cambios) / cambios.length : null, meses: cambios.length };
+  }
+
+  const api = { hoy, mesDe, masMeses, difMeses, finDeMes, dias, habiles, feriados, leerNumero, proyectar, fima, rendimientoFima, valorCuenta, totales, tarjetaMes, flujo, resumen, r2 };
   if (typeof module !== 'undefined') module.exports = api; else raiz.Calc = api;
 })(typeof window === 'undefined' ? globalThis : window);
