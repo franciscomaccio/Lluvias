@@ -1,4 +1,4 @@
-// Configuración: cuenta (entrar, crear cuenta, olvidé mi clave, salir), estación (ver estaciones.js) y tarjetas
+// Configuración: cuenta (entrar, crear cuenta, cambiar u olvidé mi clave, salir), estación (ver estaciones.js) y tarjetas
 // (orden y cuáles se muestran). Agrega un botón con engranaje en la barra de cada tarjeta.
 // Las tarjetas se recuerdan en este dispositivo (localStorage) y, con sesión iniciada,
 // también en la cuenta (tabla user_settings de Supabase, cada uno ve solo la suya).
@@ -227,9 +227,11 @@
   // ---------- Cuenta ----------
   const EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
   const EYE_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
-  const pw = (id, ac) => '<span class="cfg-pw"><input id="' + id + '" type="password" required minlength="6" autocomplete="' + ac + '" placeholder="Contraseña">' +
+  const pw = (id, ac, texto = 'Contraseña') => '<span class="cfg-pw"><input id="' + id + '" type="password" required' + (ac === 'new-password' ? ' minlength="6"' : '') +
+    ' autocomplete="' + ac + '" placeholder="' + texto + '" aria-label="' + texto + '">' +
     '<button type="button" class="cfg-eye" aria-label="Mostrar contraseña" aria-pressed="false">' + EYE + '</button></span>';
   let modo = 'entrar';
+  let cambiando = false; // con sesión: está abierto el formulario para cambiar la contraseña
   const volverA = () => location.href.split('#')[0].split('?')[0];
 
   function pintarCuenta() {
@@ -240,9 +242,23 @@
       box.innerHTML = '<h3>Nueva contraseña</h3>' +
         '<form class="cfg-form" id="cfg-f-rec">' + pw('cfg-r-pw', 'new-password') +
         '<button class="tbtn primary" type="submit">Guardar</button><p class="cfg-msg" id="cfg-msg"></p></form>';
+    } else if (session && cambiando) {
+      // El email va oculto para que el administrador de contraseñas sepa qué cuenta actualizar.
+      box.innerHTML = '<h3>Cambiar contraseña</h3>' +
+        '<form class="cfg-form" id="cfg-f-cambiar">' +
+        '<input type="email" autocomplete="username" value="' + esc(session.user.email || '') + '" readonly hidden>' +
+        pw('cfg-p-actual', 'current-password', 'Contraseña actual') +
+        pw('cfg-p-nueva', 'new-password', 'Contraseña nueva (mínimo 6)') +
+        '<p class="cfg-hint">Al cambiarla se cierra la sesión en tus otros dispositivos.</p>' +
+        '<div class="cfg-botones"><button class="tbtn primary" type="submit">Guardar</button>' +
+        '<button type="button" class="tbtn" id="cfg-p-cancelar">Cancelar</button></div>' +
+        '<p class="cfg-msg" id="cfg-msg" role="status"></p>' +
+        '<p class="cfg-alt"><button type="button" class="cfg-link" id="cfg-p-olvide">No me acuerdo de la actual</button></p></form>';
     } else if (session) {
       box.innerHTML = '<h3>Cuenta</h3><div class="cfg-user"><span>Entraste como <b>' + esc(session.user.email || '') + '</b></span>' +
-        '<button type="button" class="tbtn" id="cfg-salir">Salir</button></div>';
+        '<button type="button" class="tbtn" id="cfg-salir">Salir</button></div>' +
+        '<p class="cfg-alt"><button type="button" class="cfg-link" id="cfg-cambiar">Cambiar contraseña</button></p>' +
+        '<p class="cfg-msg" id="cfg-msg" role="status"></p>';
     } else if (modo === 'crear') {
       box.innerHTML = '<h3>Crear cuenta</h3>' +
         '<form class="cfg-form" id="cfg-f-crear">' +
@@ -267,6 +283,42 @@
     m.classList.toggle('ok', !!ok);
   }
 
+  // Manda el email con el link para elegir otra contraseña.
+  async function mandarLink(boton, email, listo) {
+    boton.disabled = true;
+    const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: volverA() });
+    boton.disabled = false;
+    if (error) msg(/rate|seconds/i.test(error.message) ? 'Ya se mandó un email hace poco. Esperá unos minutos y probá de nuevo.' : 'No se pudo mandar el email. Probá de nuevo.');
+    else msg(listo, true);
+  }
+  async function cambiarClave() {
+    const actual = $('cfg-p-actual'), nueva = $('cfg-p-nueva').value;
+    if (actual.value === nueva) { msg('La nueva tiene que ser distinta de la actual.'); $('cfg-p-nueva').focus(); return; }
+    // Volver a entrar comprueba la actual y deja una sesión recién abierta, que Supabase
+    // puede exigir para cambiar la contraseña.
+    const entrada = await client.auth.signInWithPassword({ email: session.user.email, password: actual.value });
+    if (entrada.error) {
+      const e = entrada.error;
+      msg(e.code === 'invalid_credentials' || /invalid login/i.test(e.message) ? 'La contraseña actual no es correcta.'
+        : e.status === 429 ? 'Demasiados intentos. Esperá unos minutos y probá de nuevo.'
+        : 'No se pudo cambiar la contraseña. Revisá la conexión y probá de nuevo.');
+      if (e.code === 'invalid_credentials') actual.focus();
+      return;
+    }
+    const { error } = await client.auth.updateUser({ password: nueva, current_password: actual.value });
+    if (error) {
+      msg(error.code === 'same_password' ? 'La nueva tiene que ser distinta de la actual.'
+        : error.code === 'weak_password' ? 'Esa contraseña es muy fácil. Probá con una más larga, con letras y números.'
+        : 'No se pudo cambiar la contraseña. Probá de nuevo.');
+      return;
+    }
+    cambiando = false;
+    pintarCuenta();
+    msg('Listo: ya cambiaste la contraseña.', true);
+  }
+  // Al cerrar el cuadro no queda nada escrito.
+  dlg.addEventListener('close', () => { if (cambiando) { cambiando = false; pintarCuenta(); } });
+
   dlg.addEventListener('click', async (e) => {
     const eye = e.target.closest('.cfg-eye');
     if (eye) {
@@ -283,14 +335,16 @@
       await client.auth.signOut();
       return;
     }
+    if (e.target.id === 'cfg-cambiar') { cambiando = true; pintarCuenta(); $('cfg-p-actual').focus(); return; }
+    if (e.target.id === 'cfg-p-cancelar') { cambiando = false; pintarCuenta(); $('cfg-cambiar').focus(); return; }
+    if (e.target.id === 'cfg-p-olvide') {
+      await mandarLink(e.target, session.user.email, 'Listo: te mandamos un email con un link para elegir una contraseña nueva.');
+      return;
+    }
     if (e.target.id === 'cfg-olvide') {
       const email = $('cfg-l-email');
       if (!email.value.trim() || !email.checkValidity()) { msg('Escribí tu email arriba y volvé a tocar "¿Olvidaste tu contraseña?".'); email.focus(); return; }
-      e.target.disabled = true;
-      const { error } = await client.auth.resetPasswordForEmail(email.value.trim(), { redirectTo: volverA() });
-      e.target.disabled = false;
-      if (error) msg(/rate|seconds/i.test(error.message) ? 'Ya se mandó un email hace poco. Esperá unos minutos y probá de nuevo.' : 'No se pudo mandar el email. Probá de nuevo.');
-      else msg('Listo: si ese email tiene cuenta, te llega un link para elegir una contraseña nueva.', true);
+      await mandarLink(e.target, email.value.trim(), 'Listo: si ese email tiene cuenta, te llega un link para elegir una contraseña nueva.');
     }
   });
 
@@ -312,6 +366,8 @@
         });
         if (error) msg(/already/i.test(error.message) ? 'Ese email ya tiene una cuenta.' : 'No se pudo crear la cuenta. Probá de nuevo.');
         else { msg('Listo: te mandamos un email para confirmar la cuenta.', true); [...f.elements].forEach(x => { x.disabled = true; }); return; }
+      } else if (f.id === 'cfg-f-cambiar') {
+        await cambiarClave();
       } else if (f.id === 'cfg-f-rec') {
         const { error } = await client.auth.updateUser({ password: $('cfg-r-pw').value });
         if (error) msg(/different|same/i.test(error.message) ? 'Tiene que ser distinta de la anterior.' : 'No se pudo guardar. Pedí un link nuevo y probá otra vez.');
@@ -331,6 +387,7 @@
       try { localStorage.setItem('pluviometro_owner_device', '1'); } catch (e) { /* sin localStorage */ }
     }
     if ((s && s.user.id) !== antes) {
+      cambiando = false;
       if (dlg.open) { pintarCuenta(); pintarEstacion(); pintarAvisos(); pintarStats(); pintarTarjetas(); }
       if (s) traerDeLaCuenta();
     }
