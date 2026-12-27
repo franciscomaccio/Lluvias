@@ -1672,7 +1672,7 @@
     const foco = document.activeElement && document.activeElement.getAttribute('aria-label');
     $('solapas').replaceChildren(...Object.entries(SOLAPAS).map(([k, [t]]) => h('button', {
       type: 'button', 'aria-current': k === solapa ? 'page' : null,
-      onclick: () => { solapa = k; pintar(); window.scrollTo(0, 0); },
+      onclick: () => irA(k),
     }, icono(k), h('span', {}, t))));
     $('titulo').textContent = SOLAPAS[solapa][0];
     $('vista').replaceChildren(...SOLAPAS[solapa][1]().flat(Infinity).filter(Boolean));
@@ -1682,6 +1682,37 @@
     if (foco) { const e = [...$('vista').querySelectorAll('[aria-label]')].find((x) => x.getAttribute('aria-label') === foco); if (e) e.focus({ preventScroll: true }); }
     marcarSeleccion(conPlanilla);
   }
+
+  function irA(k) { solapa = k; pintar(); window.scrollTo(0, 0); }
+  // En el celular se pasa de pestaña deslizando el dedo. Lo que ya se mueve de costado, como las planillas
+  // y los gráficos, se queda con el gesto.
+  const angosta = matchMedia('(max-width: 899px)');
+  function seMueveDeCostado(e) {
+    for (; e && e !== $('app'); e = e.parentElement) {
+      if (e.matches('.grafico, input:focus')) return true;
+      if (e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(e).overflowX)) return true;
+    }
+    return false;
+  }
+  let toque = null;
+  $('app').addEventListener('touchstart', (e) => {
+    const t = e.touches[0];
+    toque = angosta.matches && e.touches.length === 1 && !seMueveDeCostado(e.target) ? { x: t.clientX, y: t.clientY, hora: e.timeStamp } : null;
+  }, { passive: true });
+  $('app').addEventListener('touchcancel', () => { toque = null; });
+  $('app').addEventListener('touchend', (e) => {
+    if (!toque || !S) return;
+    const t = e.changedTouches[0], dx = t.clientX - toque.x, dy = t.clientY - toque.y, demora = e.timeStamp - toque.hora;
+    toque = null;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy) || demora > 800) return;
+    const claves = Object.keys(SOLAPAS), k = claves[claves.indexOf(solapa) + (dx < 0 ? 1 : -1)];
+    if (!k) return;
+    if (document.activeElement) document.activeElement.blur(); // guarda lo que se estaba escribiendo
+    irA(k);
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      $('vista').animate([{ transform: `translateX(${dx < 0 ? 32 : -32}px)`, opacity: .3 }, { transform: 'none', opacity: 1 }], { duration: 180, easing: 'ease-out' });
+    }
+  });
 
   function mostrarIngreso(error) {
     cerrarMenu();

@@ -261,6 +261,8 @@ dialog form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .aviso { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 20; background: var(--texto); color: var(--fondo); padding: 11px 18px; border-radius: 14px; max-width: calc(100vw - 32px); }
 
 @media (max-width: 899px) {
+  body { overflow-x: clip; }
+  #app { touch-action: pan-y pinch-zoom; }
   .solo-pc, .otra { display: none; }
   .acciones .boton:not(.principal) { padding: 8px 11px; font-size: .94rem; gap: 5px; }
   .tabla-marco { max-height: calc(100vh - 260px); }
