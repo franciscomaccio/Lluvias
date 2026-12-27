@@ -227,9 +227,11 @@
   function editarCuenta(c, seccion) {
     const nombre = inTexto(c && c.nombre);
     const enPesos = seccion === 'pesos';
+    const otros = c && c.suma_fima ? inMonto(c.monto) : null;
     const resta = inTilde(c && c.resta), teorico = inTilde(c ? c.en_teorico : true), sumaFima = inTilde(c && c.suma_fima);
     dialogo(c ? 'Editar ' + c.nombre : 'Agregar', [
       campo('Nombre', nombre),
+      otros && campo('Otros rendimientos, además de FIMA', otros),
       enPesos && tilde('Es una deuda: resta del total', resta),
       enPesos && tilde('Cuenta en el total teórico en dólares', teorico),
       enPesos && tilde('Sumarle el rendimiento planificado de FIMA', sumaFima),
@@ -238,6 +240,7 @@
       guardar: () => {
         const fila = { nombre: leerNombre(nombre) };
         if (enPesos) Object.assign(fila, { resta: resta.checked, en_teorico: teorico.checked, suma_fima: sumaFima.checked });
+        if (otros) fila.monto = leer(otros, { vacio: 0 });
         return guardar(() => ok(c ? db.from('fin_cuentas').update(fila).eq('id', c.id)
           : db.from('fin_cuentas').insert({ ...fila, seccion, orden: proximoOrden(S.cuentas.filter((x) => x.seccion === seccion)) })));
       },
@@ -245,16 +248,20 @@
     });
   }
 
+  const irAFima = () => { mes = C.mesDe(C.hoy()); solapa = 'fima'; pintar(); window.scrollTo(0, 0); };
   function listaCuentas(seccion) {
     const conEuros = seccion === 'usd_liquido';
     const filas = S.cuentas.filter((c) => c.seccion === seccion).sort(porOrden).map((c) => {
       const f = c.suma_fima ? C.rendimientoFima(S, C.mesDe(C.hoy()), C.hoy()) : 0;
       return h('div', { class: 'cuenta' + (conEuros ? ' dos' : '') },
         h('button', { type: 'button', class: 'nombre', onclick: () => editarCuenta(c, seccion) }, c.nombre),
-        entradaDirecta(c.monto, c.nombre, (n) => cambiarCuenta(c, { monto: n })),
+        // Con FIMA sumado, el monto se calcula solo y al tocarlo se va al plan del mes.
+        c.suma_fima
+          ? h('button', { type: 'button', class: 'calculado num', 'aria-label': `${c.nombre}: ${pesos(c.monto + f)}. Ver FIMA`, onclick: irAFima }, num(c.monto + f))
+          : entradaDirecta(c.monto, c.nombre, (n) => cambiarCuenta(c, { monto: n })),
         conEuros && entradaDirecta(c.monto_eur, c.nombre + ' en euros', (n) => cambiarCuenta(c, { monto_eur: n })),
         c.suma_fima && h('p', { class: 'nota chico suave' },
-          `Más ${pesos(f)} de FIMA ${S.config.fima_modo === 'mes' ? 'en todo el mes' : 'hasta fin de mes'} = ${pesos(c.monto + f)}`));
+          `FIMA, ${S.config.fima_modo === 'mes' ? 'mes completo' : 'lo que falta del mes'}${c.monto ? `: ${pesos(f)}, más ${pesos(c.monto)} de otros` : ''}`));
     });
     return [
       conEuros && h('div', { class: 'cuenta dos titulos' }, h('span'), h('span', {}, 'US$'), h('span', {}, 'Euros')),

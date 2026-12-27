@@ -64,6 +64,8 @@ label.tilde > input { margin-top: 1px; }
 .cuenta:first-of-type { border-top: 0; }
 .cuenta .nombre, .fila .nombre { font: inherit; background: none; border: 0; padding: 8px 0; color: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .cuenta .nombre:hover, .fila .nombre:hover { text-decoration: underline; }
+.calculado { font: inherit; font-variant-numeric: tabular-nums; min-height: 42px; padding: 8px 11px; border: 0; background: none; color: var(--marca); cursor: pointer; }
+.calculado:hover { text-decoration: underline; }
 .cuenta .nota { grid-column: 1 / -1; margin-top: -4px; padding-bottom: 4px; }
 .titulos { font-size: .8rem; color: var(--suave); padding: 0; }
 .titulos > :not(:first-child) { text-align: right; padding-right: 10px; }
