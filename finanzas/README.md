@@ -11,6 +11,20 @@ Chaparrón, pero tiene su propia dirección, su propio ingreso y sus propias tab
 - `excel.js`: arma el archivo de "Bajar Excel". `sw.js`: recibe los avisos; no guarda copias.
 - `_headers`: cabeceras de seguridad que aplica Cloudflare Pages.
 - `../supabase/migrations/20261227*_finanzas*.sql`: tablas y permisos.
+- `vendor/inter/`: letra Inter 4 (`@fontsource-variable/inter` 5.2.8), con su licencia.
+- `anterior/`: el diseño de diciembre de 2026, ver abajo.
+
+## Dos diseños
+
+En Ajustes, cada dispositivo elige el diseño Nuevo o el Anterior (`tema.js`). Los dos usan la
+misma base, sesión y huellas, así que lo que se carga en uno se ve en el otro.
+
+- `anterior/` es una copia congelada de `fin.js`, `fin.css`, `calc.js` y `excel.js`, a propósito:
+  un error en el diseño nuevo no lo afecta. Comparte `config.js`, `tema.js`, `sw.js` y `vendor/`.
+- Lo nuevo se agrega solo al diseño nuevo. Si cambia una tabla `fin_*` o una cuenta de `calc.js`
+  que se guarda en la base, hay que llevar ese cambio también a `anterior/`.
+- `https://4h0rr05.pages.dev/anterior/` abre siempre el anterior, aunque el nuevo falle.
+- Para retirarlo: borrar `anterior/`, la parte de `Diseno` en `tema.js` y el campo en Ajustes.
 
 ## Quién puede entrar
 
