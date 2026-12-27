@@ -159,7 +159,9 @@
       const tarjetas = suma(S.tarjetas.map((t) => tarjetaMes(S, t, mes)).filter((t) => cuenta(t.paga)).map((t) => t.total));
       const gastos = tarjetas + deTipo(ms, 'gasto');
       const ingresos = deTipo(ms, 'ingreso');
-      return { tarjetas, gastos, ingresos };
+      // Todo lo del mes, aunque ya esté cobrado y sumado en los pesos de hoy.
+      const ingresosTotal = suma(S.montos.filter((m) => m.mes === mes && (items.get(m.item_id) || {}).tipo === 'ingreso').map((m) => m.monto));
+      return { tarjetas, gastos, ingresos, ingresosTotal };
     };
     const ultimo = meses.reduce((a, b) => (a > b ? a : b), actual);
     for (let m = actual; m <= ultimo; m = masMeses(m, 1)) {

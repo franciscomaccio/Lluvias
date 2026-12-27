@@ -36,6 +36,8 @@ de Chaparrón, solo en la suya.
 - **Saldo**: el mes actual parte del total en pesos de la primera pantalla y resta lo
   que falta pagar; cada mes siguiente suma ingresos y resta gastos. Lo marcado como
   pagado o cobrado no cuenta en el mes actual.
+- **Total de ingresos**: todo lo del mes, también lo ya cobrado. En dólares, al valor de venta
+  del BNA.
 - **IPC**: proyecta 24 meses con el porcentaje mensual configurado y se alarga sola al
   empezar cada mes (`fin_config.proyectado_hasta`), salvo lo que se cortó antes. Un mes corregido a
   mano no se pisa, salvo que se pida. Al cambiar el IPC se recalcula lo proyectado.

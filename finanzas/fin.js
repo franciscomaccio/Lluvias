@@ -902,6 +902,7 @@
       h('button', { type: 'button', class: 'boton', onclick: () => editarItem(null) }, 'Agregar ítem')));
     const irATarjetas = () => { solapa = 'tarjetas'; pintar(); };
     const saldo = (n) => h('span', { class: n < 0 ? 'negativo' : '' }, num(n));
+    const enDolares = (n) => n && S.config.cotiz_usd ? h('span', { class: 'chico suave' }, 'u$s ' + num(n / S.config.cotiz_usd)) : null;
 
     if (modo === 'mes') {
       const f = C.flujo(S, [mes], C.hoy())[mes];
@@ -917,12 +918,14 @@
           h('div', { class: 'resumen' }, h('strong', {}, mes === actual ? 'Falta pagar' : 'Total de gastos'), h('strong', {}, pesos(f.gastos)))),
         h('div', { class: 'panel' }, h('h2', {}, 'Ingresos'), ingresos.map(fila),
           h('div', { class: 'resumen' },
+            h('strong', {}, 'Total de ingresos'), h('span', {}, h('strong', {}, pesos(f.ingresosTotal)), h('br'), enDolares(f.ingresosTotal))),
+          h('div', { class: 'resumen' },
             f.disponible != null && [h('span', {}, 'Disponible hoy en pesos'), h('span', {}, pesos(f.disponible))],
             f.anterior != null && [h('span', {}, 'Saldo del mes anterior'), h('span', {}, pesos(f.anterior))],
-            h('span', {}, mes === actual ? 'Falta cobrar' : 'Ingresos'), h('span', {}, pesos(f.ingresos)),
+            mes === actual && [h('span', {}, 'Falta cobrar'), h('span', {}, pesos(f.ingresos))],
             h('span', {}, 'Gastos'), h('span', {}, pesos(-f.gastos)),
-            f.disponible == null && [h('span', {}, 'Diferencia del mes'), h('span', { class: f.neto < 0 ? 'negativo' : '' }, pesos(f.neto))],
-            f.saldo != null && [h('strong', {}, 'Saldo'), h('strong', { class: f.saldo < 0 ? 'negativo' : '' }, pesos(f.saldo))])))];
+            f.disponible == null && [h('span', {}, 'Diferencia del mes'), h('span', { class: f.neto < 0 ? 'negativo' : '' }, pesos(f.neto))]))),
+      f.saldo != null && h('section', { class: 'panel saldo-fijo' }, h('strong', {}, 'Saldo'), h('strong', { class: 'num' + (f.saldo < 0 ? ' negativo' : '') }, pesos(f.saldo)))];
     }
 
     const ms = mesesPlanilla();
@@ -944,10 +947,11 @@
         gastos.map(filaMontos),
         h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Total de gastos'), ms.map((m) => h('td', {}, num(F[m].gastos)))),
         ingresos.map(filaMontos),
+        h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Total de ingresos'), ms.map((m) => h('td', {}, num(F[m].ingresosTotal), h('br'), enDolares(F[m].ingresosTotal)))),
         suma('Disponible hoy', (f) => f.disponible),
         suma('Saldo anterior', (f) => f.anterior),
-        suma('Diferencia del mes', (f) => (f.disponible != null ? null : f.neto)),
-        h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Saldo'), ms.map((m) => h('td', {}, F[m].saldo == null ? '' : saldo(F[m].saldo)))))))];
+        suma('Diferencia del mes', (f) => (f.disponible != null ? null : f.neto))),
+      h('tfoot', {}, h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Saldo'), ms.map((m) => h('td', {}, F[m].saldo == null ? '' : saldo(F[m].saldo)))))))];
   }
   const filaTabla = (x, ms, celda, alNombre) => h('tr', {},
     h('th', { scope: 'row' }, h('button', { type: 'button', onclick: alNombre }, punto(x.color || 'gris'), h('span', {}, x.nombre))),
@@ -1367,6 +1371,14 @@
 
   // ---------- pintado e ingreso ----------
   const SOLAPAS = { pesos: ['Pesos', vistaPesos], dolares: ['Dólares', vistaDolares], gastos: ['Gastos', vistaGastos], tarjetas: ['Tarjetas', vistaTarjetas], resumen: ['Resumen', vistaResumen] };
+  // La planilla de gastos ocupa justo lo que queda de pantalla, así su última fila, el saldo, se ve siempre.
+  function ajustarPlanilla() {
+    const marco = document.querySelector('.tabla-marco.planilla');
+    if (!marco) return;
+    const barra = $('solapas'), abajo = getComputedStyle(barra).position === 'fixed' ? barra.offsetHeight : 0;
+    marco.style.maxHeight = Math.max(280, window.innerHeight - abajo - 12 - marco.getBoundingClientRect().top - window.scrollY) + 'px';
+  }
+  window.addEventListener('resize', ajustarPlanilla);
   // Si se está escribiendo en un monto, se espera a que termine para no pisarlo.
   let pintarDespues = false;
   $('vista').addEventListener('focusout', () => { if (pintarDespues) setTimeout(pintar); });
@@ -1387,6 +1399,7 @@
     }, t)));
     $('vista').replaceChildren(...SOLAPAS[solapa][1]().flat(Infinity).filter(Boolean));
     const nuevo = document.querySelector('.tabla-marco');
+    ajustarPlanilla();
     if (nuevo && pos) nuevo.scrollTo(...pos);
     if (foco) { const e = [...$('vista').querySelectorAll('[aria-label]')].find((x) => x.getAttribute('aria-label') === foco); if (e) e.focus({ preventScroll: true }); }
     marcarSeleccion(conPlanilla);
