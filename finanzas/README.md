@@ -43,4 +43,6 @@ de Chaparrón, solo en la suya.
   ni feriados nacionales; los días puente por decreto no se descuentan); el rendimiento se suma al
   saldo al final del tramo. A "Rendimiento esperado" va lo que falta hasta fin de mes
   o el mes completo, según se elija.
+- **Cotizaciones**: venta de billetes del Banco Nación. Se consultan al entrar con la
+  función `../supabase/functions/fin-cotizacion`; si falla, quedan las últimas guardadas.
 - **Total teórico**: dólares más los pesos de las cuentas marcadas para eso.

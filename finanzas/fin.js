@@ -278,12 +278,29 @@
     ];
   }
 
+  // Cotización del BNA (billetes, venta). Se consulta al entrar y queda guardada: si el
+  // banco no responde se usa la última, y ahí se puede corregir a mano.
+  let bna = null; // null: consultando; false: falló; si no, { usd, eur, fecha, hora }
+  async function traerCotizacion() {
+    bna = null;
+    try {
+      const { data, error } = await db.functions.invoke('fin-cotizacion');
+      if (error) throw error;
+      if (!(data.usd > 0 && data.eur > 0)) throw new Error('cotización inválida');
+      bna = data;
+    } catch (e) { console.error(e); bna = false; }
+    if (!S) return;
+    if (bna && (S.config.cotiz_usd !== bna.usd || S.config.cotiz_eur !== bna.eur)) {
+      await guardar(() => ok(db.from('fin_config').update({ cotiz_usd: bna.usd, cotiz_eur: bna.eur }).eq('id', true)));
+    } else pintar();
+  }
+
   function vistaDolares() {
     const t = C.totales(S, C.hoy());
-    const cot = (clave, texto) => campo(texto, entradaDirecta(S.config[clave], texto, (n) => {
+    const cot = (clave, texto) => (bna !== false ? h('div', {}, h('p', { class: 'chico suave' }, texto), h('p', { class: 'num' }, pesos2(S.config[clave]))) : campo(texto, entradaDirecta(S.config[clave], texto, (n) => {
       if (n < 0) { avisar('La cotización no puede ser negativa.'); pintar(); return; }
       guardar(() => ok(db.from('fin_config').update({ [clave]: n }).eq('id', true)), 'Guardado');
-    }));
+    })));
     const par = (a, b, fuerte) => [h('span', { class: fuerte ? 'fuerte' : '' }, a), h('span', { class: fuerte ? 'fuerte' : '' }, b)];
     return [
       h('section', { class: 'columnas' },
@@ -293,7 +310,9 @@
         h('div', { class: 'panel' }, h('h2', {}, 'Líquido'), listaCuentas('usd_liquido')),
         h('div', { class: 'panel' }, h('h2', {}, 'Invertido'), listaCuentas('usd_invertido')),
         h('div', { class: 'panel' }, h('h2', {}, 'Resumen'),
-          h('div', { class: 'mitades' }, cot('cotiz_usd', 'Cotización dólar'), cot('cotiz_eur', 'Cotización euro')),
+          h('div', { class: 'mitades' }, cot('cotiz_usd', 'Dólar, venta'), cot('cotiz_eur', 'Euro, venta')),
+          h('p', { class: 'chico suave' }, bna ? `BNA, billetes, ${dia(bna.fecha)}${bna.hora ? ' a las ' + bna.hora : ''}.`
+            : bna === false ? 'No se pudo consultar el BNA. Son los últimos valores guardados; podés corregirlos.' : 'Consultando el BNA…'),
           h('br'),
           h('div', { class: 'renglones' },
             par('Líquido en dólares', usd(t.liquidoUsd)),
@@ -764,6 +783,7 @@
     $('app').hidden = false;
     $('form-clave').reset();
     pintar();
+    traerCotizacion();
     if (conClave && window.PublicKeyCredential) {
       dialogo('Activar la huella', [h('p', {}, 'Así la próxima vez entrás en este dispositivo sin escribir la contraseña.')],
         { textoGuardar: 'Activar', guardar: activarHuella });
