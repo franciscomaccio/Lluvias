@@ -756,6 +756,12 @@
     } else await entrar({ conClave: true });
     b.disabled = false;
   });
+  // Chrome y Edge avisan cuando la página se puede instalar y todavía no lo está.
+  let instalador;
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); instalador = e; $('instalar').hidden = false; });
+  addEventListener('appinstalled', () => { $('instalar').hidden = true; });
+  $('instalar').addEventListener('click', () => { $('instalar').hidden = true; instalador.prompt(); });
+
   $('salir').addEventListener('click', () => salir());
   $('ajustes').addEventListener('click', abrirAjustes);
 

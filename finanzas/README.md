@@ -1,4 +1,4 @@
-# Finanzas
+# 4h0rr05: finanzas
 
 Sitio privado de un solo usuario: pesos, dólares, gastos previstos, tarjetas y
 rendimiento de FIMA. Comparte el repositorio y el proyecto de Supabase con
@@ -21,7 +21,7 @@ de Chaparrón, solo en la suya.
 ## Puesta en marcha (una sola vez)
 
 1. **Dirección.** Cloudflare → Workers & Pages → Create → Pages → Connect to Git →
-   `franciscomaccio/Lluvias`. Production branch `master`, sin framework ni build
+   `franciscomaccio/Lluvias`. Project name `4h0rr05` → `https://4h0rr05.pages.dev`. Production branch `master`, sin framework ni build
    command, **Build output directory: `finanzas`**.
 2. **Usuario.** Supabase → Authentication → Users → Add user, con un email que no
    sea el de Chaparrón (sirve un alias `+algo`), una contraseña larga y
@@ -29,9 +29,10 @@ de Chaparrón, solo en la suya.
 3. **Habilitarlo.** En el SQL editor: `select public.fin_vincular('<email>');`.
    También borra el perfil público que Chaparrón crea para cada usuario nuevo.
 4. **Huella.** Supabase → Authentication → Passkeys → Enable. Relying Party ID:
-   la dirección sin `https://` (por ejemplo `nombre.pages.dev`). Origins: la misma
-   con `https://`. Si después cambia la dirección, hay que activar las huellas de nuevo.
+   `4h0rr05.pages.dev`. Origins: `https://4h0rr05.pages.dev`. Si después cambia la dirección, hay que activar las huellas de nuevo.
 5. Entrar una vez con contraseña en cada dispositivo y aceptar "Activar la huella".
+6. Para tenerla como app en el celular: "Instalar la app" en la pantalla de ingreso, o
+   menú de Chrome → Agregar a la pantalla principal → Instalar.
 
 ## Cómo se calcula
 
