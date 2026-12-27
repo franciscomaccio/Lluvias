@@ -1295,7 +1295,9 @@
               h('span', {}, `Costo de firma, ${pct(t)}`), h('span', {}, pesos(r.total - r.sub)),
               h('strong', {}, 'Total'), h('strong', {}, pesos(r.total))),
             mes <= actual && tilde('Resumen pagado', inTilde(r.paga, { onchange: (e) => marcarPaga(t, mes, e.target.checked) })));
-        })), graficoTarjetas(tarjetas)];
+        })),
+        tarjetas.length > 0 && h('section', { class: 'saldo-fijo' }, h('span', {}, 'Total de tarjetas'), h('strong', { class: 'num' }, ocultos.has('tarjetas') ? '••••••' : pesos(total))),
+        graficoTarjetas(tarjetas)];
     }
     const ms = mesesPlanilla();
     return [portada({ mes: true, acciones }), h('div', { class: 'tabla-marco' }, h('table', {},
@@ -1306,8 +1308,8 @@
         h('tr', {}, h('th', { scope: 'row' }, h('button', { type: 'button', class: 'suave', onclick: () => agregarConsumo(t) }, 'Agregar consumo')), h('td', { colSpan: ms.length })),
         h('tr', { class: 'suma' }, h('th', { scope: 'row' }, 'Suma'), ms.map((m) => h('td', {}, num(C.tarjetaMes(S, t, m).sub)))),
         h('tr', { class: 'suma' }, h('th', { scope: 'row' }, `Con ${pct(t)} de firma`), ms.map((m) => h('td', {}, num(C.tarjetaMes(S, t, m).total)))),
-      ]),
-      h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Total'), ms.map((m) => h('td', {}, num(tarjetas.reduce((a, t) => a + C.tarjetaMes(S, t, m).total, 0)))))))), graficoTarjetas(tarjetas)];
+      ])),
+      h('tfoot', {}, h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Total'), ms.map((m) => h('td', {}, num(tarjetas.reduce((a, t) => a + C.tarjetaMes(S, t, m).total, 0)))))))), graficoTarjetas(tarjetas)];
   }
 
   // ---------- resumen ----------
@@ -1643,9 +1645,9 @@
 
   // ---------- pintado e ingreso ----------
   const SOLAPAS = { pesos: ['Pesos', vistaPesos], dolares: ['Dólares', vistaDolares], gastos: ['Gastos', vistaGastos], tarjetas: ['Tarjetas', vistaTarjetas], resumen: ['Resumen', vistaResumen] };
-  // La planilla de gastos ocupa justo lo que queda de pantalla, así su última fila, el saldo, se ve siempre.
+  // Las planillas de gastos y tarjetas ocupan justo lo que queda de pantalla, así su última fila se ve siempre.
   function ajustarPlanilla() {
-    const marco = document.querySelector('.tabla-marco.planilla');
+    const marco = document.querySelector('.tabla-marco:has(tfoot)');
     if (!marco) return;
     const barra = $('solapas'), abajo = getComputedStyle(barra).position === 'fixed' ? barra.offsetHeight : 0;
     marco.style.maxHeight = Math.max(280, window.innerHeight - abajo - 12 - marco.getBoundingClientRect().top - window.scrollY) + 'px';

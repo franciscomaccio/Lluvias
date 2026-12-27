@@ -181,6 +181,7 @@ td button, tbody th > button { font: inherit; width: 100%; min-height: 32px; bor
 tbody th > button { text-align: left; }
 tfoot th, tfoot td { position: sticky; bottom: 0; z-index: 2; border-top: 1px solid var(--linea); border-bottom: 0; }
 tfoot th:first-child { z-index: 3; }
+.suma th:first-child { white-space: normal; }
 tr.grupo th, tr.grupo td { background: var(--marca-suave); font-weight: 650; padding: 7px 10px; }
 tr.grupo .chico { font-size: .76rem; font-weight: 400; }
 tr.suma th, tr.suma td { padding: 7px 10px; font-weight: 600; }
