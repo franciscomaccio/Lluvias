@@ -36,6 +36,8 @@ de Chaparrón, solo en la suya.
 - **Saldo**: el mes actual parte del total en pesos de la primera pantalla y resta lo
   que falta pagar; cada mes siguiente suma ingresos y resta gastos. Lo marcado como
   pagado o cobrado no cuenta en el mes actual.
+- **Total de ingresos**: todo lo del mes, también lo ya cobrado. En dólares, al valor de venta
+  del BNA.
 - **IPC**: proyecta 24 meses con el porcentaje mensual configurado y se alarga sola al
   empezar cada mes (`fin_config.proyectado_hasta`), salvo lo que se cortó antes. Un mes corregido a
   mano no se pisa, salvo que se pida. Al cambiar el IPC se recalcula lo proyectado.
@@ -60,10 +62,13 @@ de Chaparrón, solo en la suya.
   en el último hábil. No conoce los días puente, que se fijan por decreto. La TNA sale del valor de cuotaparte de
   Fima Premium A, Mercado Fondo A y Delta Pesos X (Cámara de Fondos, por argentinadatos.com),
   o se escribe a mano; si no responde queda la última. `fin_fima` y `fin_fima_movs` ya no se usan.
-- **Cotizaciones**: venta de billetes del Banco Nación. Se consultan al entrar con la
+- **Cotizaciones**: billetes del Banco Nación. De dólares o euros a pesos se usa compra; de
+  pesos a dólares, venta. Se consultan al entrar con la
   función `../supabase/functions/fin-cotizacion`; si falla, quedan las últimas guardadas.
 - **Resumen**: el mes en curso toma los saldos del día y los guarda en `fin_cierres` cada vez
   que se entra o se cambia algo; al empezar otro mes, lo último guardado queda como cierre.
   Resultado de las inversiones = cambio de lo invertido − pesos invertidos / cotización.
   La proyección repite el cambio promedio del total en los últimos 12 meses cerrados.
+- **Modo claro u oscuro**: sigue al dispositivo, salvo que se elija otro en Ajustes. Se guarda en
+  cada dispositivo (`tema.js`).
 - **Total teórico**: dólares más los pesos de las cuentas marcadas para eso.

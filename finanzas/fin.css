@@ -3,15 +3,14 @@
   --marca: #1d5c4a; --marca-texto: #fff; --marca-suave: #e2eeea; --mal: #a63a2b;
   --azul: #3b6fc4; --amarillo: #c99a12; --naranja: #cc6420; --violeta: #7d5bb5; --verde: #3f8f52; --gris: #87918d;
   --g-azul: #3b6fc4; --g-naranja: #c2481a; --g-amarillo: #c99a12;
-  color-scheme: light dark;
+  color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --fondo: #121715; --panel: #1b2220; --texto: #e6ebe9; --suave: #9ba8a3; --linea: #303a36;
-    --marca: #7cc7ae; --marca-texto: #10201a; --marca-suave: #22352f; --mal: #f0917f;
-    --azul: #7fa8ec; --amarillo: #e0b945; --naranja: #ec935a; --violeta: #b297e0; --verde: #7cc48d; --gris: #8d9893;
-    --g-azul: #5b8fe0; --g-naranja: #cf4e2a; --g-amarillo: #bf9728;
-  }
+:root[data-tema="oscuro"] {
+  --fondo: #121715; --panel: #1b2220; --texto: #e6ebe9; --suave: #9ba8a3; --linea: #303a36;
+  --marca: #7cc7ae; --marca-texto: #10201a; --marca-suave: #22352f; --mal: #f0917f;
+  --azul: #7fa8ec; --amarillo: #e0b945; --naranja: #ec935a; --violeta: #b297e0; --verde: #7cc48d; --gris: #8d9893;
+  --g-azul: #5b8fe0; --g-naranja: #cf4e2a; --g-amarillo: #bf9728;
+  color-scheme: dark;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -98,6 +97,8 @@ label.tilde > input { margin-top: 1px; }
 .resumen { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; padding-top: 10px; margin-top: 4px; border-top: 2px solid var(--linea); }
 .resumen > :nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; }
 
+.saldo-fijo { position: sticky; bottom: 12px; z-index: 4; display: flex; justify-content: space-between; gap: 14px; background: var(--marca-suave); font-size: 1.1rem; box-shadow: 0 14px 0 var(--fondo); }
+
 .tabla-marco { overflow: auto; max-height: calc(100vh - 170px); border: 1px solid var(--linea); border-radius: 12px; background: var(--panel); }
 table { border-collapse: separate; border-spacing: 0; font-size: .86rem; font-variant-numeric: tabular-nums; width: 100%; }
 th, td { border-bottom: 1px solid var(--linea); padding: 0; text-align: right; white-space: nowrap; font-weight: 400; }
@@ -108,7 +109,10 @@ tbody th > button { display: flex; align-items: center; gap: 8px; }
 tbody th > button span:last-child { overflow: hidden; text-overflow: ellipsis; }
 td button, tbody th > button { font: inherit; width: 100%; min-height: 32px; border: 0; background: none; color: inherit; padding: 5px 10px; text-align: right; cursor: pointer; }
 tbody th > button { text-align: left; }
+tfoot th, tfoot td { position: sticky; bottom: 0; z-index: 2; border-top: 1px solid var(--linea); border-bottom: 0; }
+tfoot th:first-child { z-index: 3; }
 tr.grupo th, tr.grupo td { background: var(--marca-suave); font-weight: 650; padding: 7px 10px; }
+tr.grupo .chico { font-size: .76rem; font-weight: 400; }
 tr.suma th, tr.suma td { padding: 7px 10px; font-weight: 600; }
 .actual { background: var(--marca-suave); }
 .tabla-simple th, .tabla-simple td { padding: 8px 10px; }
@@ -141,7 +145,7 @@ tr.suma th, tr.suma td { padding: 7px 10px; font-weight: 600; }
 
 .ayuda-planilla { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .planilla td button, .planilla thead { user-select: none; }
-.planilla td button { scroll-margin: 44px 12px 12px 222px; }
+.planilla td button { scroll-margin: 44px 12px 48px 222px; }
 .planilla td button.sel { background: var(--marca-suave); }
 .planilla td button.ancla { box-shadow: inset 0 0 0 2px var(--marca); }
 .planilla td button:focus-visible { outline: 0; }
@@ -171,6 +175,7 @@ dialog form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
   #solapas { position: fixed; z-index: 6; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 1px solid var(--linea); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); justify-content: space-between; }
   #solapas button { flex: 1; padding: 11px 2px; font-size: .86rem; }
   #vista { padding: 16px 12px 96px; }
+  .saldo-fijo { bottom: calc(68px + env(safe-area-inset-bottom)); }
   .aviso { bottom: calc(76px + env(safe-area-inset-bottom)); }
   .tabla-marco { max-height: calc(100vh - 260px); }
   thead th:first-child, th:first-child { max-width: 130px; }
