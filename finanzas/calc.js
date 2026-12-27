@@ -33,6 +33,18 @@
     return s > 0 && s < 6 && !feriados(Number(f.slice(0, 4))).has(f);
   }
 
+  // La misma cuenta que hacen los avisos (supabase/functions/fin-avisos/habiles.ts).
+  function habilDesde(S, f, paso) {
+    while (!esHabil(f) || S.feriados.some((x) => x.fecha === f)) f = masDias(f, paso);
+    return f;
+  }
+  // El día del mes, o el hábil siguiente. El 31 es el último en los meses más cortos.
+  function vencimiento(S, dia, mes) {
+    const f = mes.slice(0, 8) + String(dia).padStart(2, '0'), fin = finDeMes(mes);
+    return habilDesde(S, f < fin ? f : fin, 1);
+  }
+  const habilAnterior = (S, f) => habilDesde(S, masDias(f, -1), -1);
+
   const hoy = () => new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Argentina/Cordoba', year: 'numeric', month: '2-digit', day: '2-digit',
   }).format(new Date());
@@ -383,6 +395,34 @@
     }));
     return filas;
   }
+  // ---------- calendario de pagos ----------
+  // Los pagos con fecha de un mes: los vencimientos que caen ahí, aunque sean del mes anterior y
+  // hayan pasado por no ser hábiles, y los días trabajados. En sinFecha queda lo que tiene monto
+  // y no tiene día, y en despues lo que es del mes y vence en el siguiente.
+  function calendarioPagos(S, mes) {
+    const previo = masMeses(mes, -1), pagos = [], sinFecha = [], despues = [];
+    [previo, mes].forEach((m) => {
+      const poner = (x) => {
+        if (x.fecha && mesDe(x.fecha) === mes) pagos.push(x);
+        else if (m === mes) (x.fecha ? despues : sinFecha).push(x);
+      };
+      const fecha = (x) => (x.vence_dia ? vencimiento(S, x.vence_dia, m) : null);
+      [...S.tarjetas].sort((a, b) => a.orden - b.orden).forEach((t) => {
+        const r = tarjetaMes(S, t, m);
+        if (r.total > 0) poner({ tarjeta: t, mes: m, fecha: fecha(t), monto: r2(r.total), pagado: r.paga });
+      });
+      S.items.filter((i) => i.tipo === 'gasto').sort((a, b) => a.orden - b.orden).forEach((item) => {
+        const x = S.montos.find((y) => y.item_id === item.id && y.mes === m), p = porDiaDe(S, item.id), c = p && porDia(S, p, m);
+        if (c) {
+          c.dias.filter((d) => d.monto > 0).forEach((d) => poner({ item, mes: m, fecha: d.fecha, monto: d.monto, pagado: d.pagado != null }));
+          if (c.aguinaldo && c.aguinaldo.monto > 0) poner({ item, mes: m, fecha: null, detalle: 'Aguinaldo', monto: c.aguinaldo.monto, pagado: c.aguinaldo.pagado != null });
+        } else if (x && x.monto > 0) poner({ item, mes: m, fecha: item.de_a_poco ? null : fecha(item), monto: x.monto, pagado: !!x.hecho });
+      });
+    });
+    pagos.sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0));
+    return { pagos, sinFecha, despues };
+  }
+
   // ---------- alquileres ----------
   // Un contrato en tramos de monto fijo. Cada ajuste acumula el IPC de tantos meses como dura el
   // tramo, hasta dos meses antes: el de septiembre usa mayo, junio y julio. Lo que no se publicó
@@ -561,6 +601,6 @@
   const leerFeriados = (xs) => xs.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.fecha) && x.tipo !== 'trasladable' && !feriados(Number(x.fecha.slice(0, 4))).has(x.fecha))
     .map((x) => ({ fecha: x.fecha, nombre: String(x.nombre || '').slice(0, 80) }));
 
-  const api = { diasVacaciones, aumentoSueldo, brutoSueldo, sueldosAnio, sueldoMes, sueldoItem, montosSueldo, sueldoVsIpc, tramosAlquiler, alquilerMes, montosAlquiler, alertaMes, cotizIngreso, montosEnDolares, porDiaDe, valorHora, porDia, montosPorDia, leerIpc, leerFeriados, hoy, mesDe, masMeses, difMeses, finDeMes, dias, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, metaAhorro, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
+  const api = { calendarioPagos, masDias, habilDesde, vencimiento, habilAnterior, diasVacaciones, aumentoSueldo, brutoSueldo, sueldosAnio, sueldoMes, sueldoItem, montosSueldo, sueldoVsIpc, tramosAlquiler, alquilerMes, montosAlquiler, alertaMes, cotizIngreso, montosEnDolares, porDiaDe, valorHora, porDia, montosPorDia, leerIpc, leerFeriados, hoy, mesDe, masMeses, difMeses, finDeMes, dias, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, metaAhorro, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
   if (typeof module !== 'undefined') module.exports = api; else raiz.Calc = api;
 })(typeof window === 'undefined' ? globalThis : window);

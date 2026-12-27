@@ -54,6 +54,7 @@
   const porOrden = (a, b) => a.orden - b.orden || a.id - b.id;
 
   const ICONOS = {
+    calendario: 'M5 5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4',
     pesos: 'M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h11M16 13.5h.01',
     dolares: 'M12 3v18M16.5 7.5C16 6 14.3 5.5 12 5.5c-2.5 0-4.3 1.2-4.3 3.1 0 4.3 9 2.3 9 6.7 0 2-2 3.2-4.7 3.2-2.5 0-4.4-1-4.8-2.8',
     gastos: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
@@ -292,6 +293,21 @@
     return s;
   };
   const inDia = (v) => h('input', { type: 'number', min: '1', max: '31', step: '1', inputmode: 'numeric', placeholder: 'Sin aviso', value: v || '' });
+  const diaSemana = (f) => fechaMes(f, { weekday: 'long' }) + ' ' + Number(f.slice(8)) + '/' + Number(f.slice(5, 7));
+  const venceEn = (x, m) => (x.vence_dia ? 'Vence el ' + diaSemana(C.vencimiento(S, x.vence_dia, m)) : null);
+  // Debajo del día elegido, cuándo cae el próximo y cuándo llega el aviso.
+  function notaVence(input) {
+    const nota = h('p', { class: 'chico suave' });
+    const ver = () => {
+      const n = Number(input.value), actual = C.mesDe(C.hoy()), regla = 'Si cae en fin de semana o feriado, pasa al día hábil siguiente.';
+      if (!(n >= 1 && n <= 31 && Number.isInteger(n))) { nota.textContent = regla; return; }
+      const f = [C.masMeses(actual, -1), actual, C.masMeses(actual, 1)].map((m) => C.vencimiento(S, n, m)).find((x) => x >= C.hoy());
+      nota.textContent = `${regla} El próximo es el ${diaSemana(f)}, con aviso el ${diaSemana(C.habilAnterior(S, f))} y ese mismo día.`;
+    };
+    input.addEventListener('input', ver);
+    ver();
+    return nota;
+  }
   const leerDia = (input) => {
     if (input.value === '' && !input.validity.badInput) return null;
     if (!input.validity.valid) throw new Error('El día de vencimiento va de 1 a 31.');
@@ -1060,12 +1076,63 @@
     });
   }
 
+  // Los pagos del mes en un calendario. Sin un día elegido, el detalle muestra todo el mes.
+  function verCalendario(m) {
+    const caja = h('div', { class: 'calendario' });
+    let elegido = null;
+    const suma = (xs) => xs.reduce((a, x) => a + x.monto, 0);
+    const abrir = (x) => { D.close(); if (x.tarjeta) editarTarjeta(x.tarjeta); else if (C.porDiaDe(S, x.item.id)) editarPorDia(x.item, x.mes); else editarItem(x.item); };
+    const estado = (x) => (x.pagado ? 'Pagado' : x.fecha && x.fecha < C.hoy() ? 'Sin marcar como pagado' : null);
+    const fila = (x) => {
+      const de = x.tarjeta || x.item, nota = [x.detalle, x.mes !== m && 'Es de ' + mesLargo(x.mes), estado(x)].filter(Boolean).join(' · ');
+      return h('button', { type: 'button', class: 'pago' + (x.pagado ? ' hecho' : ''), onclick: () => abrir(x) },
+        punto(de.color), h('span', {}, de.nombre, nota && h('small', {}, nota)), h('span', { class: 'num' }, num(x.monto)));
+    };
+    const grupo = (titulo, xs, nota) => [h('h3', {}, h('span', { class: 'mayuscula' }, titulo), h('span', { class: 'num' }, num(suma(xs)))), nota && h('p', { class: 'chico suave' }, nota), xs.map(fila)];
+    const ir = (n) => { m = C.masMeses(m, n); elegido = null; ver(); caja.querySelectorAll('.flecha')[n < 0 ? 0 : 1].focus(); };
+    function ver() {
+      const { pagos, sinFecha, despues } = C.calendarioPagos(S, m), hoy = C.hoy();
+      const porFecha = new Map();
+      pagos.forEach((x) => porFecha.set(x.fecha, [...(porFecha.get(x.fecha) || []), x]));
+      const elegir = (f) => { elegido = elegido === f ? null : f; ver(); caja.querySelector(`[data-fecha="${f}"]`).focus(); };
+      const casilla = (f) => {
+        const xs = porFecha.get(f), n = Number(f.slice(8)), clase = (f === hoy ? ' hoy' : '') + (C.habilDesde(S, f, 1) === f ? '' : ' libre');
+        if (!xs) return h('span', { class: 'casilla' + clase }, h('b', {}, n));
+        const falta = xs.filter((x) => !x.pagado);
+        return h('button', {
+          type: 'button', class: 'casilla con' + clase + (falta.length ? '' : ' hecho'), 'data-fecha': f, 'aria-pressed': String(elegido === f),
+          'aria-label': `${nombreDia(f)}: ${xs.map((x) => (x.tarjeta || x.item).nombre).join(', ')}, ${pesos(suma(xs))}${falta.length ? '' : ', pagado'}`, onclick: () => elegir(f),
+        }, h('b', {}, n), h('span', { class: 'puntos' }, xs.slice(0, 4).map((x) => punto((x.tarjeta || x.item).color))));
+      };
+      const vacias = (new Date(m + 'T00:00:00Z').getUTCDay() + 6) % 7, cuantos = Number(C.finDeMes(m).slice(8));
+      const fechas = elegido ? [elegido] : [...porFecha.keys()];
+      caja.replaceChildren(
+        h('div', { class: 'selector-mes' },
+          h('button', { type: 'button', class: 'flecha', 'aria-label': 'Mes anterior', onclick: () => ir(-1) }, icono('izq')),
+          h('strong', { 'aria-live': 'polite' }, mesLargo(m)),
+          h('button', { type: 'button', class: 'flecha', 'aria-label': 'Mes siguiente', onclick: () => ir(1) }, icono('der'))),
+        h('div', { class: 'cuadricula' },
+          ['lu', 'ma', 'mi', 'ju', 'vi', 'sá', 'do'].map((d) => h('small', { 'aria-hidden': 'true' }, d)),
+          Array.from({ length: vacias }, () => h('span', {})),
+          Array.from({ length: cuantos }, (_, i) => casilla(C.masDias(m, i)))),
+        h('div', { class: 'pagos' },
+          elegido && h('button', { type: 'button', class: 'enlace chico', onclick: () => elegir(elegido) }, 'Ver todo el mes'),
+          fechas.map((f) => grupo(nombreDia(f), porFecha.get(f))),
+          !pagos.length && h('p', { class: 'suave' }, 'No hay pagos con fecha este mes.'),
+          !elegido && despues.length > 0 && grupo('Vencen el mes siguiente', despues, 'Su día no es hábil y pasan al próximo.'),
+          !elegido && sinFecha.length > 0 && grupo('Sin día', sinFecha, 'Tocá uno para ponerle el día en que vence.')));
+    }
+    ver();
+    dialogo('Calendario de pagos', [caja], {});
+    D.scrollTop = 0;
+  }
+
   function editarItem(item) {
     const nombre = inTexto(item && item.nombre);
     const tipo = inOpciones([['gasto', 'Gasto'], ['ingreso', 'Ingreso']], item ? item.tipo : 'gasto');
     const color = inColor(item ? item.color : 'gris'), poco = inTilde(item && item.de_a_poco);
     const filaPoco = tilde('Lo voy pagando de a poco durante el mes', poco);
-    const vence = inDia(item && item.vence_dia), filaVence = campo('Día en que vence, para avisarte', vence);
+    const vence = inDia(item && item.vence_dia), filaVence = h('div', {}, campo('Día en que vence, para avisarte', vence), notaVence(vence));
     const regla = item && C.porDiaDe(S, item.id);
     tipo.disabled = !!regla;
     const verFilas = () => { filaPoco.hidden = tipo.value !== 'gasto' || !!regla; filaVence.hidden = tipo.value !== 'gasto' || poco.checked; vence.disabled = filaVence.hidden; };
@@ -1141,6 +1208,7 @@
     const gastos = S.items.filter((i) => i.tipo === 'gasto').sort(porOrden);
     const ingresos = S.items.filter((i) => i.tipo === 'ingreso').sort(porOrden);
     const acciones = [selectorModo(),
+      h('button', { type: 'button', class: 'boton', onclick: () => verCalendario(mes) }, icono('calendario'), 'Calendario'),
       h('button', { type: 'button', class: 'boton', onclick: editarIpc }, `IPC ${nfEdit.format(S.config.ipc_mensual)} %`),
       h('button', { type: 'button', class: 'boton', 'aria-label': 'Agregar ítem', onclick: () => editarItem(null) }, icono('mas'), 'Ítem')];
     const irATarjeta = (t) => { solapa = 'tarjetas'; tarjetaVista = t.id; pintar(); window.scrollTo(0, 0); };
@@ -1154,7 +1222,7 @@
       const total = registro
         ? { titulo: 'Gastado en el mes', valor: sumar('gastado'), detalle: `de ${pesos(sumar('previsto'))} previstos`, avance: sumar('gastado') / (sumar('previsto') || 1) }
         : { titulo: mes === actual ? 'Falta pagar' : mes > actual ? 'Gastos previstos' : 'Total de gastos', valor: f.gastos };
-      const vence = (x) => (x.vence_dia ? `Vence el ${x.vence_dia}` : null);
+      const vence = (x) => venceEn(x, mes);
       // El círculo marca como pagado o cobrado, hasta el mes en curso. En los meses que vienen es solo el color.
       const marca = (x, hecho, accion, hacer) => (!llegado || !hacer ? h('span', { class: 'lugar' }, punto(x.color))
         : h('button', { type: 'button', class: `marcar c-${x.color}${hecho ? ' si' : ''}`, 'aria-pressed': String(!!hecho), 'aria-label': `${x.nombre}: ${accion}`, onclick: hacer }, h('span', {}, hecho && icono('ok'))));
@@ -1334,7 +1402,7 @@
     const nombre = inTexto(t && t.nombre), color = inColor(t ? t.color : 'gris'), recargo = inMonto(t ? t.recargo : 1.5), vence = inDia(t && t.vence_dia);
     dialogo(t ? 'Editar ' + t.nombre : 'Agregar tarjeta', [
       campo('Nombre', nombre), h('div', { class: 'mitades' }, campo('Costo de firma, en %', recargo), campo('Color', color)),
-      campo('Día en que vence el resumen, para avisarte', vence),
+      campo('Día en que vence el resumen, para avisarte', vence), notaVence(vence),
       t && botonesOrden('fin_tarjetas', t, S.tarjetas),
     ], {
       guardar: () => {
@@ -1468,7 +1536,7 @@
     if (modo === 'mes') {
       const resumenes = tarjetas.map((t) => C.tarjetaMes(S, t, mes)), sumar = (k) => resumenes.reduce((a, r) => a + r[k], 0);
       const total = sumar('total'), vista = tarjetas.find((t) => t.id === tarjetaVista) || tarjetas[0];
-      const estado = (t, r) => (r.paga ? 'Pagada' : t.vence_dia ? `Vence el ${t.vence_dia}` : null);
+      const estado = (t, r) => (r.paga ? 'Pagada' : venceEn(t, mes));
       // Hasta cuándo sigue, contando los meses seguidos que tienen monto.
       const hasta = (c) => {
         let m = mes;
@@ -2007,7 +2075,7 @@
       }
       let activa;
       try { activa = await suscripcion(); } catch (e) { console.error(e); caja.replaceChildren(h('p', {}, 'No se pudo leer el estado de los avisos.')); return; }
-      caja.replaceChildren(h('p', { class: 'chico suave' }, 'A las 9 te avisa lo que vence hoy y mañana y sigue sin pagar, y el último día del mes te recuerda actualizar los saldos. No muestra montos. El día de vencimiento se carga al tocar el nombre de cada tarjeta o gasto.'),
+      caja.replaceChildren(h('p', { class: 'chico suave' }, 'A las 9 del día hábil anterior y del mismo día te avisa lo que vence y sigue sin pagar, y el último día del mes te recuerda actualizar los saldos. No muestra montos. El día de vencimiento se carga al tocar el nombre de cada tarjeta o gasto.'),
         activa ? h('div', { class: 'fila-botones' }, boton('Mandar uno de prueba', async () => {
           const { ok: llego } = await pedirAvisos({ prueba: activa.endpoint });
           avisar(llego ? 'Aviso de prueba enviado' : 'No se pudo mandar el aviso');

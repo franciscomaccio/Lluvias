@@ -111,8 +111,11 @@ de Chaparrón, solo en la suya.
   La proyección repite el cambio promedio del total en los últimos 12 meses cerrados.
 - **Modo claro u oscuro**: sigue al dispositivo, salvo que se elija otro en Ajustes. Se guarda en
   cada dispositivo (`tema.js`).
-- **Avisos**: `../supabase/functions/fin-avisos`, todos los días a las 9 por pg_cron. Avisa lo que
-  vence hoy y mañana (`vence_dia` de cada tarjeta o gasto) si tiene monto ese mes y no está
+- **Calendario de pagos** (`calendarioPagos` en `calc.js`): los vencimientos ya corridos al día hábil y
+  los días de los gastos por día. Lo que tiene monto pero no día va en una lista aparte.
+- **Avisos**: `../supabase/functions/fin-avisos`, todos los días a las 9 por pg_cron. Avisa el
+  día hábil anterior y el mismo día lo que vence (`vence_dia` de cada tarjeta o gasto; si no es hábil,
+  el siguiente) si tiene monto ese mes y no está
   pagado, y el último día del mes recuerda actualizar los saldos. Nunca lleva montos, porque se ve con el celular bloqueado.
 - **Bajar Excel**: una hoja por tabla con todas las columnas, para poder volver a cargarlas. Las
   columnas "ver:" son solo para leer. El plan gratuito de Supabase no hace copias automáticas.

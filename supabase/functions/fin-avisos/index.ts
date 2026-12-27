@@ -7,7 +7,7 @@
 // La anon key es pública, así que cualquiera puede llamarla: por eso no devuelve nada de lo que lee.
 import { createClient, SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import * as webpush from "jsr:@negrel/webpush@0.5.0";
-import { armarAviso, type Datos, manana, mesDe } from "./aviso.ts";
+import { armarAviso, type Datos, mesesDe } from "./aviso.ts";
 
 const SITIO = "https://4h0rr05.pages.dev";
 const DESDE_LAS = 8; // antes de esta hora de Argentina no se avisa
@@ -71,21 +71,22 @@ async function esDueno(db: SupabaseClient, req: Request) {
 }
 
 async function leerDatos(db: SupabaseClient, hoy: string): Promise<Datos> {
-  const meses = [...new Set([mesDe(hoy), mesDe(manana(hoy))])];
+  const meses = mesesDe(hoy);
   const filas = async (consulta: PromiseLike<{ data: unknown; error: unknown }>) => {
     const { data, error } = await consulta;
     if (error) throw error;
     return data as never[];
   };
-  const [items, montos, tarjetas, consumos, consumoMontos, pagos] = await Promise.all([
+  const [items, montos, tarjetas, consumos, consumoMontos, pagos, feriados] = await Promise.all([
     filas(db.from("fin_items").select("id,nombre,tipo,de_a_poco,vence_dia").order("orden")),
     filas(db.from("fin_montos").select("item_id,mes,monto,hecho").in("mes", meses)),
     filas(db.from("fin_tarjetas").select("id,nombre,vence_dia").order("orden")),
     filas(db.from("fin_consumos").select("id,tarjeta_id")),
     filas(db.from("fin_consumo_montos").select("consumo_id,mes,monto").in("mes", meses)),
     filas(db.from("fin_tarjeta_pagos").select("tarjeta_id,mes").in("mes", meses)),
+    filas(db.from("fin_feriados").select("fecha")),
   ]);
-  return { items, montos, tarjetas, consumos, consumoMontos, pagos };
+  return { items, montos, tarjetas, consumos, consumoMontos, pagos, feriados };
 }
 
 async function avisoDelDia(db: SupabaseClient) {

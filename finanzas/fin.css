@@ -273,6 +273,28 @@ h3 { margin: 14px 0 6px; font-size: .95rem; font-weight: 600; }
 
 button.enlace.chico { border: 0; padding: 2px 0 6px; background: none; color: var(--suave); }
 
+/* Calendario de pagos */
+.calendario { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.calendario .selector-mes { justify-content: space-between; }
+.cuadricula { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+.casilla { display: grid; align-content: center; justify-items: center; gap: 4px; min-height: 46px; padding: 2px; border: 1px solid transparent; border-radius: 12px; background: none; }
+.casilla b { font-weight: 400; font-variant-numeric: tabular-nums; }
+.casilla.libre b { color: var(--suave); }
+.casilla.con { background: var(--marca-suave); }
+.casilla.con b { font-weight: 650; color: var(--texto); }
+.casilla.con.hecho { background: var(--campo); }
+.casilla.con.hecho .punto { opacity: .45; }
+.casilla.hoy { border-color: var(--marca); }
+.casilla[aria-pressed=true] { background: var(--marca); }
+.casilla[aria-pressed=true] b { color: var(--marca-texto); }
+.puntos { display: flex; gap: 3px; }
+.puntos .punto { width: 7px; height: 7px; }
+.casilla[aria-pressed=true] .punto { background: var(--marca-texto); }
+.pagos { display: grid; grid-template-columns: minmax(0, 1fr); }
+.pagos h3 { display: flex; justify-content: space-between; gap: 12px; padding-top: 14px; font-size: .92rem; font-weight: 600; }
+.pago { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 46px; padding: 6px 0; border: 0; border-bottom: 1px solid var(--linea); background: none; text-align: left; }
+.pago.hecho { color: var(--suave); }
+
 dialog { border: 0; border-radius: 24px; background: var(--fondo); color: var(--texto); width: min(420px, calc(100vw - 24px)); padding: 24px; box-shadow: 0 24px 60px rgb(0 0 0 / .3); }
 :root[data-tema="oscuro"] dialog { background: var(--panel); }
 dialog::backdrop { background: rgba(5, 25, 18, .55); }
