@@ -2,19 +2,19 @@
 
 Sitio privado de un solo usuario: pesos, dólares, gastos previstos, tarjetas y
 rendimiento de FIMA. Comparte el repositorio y el proyecto de Supabase con
-Chaparrón, pero tiene su propia dirección, su propio usuario y sus propias tablas
+Chaparrón, pero tiene su propia dirección, su propio ingreso y sus propias tablas
 (`fin_*`). **El repo es público: acá no van montos, emails ni contraseñas.**
 
 - `calc.js`: las cuentas, sin pantalla ni red. `fin.js`: pantalla, ingreso y guardado.
 - `vendor/supabase.js`: `@supabase/supabase-js` 2.121.0 (`dist/umd/supabase.js`),
   copiado para no cargar código de otros sitios. Para actualizarlo, reemplazar el archivo.
 - `_headers`: cabeceras de seguridad que aplica Cloudflare Pages.
-- `../supabase/migrations/20261227_finanzas.sql`: tablas y permisos.
+- `../supabase/migrations/20261227*_finanzas*.sql`: tablas y permisos.
 
 ## Quién puede entrar
 
-Las tablas `fin_*` solo responden al usuario anotado en `fin_dueno`. Tener cuenta
-en Chaparrón no alcanza. La sesión se pierde al cerrar la pestaña y después de
+Las tablas `fin_*` solo responden al usuario anotado en `fin_dueno`. Es la
+misma cuenta que el dueño usa en Chaparrón; las demás cuentas no ven nada. La sesión se pierde al cerrar la pestaña y después de
 10 minutos sin uso. La página no funciona dentro de `/finanzas/` en la dirección
 de Chaparrón, solo en la suya.
 
@@ -23,11 +23,8 @@ de Chaparrón, solo en la suya.
 1. **Dirección.** Cloudflare → Workers & Pages → Create → Pages → Connect to Git →
    `franciscomaccio/Lluvias`. Project name `4h0rr05` → `https://4h0rr05.pages.dev`. Production branch `master`, sin framework ni build
    command, **Build output directory: `finanzas`**.
-2. **Usuario.** Supabase → Authentication → Users → Add user, con un email que no
-   sea el de Chaparrón (sirve un alias `+algo`), una contraseña larga y
-   "Auto Confirm User" tildado.
+2. **Usuario.** Es el mismo de Chaparrón, con la misma contraseña.
 3. **Habilitarlo.** En el SQL editor: `select public.fin_vincular('<email>');`.
-   También borra el perfil público que Chaparrón crea para cada usuario nuevo.
 4. **Huella.** Supabase → Authentication → Passkeys → Enable. Relying Party ID:
    `4h0rr05.pages.dev`. Origins: `https://4h0rr05.pages.dev`. Si después cambia la dirección, hay que activar las huellas de nuevo.
 5. Entrar una vez con contraseña en cada dispositivo y aceptar "Activar la huella".
