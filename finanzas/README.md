@@ -66,4 +66,6 @@ de Chaparrón, solo en la suya.
   que se entra o se cambia algo; al empezar otro mes, lo último guardado queda como cierre.
   Resultado de las inversiones = cambio de lo invertido − pesos invertidos / cotización.
   La proyección repite el cambio promedio del total en los últimos 12 meses cerrados.
+- **Modo claro u oscuro**: sigue al dispositivo, salvo que se elija otro en Ajustes. Se guarda en
+  cada dispositivo (`tema.js`).
 - **Total teórico**: dólares más los pesos de las cuentas marcadas para eso.

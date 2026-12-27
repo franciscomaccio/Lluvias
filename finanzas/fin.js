@@ -1352,7 +1352,11 @@
           } else { b.dataset.seguro = '1'; b.textContent = 'Confirmar'; }
         },
       }, 'Quitar')));
-    dialogo('Huellas activadas', [
+    const tema = inOpciones([['auto', 'Automático, como el dispositivo'], ['claro', 'Claro'], ['oscuro', 'Oscuro']], Tema.elegido());
+    tema.addEventListener('change', () => Tema.elegir(tema.value));
+    dialogo('Ajustes', [
+      campo('Modo claro u oscuro, en este dispositivo', tema),
+      h('h3', {}, 'Huellas activadas'),
       error ? h('p', {}, 'No se pudo leer la lista de dispositivos.') : lista.length ? lista : h('p', {}, 'Todavía no activaste ninguna.'),
       h('button', { type: 'button', class: 'boton', onclick: async () => { if (await activarHuella()) { D.close(); abrirAjustes(); } } }, 'Activar en este dispositivo'),
       h('p', { class: 'chico suave' }, `Después de ${MINUTOS_SIN_USO} minutos sin uso, la página se cierra sola.`),
