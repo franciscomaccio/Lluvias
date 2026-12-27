@@ -217,6 +217,19 @@
     return { filas, ritmo: cambios.length ? suma(cambios) / cambios.length : null, meses: cambios.length };
   }
 
+  // Cuándo se llega a la meta con este ritmo, y cuánto por mes haría falta para llegar en otros
+  // meses: el elegido o, si no hay, un año y medio año antes.
+  function metaAhorro({ meta, metaMes, total, ritmo, actual }) {
+    const falta = r2(meta - total);
+    if (falta <= 0) return { falta: 0, meses: 0, llega: actual, opciones: [] };
+    const meses = ritmo > 0 ? Math.ceil(falta / ritmo) : null;
+    const plazos = metaMes ? [difMeses(actual, metaMes)] : meses ? [meses - 12, meses - 6] : [12, 24];
+    return {
+      falta, meses, llega: meses && meses <= 1200 ? masMeses(actual, meses) : null,
+      opciones: plazos.filter((n) => n > 0).map((n) => ({ mes: masMeses(actual, n), porMes: falta / n, extra: falta / n - (ritmo || 0) })),
+    };
+  }
+
   // Texto copiado de una planilla: filas por renglón, columnas por tabulación. null es celda vacía.
   function leerPegado(texto) {
     return texto.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n').map((r) => r.split('\t').map((celda) => {
@@ -294,6 +307,6 @@
     return filas;
   }
 
-  const api = { hoy, mesDe, masMeses, difMeses, finDeMes, dias, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
+  const api = { hoy, mesDe, masMeses, difMeses, finDeMes, dias, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, metaAhorro, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
   if (typeof module !== 'undefined') module.exports = api; else raiz.Calc = api;
 })(typeof window === 'undefined' ? globalThis : window);

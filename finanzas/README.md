@@ -8,6 +8,7 @@ Chaparrón, pero tiene su propia dirección, su propio ingreso y sus propias tab
 - `calc.js`: las cuentas, sin pantalla ni red. `fin.js`: pantalla, ingreso y guardado.
 - `vendor/supabase.js`: `@supabase/supabase-js` 2.121.0 (`dist/umd/supabase.js`),
   copiado para no cargar código de otros sitios. Para actualizarlo, reemplazar el archivo.
+- `excel.js`: arma el archivo de "Bajar Excel". `sw.js`: recibe los avisos; no guarda copias.
 - `_headers`: cabeceras de seguridad que aplica Cloudflare Pages.
 - `../supabase/migrations/20261227*_finanzas*.sql`: tablas y permisos.
 
@@ -71,4 +72,10 @@ de Chaparrón, solo en la suya.
   La proyección repite el cambio promedio del total en los últimos 12 meses cerrados.
 - **Modo claro u oscuro**: sigue al dispositivo, salvo que se elija otro en Ajustes. Se guarda en
   cada dispositivo (`tema.js`).
+- **Avisos**: `../supabase/functions/fin-avisos`, todos los días a las 9 por pg_cron. Avisa lo que
+  vence hoy y mañana (`vence_dia` de cada tarjeta o gasto) si tiene monto ese mes y no está
+  pagado, y el último día del mes recuerda actualizar los saldos. Nunca lleva montos, porque se ve con el celular bloqueado.
+- **Bajar Excel**: una hoja por tabla con todas las columnas, para poder volver a cargarlas. Las
+  columnas "ver:" son solo para leer. El plan gratuito de Supabase no hace copias automáticas.
+- **Meta de ahorro**: lo que falta dividido por el ritmo de la proyección, contando desde el mes que viene.
 - **Total teórico**: dólares más los pesos de las cuentas marcadas para eso.

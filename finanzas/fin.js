@@ -227,6 +227,12 @@
     s.value = v;
     return s;
   };
+  const inDia = (v) => h('input', { type: 'number', min: '1', max: '31', step: '1', inputmode: 'numeric', placeholder: 'Sin aviso', value: v || '' });
+  const leerDia = (input) => {
+    if (input.value === '' && !input.validity.badInput) return null;
+    if (!input.validity.valid) throw new Error('El día de vencimiento va de 1 a 31.');
+    return Number(input.value);
+  };
   const inColor = (v) => inOpciones(COLORES.map((c) => [c, c[0].toUpperCase() + c.slice(1)]), v);
   function leer(input, { vacio = null, min } = {}) {
     const n = C.leerNumero(input.value);
@@ -827,16 +833,18 @@
     const tipo = inOpciones([['gasto', 'Gasto'], ['ingreso', 'Ingreso']], item ? item.tipo : 'gasto');
     const color = inColor(item ? item.color : 'gris'), poco = inTilde(item && item.de_a_poco);
     const filaPoco = tilde('Lo voy pagando de a poco durante el mes', poco);
-    const verPoco = () => { filaPoco.hidden = tipo.value !== 'gasto'; };
-    tipo.addEventListener('change', verPoco);
-    verPoco();
+    const vence = inDia(item && item.vence_dia), filaVence = campo('Día en que vence, para avisarte', vence);
+    const verFilas = () => { filaPoco.hidden = tipo.value !== 'gasto'; filaVence.hidden = tipo.value !== 'gasto' || poco.checked; vence.disabled = filaVence.hidden; };
+    tipo.addEventListener('change', verFilas);
+    poco.addEventListener('change', verFilas);
+    verFilas();
     dialogo(item ? 'Editar ' + item.nombre : 'Agregar ítem', [
       campo('Nombre', nombre), h('div', { class: 'mitades' }, campo('Tipo', tipo), campo('Color', color)),
-      filaPoco,
+      filaPoco, filaVence,
       item && botonesOrden('fin_items', item, S.items.filter((x) => x.tipo === item.tipo)),
     ], {
       guardar: () => {
-        const fila = { nombre: leerNombre(nombre), tipo: tipo.value, color: color.value, de_a_poco: tipo.value === 'gasto' && poco.checked };
+        const fila = { nombre: leerNombre(nombre), tipo: tipo.value, color: color.value, de_a_poco: tipo.value === 'gasto' && poco.checked, vence_dia: filaVence.hidden ? null : leerDia(vence) };
         return guardar(() => ok(item ? db.from('fin_items').update(fila).eq('id', item.id)
           : db.from('fin_items').insert({ ...fila, orden: proximoOrden(S.items) })));
       },
@@ -1052,13 +1060,14 @@
     });
   }
   function editarTarjeta(t) {
-    const nombre = inTexto(t && t.nombre), color = inColor(t ? t.color : 'gris'), recargo = inMonto(t ? t.recargo : 1.5);
+    const nombre = inTexto(t && t.nombre), color = inColor(t ? t.color : 'gris'), recargo = inMonto(t ? t.recargo : 1.5), vence = inDia(t && t.vence_dia);
     dialogo(t ? 'Editar ' + t.nombre : 'Agregar tarjeta', [
       campo('Nombre', nombre), h('div', { class: 'mitades' }, campo('Costo de firma, en %', recargo), campo('Color', color)),
+      campo('Día en que vence el resumen, para avisarte', vence),
       t && botonesOrden('fin_tarjetas', t, S.tarjetas),
     ], {
       guardar: () => {
-        const fila = { nombre: leerNombre(nombre), color: color.value, recargo: leer(recargo, { vacio: 0, min: 0 }) };
+        const fila = { nombre: leerNombre(nombre), color: color.value, recargo: leer(recargo, { vacio: 0, min: 0 }), vence_dia: leerDia(vence) };
         return guardar(() => ok(t ? db.from('fin_tarjetas').update(fila).eq('id', t.id)
           : db.from('fin_tarjetas').insert({ ...fila, orden: proximoOrden(S.tarjetas) })));
       },
@@ -1291,6 +1300,49 @@
     });
   }
 
+  function editarMeta() {
+    const { meta_usd: meta, meta_mes: mes } = S.config;
+    const monto = inMonto(meta), cuando = h('input', { type: 'month', value: (mes || '').slice(0, 7), min: C.masMeses(C.mesDe(C.hoy()), 1).slice(0, 7) });
+    const poner = (fila) => guardar(() => ok(db.from('fin_config').update(fila).eq('id', true)));
+    dialogo('Meta de ahorro', [
+      campo('Cuánto querés tener, en dólares', monto), campo('Para cuándo (opcional)', cuando),
+      h('p', { class: 'chico suave' }, 'Cuenta el ahorro total: líquido más invertido.'),
+    ], {
+      guardar: () => {
+        const n = leer(monto, { min: 0 });
+        if (!n) throw new Error('Escribí la meta en dólares.');
+        if (!/^(\d{4}-\d{2})?$/.test(cuando.value)) throw new Error('Escribí el mes como 2028-06.');
+        if (cuando.value && cuando.value + '-01' <= C.mesDe(C.hoy())) throw new Error('Elegí un mes que todavía no haya empezado.');
+        return poner({ meta_usd: n, meta_mes: cuando.value ? cuando.value + '-01' : null });
+      },
+      borrar: meta && { texto: 'Quitar meta', hacer: () => poner({ meta_usd: null, meta_mes: null }) },
+    });
+  }
+  function panelMeta(hoy, ritmo, tapar) {
+    const { meta_usd: meta, meta_mes: metaMes } = S.config;
+    if (!meta) {
+      return h('section', { class: 'panel angosto' }, h('h2', {}, 'Meta de ahorro'),
+        h('p', {}, 'Poné un monto en dólares y mirá en qué mes llegarías.'), h('br'),
+        h('button', { type: 'button', class: 'boton', onclick: editarMeta }, 'Poner una meta'));
+    }
+    const m = C.metaAhorro({ meta, metaMes, total: hoy.total, ritmo, actual: hoy.mes });
+    const pasada = metaMes && metaMes <= hoy.mes && m.falta > 0;
+    const renglon = (a, b) => [h('span', {}, a), h('span', { class: 'fuerte' }, b)];
+    const falta = (o) => (o.extra > 0.5 ? `${tapar(usd(o.extra))} más que tu ritmo de ahora` : 'Te alcanza con tu ritmo de ahora');
+    return h('section', { class: 'panel angosto' },
+      h('div', { class: 'cabeza' }, h('h2', {}, 'Meta: ' + tapar(usd(meta))), h('button', { type: 'button', class: 'boton', onclick: editarMeta }, 'Cambiar')),
+      h('progress', { max: '100', value: String(Math.max(0, Math.min(100, (hoy.total / meta) * 100))), 'aria-label': 'Avance hacia la meta' }),
+      m.falta === 0 ? h('p', {}, '¡Llegaste a tu meta!') : [
+        h('div', { class: 'renglones' }, renglon('Te faltan', tapar(usd(m.falta))),
+          renglon('A tu ritmo llegás en', m.llega ? mesLargo(m.llega) : 'Sin fecha')),
+        !m.llega && h('p', { class: 'chico suave' }, ritmo == null ? 'Todavía no hay meses cerrados para calcular tu ritmo.' : 'Con tu ritmo de ahora no llegarías.'),
+        pasada && h('p', { class: 'chico suave' }, `El mes que elegiste, ${mesLargo(metaMes)}, ya empezó. Tocá Cambiar para poner otro.`),
+        m.opciones.length > 0 && [h('h3', {}, metaMes ? 'Para llegar cuando querés' : m.llega ? 'Para llegar antes' : 'Para llegar'),
+          h('div', { class: 'renglones' }, m.opciones.map((o) => [
+            h('span', {}, `En ${mesLargo(o.mes)}`, h('br'), h('span', { class: 'chico suave' }, falta(o))),
+            h('span', { class: 'fuerte' }, tapar(usd(o.porMes)) + ' por mes')]))],
+      ]);
+  }
   function vistaResumen() {
     const { filas, ritmo, meses } = C.resumen(S, C.hoy());
     const hoy = filas[filas.length - 1], oculto = ocultos.has('resumen');
@@ -1326,11 +1378,101 @@
         controles: ritmo != null && h('div', { class: 'modo', role: 'group', 'aria-label': 'Plazo de la proyección' }, PLAZOS.map(([n, t]) => h('button', {
           type: 'button', 'aria-pressed': String(horizonte === n), onclick: () => { horizonte = n; pintar(); } }, t))),
       }),
+      panelMeta(hoy, ritmo, tapar),
       ritmo != null && h('section', { class: 'panel angosto' }, h('h2', {}, 'Si seguís a este ritmo'),
         h('div', { class: 'renglones' }, PLAZOS.map(([n, t]) => [h('span', {}, `En ${t}, ${mesLargo(C.masMeses(hoy.mes, n))}`), h('span', { class: 'fuerte' }, tapar(usd(hoy.total + ritmo * n)))])),
         h('br'),
         h('p', { class: 'chico suave' }, `Usa el promedio de los últimos ${meses === 1 ? 'mes cerrado' : meses + ' meses cerrados'}: ${tapar(usd(ritmo))} por mes, con el resultado de las inversiones incluido. Es una estimación${meses < 12 ? ' y con tan pocos meses puede cambiar mucho' : ''}.`)),
     ];
+  }
+
+  // ---------- ajustes: copia en Excel ----------
+  // Una hoja por tabla, con todas sus columnas, para poder volver a cargar los datos. Las que
+  // empiezan con "ver:" solo ayudan a leer.
+  async function bajarExcel() {
+    const HOJAS = [
+      ['Cuentas', ...TABLAS.cuentas], ['Items de gastos', ...TABLAS.items], ['Gastos por mes', ...TABLAS.montos],
+      ['Tarjetas', ...TABLAS.tarjetas], ['Consumos', ...TABLAS.consumos], ['Consumos por mes', ...TABLAS.consumoMontos],
+      ['Tarjetas pagadas', ...TABLAS.pagos], ['Resumen cierres', ...TABLAS.cierres], ['Resumen movimientos', ...TABLAS.ahorros],
+      ['Resumen gastos', ...TABLAS.gastosMes], ['Configuracion', 'fin_config', 'id'],
+      ['FIMA anterior', 'fin_fima', 'mes'], ['FIMA retiros', 'fin_fima_movs', 'id'],
+    ];
+    await cola;
+    const datos = await Promise.all(HOJAS.map(([, tabla, orden]) => todo(tabla, orden)));
+    const por = (tabla) => new Map(datos[HOJAS.findIndex((x) => x[1] === tabla)].map((f) => [f.id, f.nombre]));
+    const VER = { item_id: ['ver: item', por('fin_items')], tarjeta_id: ['ver: tarjeta', por('fin_tarjetas')], consumo_id: ['ver: consumo', por('fin_consumos')] };
+    const hojas = HOJAS.map(([nombre], i) => {
+      const columnas = Object.keys(datos[i][0] || {}), ver = columnas.filter((c) => VER[c]);
+      return { nombre, filas: [
+        columnas.length ? [...columnas, ...ver.map((c) => VER[c][0])] : ['Sin datos'],
+        ...datos[i].map((f) => [...columnas.map((c) => f[c]), ...ver.map((c) => VER[c][1].get(f[c]))]),
+      ] };
+    });
+    const url = URL.createObjectURL(new Blob([Excel.crear(hojas)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    h('a', { href: url, download: `4h0rr05-${C.hoy()}.xlsx` }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  // ---------- ajustes: avisos ----------
+  const registroAvisos = () => navigator.serviceWorker.getRegistration('./');
+  async function suscripcion() {
+    const r = await registroAvisos(), s = r && await r.pushManager.getSubscription();
+    if (!s) return null;
+    // Si el servidor la dio de baja, para la página no está activa.
+    const filas = await ok(db.from('fin_suscripciones').select('endpoint').eq('endpoint', s.endpoint));
+    return filas.length ? s : null;
+  }
+  const pedirAvisos = async (body) => {
+    const { data, error } = await db.functions.invoke('fin-avisos', { body });
+    if (error) throw error;
+    return data;
+  };
+  async function activarAvisos() {
+    if (await Notification.requestPermission() !== 'granted') return;
+    await navigator.serviceWorker.register('sw.js');
+    const r = await navigator.serviceWorker.ready;
+    const vieja = await r.pushManager.getSubscription();
+    if (vieja) await vieja.unsubscribe();
+    const { clave } = await pedirAvisos({ clave: true });
+    const s = (await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: clave })).toJSON();
+    await ok(db.from('fin_suscripciones').upsert({ endpoint: s.endpoint, p256dh: s.keys.p256dh, auth: s.keys.auth }));
+    avisar('Avisos activados en este dispositivo');
+  }
+  async function quitarAvisos() {
+    const s = await suscripcion();
+    if (!s) return;
+    await ok(db.from('fin_suscripciones').delete().eq('endpoint', s.endpoint));
+    await s.unsubscribe();
+    avisar('Avisos desactivados en este dispositivo');
+  }
+  // Se completa sola: leer el estado tarda y Ajustes no tiene que esperarlo.
+  function seccionAvisos() {
+    const caja = h('div', { class: 'avisos' }, h('p', { class: 'suave' }, 'Revisando…'));
+    const boton = (texto, hacer) => h('button', { type: 'button', class: 'boton', onclick: async (e) => {
+      const b = e.currentTarget;
+      b.disabled = true;
+      try { await hacer(); } catch (err) { console.error(err); avisar('No se pudo. Probá de nuevo.'); }
+      await ver();
+    } }, texto);
+    async function ver() {
+      if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) {
+        caja.replaceChildren(h('p', {}, 'Este navegador no recibe avisos. En iPhone, primero agregá la app a la pantalla de inicio y abrila desde ahí.'));
+        return;
+      }
+      if (Notification.permission === 'denied') {
+        caja.replaceChildren(h('p', {}, 'Los avisos están bloqueados. Permití las notificaciones de esta página en el navegador o en los ajustes del celular, y volvé a entrar.'));
+        return;
+      }
+      let activa;
+      try { activa = await suscripcion(); } catch (e) { console.error(e); caja.replaceChildren(h('p', {}, 'No se pudo leer el estado de los avisos.')); return; }
+      caja.replaceChildren(h('p', { class: 'chico suave' }, 'A las 9 te avisa lo que vence hoy y mañana y sigue sin pagar, y el último día del mes te recuerda actualizar los saldos. No muestra montos. El día de vencimiento se carga al tocar el nombre de cada tarjeta o gasto.'),
+        activa ? h('div', { class: 'fila-botones' }, boton('Mandar uno de prueba', async () => {
+          const { ok: llego } = await pedirAvisos({ prueba: activa.endpoint });
+          avisar(llego ? 'Aviso de prueba enviado' : 'No se pudo mandar el aviso');
+        }), boton('Desactivar', quitarAvisos)) : boton('Activar avisos', activarAvisos));
+    }
+    ver();
+    return caja;
   }
 
   // ---------- ajustes: huellas ----------
@@ -1362,6 +1504,15 @@
     tema.addEventListener('change', () => Tema.elegir(tema.value));
     dialogo('Ajustes', [
       campo('Modo claro u oscuro, en este dispositivo', tema),
+      h('h3', {}, 'Avisos en este dispositivo'), seccionAvisos(),
+      h('h3', {}, 'Copia de tus datos'),
+      h('p', { class: 'chico suave' }, 'Baja un Excel con todo lo que cargaste. Tiene tus montos: guardalo en un lugar privado.'),
+      h('button', { type: 'button', class: 'boton', onclick: async (e) => {
+        const b = e.currentTarget;
+        b.disabled = true;
+        try { await bajarExcel(); avisar('Excel descargado'); } catch (err) { console.error(err); avisar('No se pudo armar el Excel. Probá de nuevo.'); }
+        b.disabled = false;
+      } }, 'Bajar Excel'),
       h('h3', {}, 'Huellas activadas'),
       error ? h('p', {}, 'No se pudo leer la lista de dispositivos.') : lista.length ? lista : h('p', {}, 'Todavía no activaste ninguna.'),
       h('button', { type: 'button', class: 'boton', onclick: async () => { if (await activarHuella()) { D.close(); abrirAjustes(); } } }, 'Activar en este dispositivo'),
