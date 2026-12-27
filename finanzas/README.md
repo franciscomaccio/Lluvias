@@ -83,6 +83,8 @@ de Chaparrón, solo en la suya.
 - **Resumen**: el mes en curso toma los saldos del día y los guarda en `fin_cierres` cada vez
   que se entra o se cambia algo; al empezar otro mes, lo último guardado queda como cierre.
   Resultado de las inversiones = cambio de lo invertido − pesos invertidos / cotización.
+  Pesos en dólares = pesos del cierre / dólar de venta de ese mes. El ahorro total, la proyección
+  y la meta no los cuentan, porque parte se va en los gastos. El dólar del mes en curso es el del día.
   La proyección repite el cambio promedio del total en los últimos 12 meses cerrados.
 - **Modo claro u oscuro**: sigue al dispositivo, salvo que se elija otro en Ajustes. Se guarda en
   cada dispositivo (`tema.js`).

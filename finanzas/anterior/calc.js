@@ -193,7 +193,7 @@
       const c = cierres.get(mes) || {};
       const de = (tipo) => suma(S.ahorros.filter((a) => a.mes === mes && a.tipo === tipo).map((a) => a.monto));
       const compra = de('compra'), uso = de('uso'), inversion = de('inversion') - de('rescate');
-      const cotizacion = c.cotizacion || (enCurso && S.config.cotiz_usd) || null;
+      const cotizacion = (enCurso && S.config.cotiz_usd) || c.cotizacion || null;
       const real = enCurso ? t.liquido : c.liquido_usd;
       const estimado = real == null;
       const liquido = !estimado ? real : previa && previa.liquido != null ? previa.liquido + compra - uso : null;

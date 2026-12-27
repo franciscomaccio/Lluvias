@@ -123,10 +123,11 @@
       abierto && xs.map(fila)];
   }
   // Dos partes de un total, con sus montos.
-  function partes(a, b, formato) {
-    const tramo = (x, c) => { const i = h('i', { class: c }); i.style.flexGrow = Math.max(0, x[1]); return i; };
-    return h('div', { class: 'partes' }, h('div', { class: 'tramos', 'aria-hidden': 'true' }, tramo(a, 'uno'), tramo(b, 'dos')),
-      h('div', { class: 'claves' }, [[a, 'uno'], [b, 'dos']].map(([x, c]) => h('p', { class: c }, x[0], h('strong', {}, formato(x[1]))))));
+  function partes(lista) {
+    const CLASES = ['uno', 'dos', 'tres'];
+    const tramo = ([, n], k) => { const i = h('i', { class: CLASES[k] }); i.style.flexGrow = Math.max(0, n); return i; };
+    return h('div', { class: 'partes' }, h('div', { class: 'tramos', 'aria-hidden': 'true' }, lista.map(tramo)),
+      h('div', { class: 'claves' }, lista.map(([texto, n], k) => h('p', { class: CLASES[k] }, texto, h('strong', {}, num(n))))));
   }
 
   let relojAviso;
@@ -200,7 +201,7 @@
     const t = C.totales(S, C.hoy()), m = C.mesDe(C.hoy());
     const previo = S.cierres.find((c) => c.mes === m);
     const fila = { mes: m, pesos: C.r2(t.pesos), liquido_usd: C.r2(t.liquido), invertido_usd: C.r2(t.invertido),
-      cotizacion: (previo && previo.cotizacion) || S.config.cotiz_usd || null };
+      cotizacion: S.config.cotiz_usd || (previo && previo.cotizacion) || null };
     if (previo && Object.keys(fila).every((k) => previo[k] === fila[k])) return;
     try {
       await ok(db.from('fin_cierres').upsert(fila));
@@ -463,7 +464,7 @@
     return [
       portada({ clave: 'dolares', titulo: 'Total en dólares', simbolo: 'u$s', valor: t.total, detalle: `Con tus pesos llegarías a u$s ${num(t.teorico)}` }),
       h('section', { class: 'columnas' },
-        h('div', {}, !ocultos.has('dolares') && partes(['Líquido', t.liquido], ['Invertido', t.invertido], num),
+        h('div', {}, !ocultos.has('dolares') && partes([['Líquido', t.liquido], ['Invertido', t.invertido]]),
           titulo2('Líquido', nuevaCuenta('usd_liquido', 'Agregar cuenta líquida')), listaCuentas('usd_liquido'),
           titulo2('Invertido', nuevaCuenta('usd_invertido', 'Agregar cuenta invertida')), listaCuentas('usd_invertido')),
         h('div', {},
@@ -1341,7 +1342,7 @@
   }
   function editarCierre(m) {
     const actual = m === C.mesDe(C.hoy()), c = S.cierres.find((x) => x.mes === m) || {};
-    const cot = inMonto(c.cotizacion || (actual ? S.config.cotiz_usd : null)), comentario = inTexto(c.comentario, { maxlength: '200' });
+    const cot = inMonto(c.cotizacion), comentario = inTexto(c.comentario, { maxlength: '200' });
     const p = inMonto(c.pesos), l = inMonto(c.liquido_usd), i = inMonto(c.invertido_usd);
     const abrir = (fn) => { D.close(); fn(); };
     dialogo(mesLargo(m), [
@@ -1349,16 +1350,15 @@
         h('button', { type: 'button', class: 'nombre', onclick: () => abrir(() => editarAhorro(a)) }, TIPOS.find(([k]) => k === a.tipo)[1] + (a.lugar ? ', ' + a.lugar : '')),
         h('span', { class: 'num' }, montoAhorro(a))))),
       h('button', { type: 'button', class: 'boton', onclick: () => abrir(() => editarAhorro(null, m)) }, 'Registrar movimiento'),
-      campo('Cotización del dólar en el mes', cot),
-      actual ? h('p', { class: 'chico suave' }, 'Los saldos de este mes salen de las otras pestañas. Al terminar el mes queda guardado lo último.')
-        : [campo('Pesos al cierre', p), h('div', { class: 'mitades' }, campo('Dólares líquidos', l), campo('Dólares invertidos', i))],
+      actual ? h('p', { class: 'chico suave' }, 'Los saldos y el dólar de este mes salen de las otras pestañas. Al terminar el mes queda guardado lo último.')
+        : [campo('Cotización del dólar en el mes', cot), campo('Pesos al cierre', p), h('div', { class: 'mitades' }, campo('Dólares líquidos', l), campo('Dólares invertidos', i))],
       campo('Comentario', comentario),
     ], {
       guardar: () => {
         const n = leer(cot);
         if (n != null && n <= 0) throw new Error('La cotización tiene que ser mayor que cero.');
-        const fila = { mes: m, cotizacion: n, comentario: comentario.value.trim() };
-        if (!actual) Object.assign(fila, { pesos: leer(p), liquido_usd: leer(l), invertido_usd: leer(i) });
+        const fila = { mes: m, comentario: comentario.value.trim() };
+        if (!actual) Object.assign(fila, { cotizacion: n, pesos: leer(p), liquido_usd: leer(l), invertido_usd: leer(i) });
         return guardar(() => ok(db.from('fin_cierres').upsert(fila)), 'Guardado');
       },
     });
@@ -1451,21 +1451,24 @@
     const futuro = ritmo == null ? 0 : horizonte;
     const ms = [...filas.map((f) => f.mes), ...Array.from({ length: futuro }, (_, i) => C.masMeses(hoy.mes, i + 1))];
     const serie = (nombre, clase, de) => ({ nombre, clase, valores: ms.map((_, i) => (filas[i] ? de(filas[i]) : null)) });
-    const series = [{ ...serie('Total', 'total', (f) => f.total), area: true },
-      { ...serie('Líquido', 'c-verde', (f) => f.liquido), soloDetalle: true }, { ...serie('Invertido', 'c-amarillo', (f) => f.invertido), soloDetalle: true }];
-    if (futuro) series.push({ nombre: 'Proyección del total', clase: 'total punteada', valores: ms.map((_, i) => (i < filas.length - 1 ? null : hoy.total + ritmo * (i - filas.length + 1))) });
+    const series = [{ ...serie('Ahorro total', 'total', (f) => f.total), area: true }, serie('Con los pesos', 'c-azul', (f) => f.conPesos),
+      { ...serie('Líquido', 'c-verde', (f) => f.liquido), soloDetalle: true }, { ...serie('Invertido', 'c-amarillo', (f) => f.invertido), soloDetalle: true },
+      { ...serie('Pesos en dólares', 'c-azul', (f) => f.pesosUsd), soloDetalle: true }];
+    if (futuro) series.push({ nombre: 'Proyección del ahorro', clase: 'total punteada', valores: ms.map((_, i) => (i < filas.length - 1 ? null : hoy.total + ritmo * (i - filas.length + 1))) });
     const PLAZOS = [[12, '12 meses'], [24, '2 años'], [60, '5 años'], [120, '10 años']];
     const cifra = (n, formato = num) => (n == null ? '–' : formato(n));
     const cambio = (n) => h('td', { class: n < -0.5 ? 'negativo' : '' }, n == null ? '–' : (n > 0.5 ? '+' : n < -0.5 ? '−' : '') + num(Math.abs(n)));
     const total = (de) => filas.reduce((a, f) => a + (de(f) || 0), 0);
-    const columnas = ['Mes', 'Pesos al cierre', 'Gasté $', 'Compré u$s', 'Usé u$s', 'Líquido u$s', 'Cambio', 'Invertí $', 'Invertido u$s', 'Cambio', 'Resultado u$s', 'Total u$s', 'Cambio', 'Dólar', 'Comentario'];
+    const columnas = ['Mes', 'Pesos al cierre', 'Pesos en u$s', 'Gasté $', 'Compré u$s', 'Usé u$s', 'Líquido u$s', 'Cambio', 'Invertí $', 'Invertido u$s', 'Cambio', 'Resultado u$s', 'Ahorro u$s', 'Cambio', 'Con pesos u$s', 'Dólar', 'Comentario'];
     const conSigno = (n) => (n > 0.5 ? '+' : n < -0.5 ? '−' : '') + num(Math.abs(n));
     const meta = S.config.meta_usd, lado = window.innerWidth >= 1100;
     const maximo = Math.max(hoy.total, ...series.filter((s) => !s.soloDetalle).flatMap((s) => s.valores));
     return [
       portada({ clave: 'resumen', titulo: 'Ahorro total', simbolo: 'u$s', valor: hoy.total, detalle: hoy.cambioTotal != null && `${conSigno(hoy.cambioTotal)} en ${fechaMes(hoy.mes, { month: 'long' })}`,
         acciones: h('button', { type: 'button', class: 'boton principal', onclick: () => editarAhorro(null, hoy.mes) }, icono('mas'), 'Registrar movimiento') }),
-      !oculto && partes(['Líquido', hoy.liquido], ['Invertido', hoy.invertido], num),
+      !oculto && partes([['Líquido', hoy.liquido], ['Invertido', hoy.invertido], hoy.pesosUsd > 0 && ['Pesos en dólares', hoy.pesosUsd]].filter(Boolean)),
+      !oculto && hoy.conPesos != null && h('p', { class: 'con-pesos' }, 'Con tus pesos sumarías ', h('strong', {}, usd(hoy.conPesos)),
+        h('small', {}, `${pesos(hoy.pesos)} al dólar de venta, ${pesos(hoy.cotizacion)}`)),
       h('div', { class: 'progreso' },
         ms.length > 1 && graficoLineas({
           titulo: 'Progreso, en dólares', ms, series, formato: usd, oculto, etiqueta: 'Ahorro en dólares por mes y su proyección.', ...(lado && { alLado: 340, alto: 440 }),
@@ -1489,15 +1492,15 @@
         h('thead', {}, h('tr', {}, columnas.map((t) => h('th', { scope: 'col' }, t)))),
         h('tbody', {}, [...filas].reverse().map((f) => h('tr', {},
           h('th', { scope: 'row' }, h('button', { type: 'button', onclick: () => editarCierre(f.mes) }, mesCorto(f.mes) + (f.enCurso ? ', en curso' : ''))),
-          h('td', {}, cifra(f.pesos)),
+          h('td', {}, cifra(f.pesos)), h('td', {}, cifra(f.pesosUsd)),
           h('td', {}, f.gastado == null ? '–' : h('button', { type: 'button', class: 'valor enlace', 'aria-label': `Gastos de ${mesLargo(f.mes)}: ${num(f.gastado)}. Ver detalle`, onclick: () => verGastos(f.mes) }, num(f.gastado))),
           h('td', {}, cifra(f.compra || null)), h('td', {}, cifra(f.uso || null)),
           h('td', { class: f.estimado ? 'proyectado' : '' }, cifra(f.liquido)), cambio(f.cambioLiquido),
           h('td', {}, cifra(f.inversion || null)), h('td', {}, cifra(f.invertido)), cambio(f.cambioInvertido), cambio(f.resultado),
-          h('td', { class: 'fuerte' }, cifra(f.total)), cambio(f.cambioTotal), h('td', {}, cifra(f.cotizacion)), h('td', { class: 'comentario' }, f.comentario))),
-        h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Suma'), h('td'), h('td', {}, num(total((f) => f.gastado))), h('td', {}, num(total((f) => f.compra))), h('td', {}, num(total((f) => f.uso))), h('td'), h('td'),
-          h('td', {}, num(total((f) => f.inversion))), h('td'), h('td'), cambio(total((f) => f.resultado)), h('td'), h('td'), h('td'), h('td'))))),
-      h('p', { class: 'chico suave' + (verTabla ? '' : ' solo-pc') }, 'Resultado: lo que cambió lo invertido, menos los pesos que pusiste ese mes pasados a dólares. En cursiva, el líquido estimado con tus compras y usos, en los meses sin cierre. Tocá un mes para editarlo, o lo gastado para ver el detalle. Los gastos se registran desde enero de 2027.'),
+          h('td', { class: 'fuerte' }, cifra(f.total)), cambio(f.cambioTotal), h('td', {}, cifra(f.conPesos)), h('td', {}, cifra(f.cotizacion)), h('td', { class: 'comentario' }, f.comentario))),
+        h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Suma'), h('td'), h('td'), h('td', {}, num(total((f) => f.gastado))), h('td', {}, num(total((f) => f.compra))), h('td', {}, num(total((f) => f.uso))), h('td'), h('td'),
+          h('td', {}, num(total((f) => f.inversion))), h('td'), h('td'), cambio(total((f) => f.resultado)), h('td'), h('td'), h('td'), h('td'), h('td'))))),
+      h('p', { class: 'chico suave' + (verTabla ? '' : ' solo-pc') }, 'Pesos en u$s: los dólares que podrías comprar con los pesos del cierre, al valor de venta de ese mes. Resultado: lo que cambió lo invertido, menos los pesos que pusiste ese mes pasados a dólares. En cursiva, el líquido estimado con tus compras y usos, en los meses sin cierre. Tocá un mes para editarlo, o lo gastado para ver el detalle. Los gastos se registran desde enero de 2027.'),
     ];
   }
 

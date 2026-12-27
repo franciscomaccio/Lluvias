@@ -139,10 +139,13 @@ button.valor:hover { color: var(--marca); }
 .tramos { display: flex; gap: 3px; height: 12px; }
 .tramos i { flex: 0 1 0; border-radius: 4px; background: var(--uno); }
 .tramos .dos { background: var(--dos); }
-.claves { display: flex; gap: 30px; margin-top: 10px; }
+.tramos .tres { background: var(--g-azul); }
+.claves { display: flex; flex-wrap: wrap; gap: 10px 30px; margin-top: 10px; }
 .claves p { position: relative; padding-left: 17px; color: var(--suave); font-size: .92rem; }
 .claves p::before { content: ""; position: absolute; left: 0; top: 5px; width: 10px; height: 10px; border-radius: 3px; background: var(--uno); }
 .claves .dos::before { background: var(--dos); }
+.claves .tres::before { background: var(--g-azul); }
+.con-pesos { margin-top: 14px; }
 .claves strong { display: block; color: var(--texto); font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .renglones { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 9px 16px; }
 .renglones > :nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; }
