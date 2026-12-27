@@ -279,10 +279,11 @@
     const nombre = inTexto(c && c.nombre);
     const enPesos = seccion === 'pesos';
     const otros = c && c.suma_fima ? inMonto(c.monto) : null;
-    const resta = inTilde(c && c.resta), teorico = inTilde(c ? c.en_teorico : true), sumaFima = inTilde(c && c.suma_fima);
+    const resta = inTilde(c && c.resta), teorico = inTilde(c ? c.en_teorico : true), sumaFima = inTilde(c && c.suma_fima), adelanta = inTilde(c && c.adelanta);
     const rinde = inOpciones([['', 'No rinde'], ...FONDOS.map(([f, t]) => [f, 'Tasa de ' + t]), ['mano', 'Tasa que escribo yo']], !c || c.tna == null ? '' : c.fondo || 'mano');
     const tna = inMonto(c && c.tna != null ? c.tna : TNA_ESTIMADA), campoTna = campo('TNA, en %', tna);
-    const verTna = () => { campoTna.hidden = rinde.value !== 'mano'; };
+    const tildeAdelanta = tilde('El primer día no hábil ya suma lo de todo el fin de semana o feriado', adelanta);
+    const verTna = () => { campoTna.hidden = rinde.value !== 'mano'; tildeAdelanta.hidden = !rinde.value; };
     rinde.addEventListener('change', verTna);
     verTna();
     dialogo(c ? 'Editar ' + c.nombre : 'Agregar', [
@@ -290,13 +291,13 @@
       otros && campo('Otros rendimientos, además de los calculados', otros),
       enPesos && tilde('Es una deuda: resta del total', resta),
       enPesos && tilde('Cuenta en el total teórico en dólares', teorico),
-      enPesos && !(c && c.suma_fima) && [campo('Rendimiento', rinde), campoTna],
+      enPesos && !(c && c.suma_fima) && [campo('Rendimiento', rinde), campoTna, tildeAdelanta],
       enPesos && tilde('Sumarle el rendimiento esperado de las otras cuentas', sumaFima),
       c && botonesOrden('fin_cuentas', c, S.cuentas.filter((x) => x.seccion === seccion)),
     ], {
       guardar: () => {
         const fila = { nombre: leerNombre(nombre) };
-        if (enPesos) Object.assign(fila, { resta: resta.checked, en_teorico: teorico.checked, suma_fima: sumaFima.checked,
+        if (enPesos) Object.assign(fila, { resta: resta.checked, en_teorico: teorico.checked, suma_fima: sumaFima.checked, adelanta: adelanta.checked,
           tna: !rinde.value ? null : rinde.value === 'mano' ? leer(tna, { vacio: 0, min: 0 }) : (c && c.tna) ?? TNA_ESTIMADA,
           fondo: rinde.value && rinde.value !== 'mano' ? rinde.value : null });
         if (fila.tna > 1000) throw new Error('Esa tasa es demasiado alta.');
@@ -334,22 +335,17 @@
     pintar();
   }
   function verRendimientos(suma) {
-    const filas = C.rendimientos(S, C.hoy()), n = C.diasPorRendir(C.hoy(), S.config.dias_corridos);
-    const corridos = inTilde(S.config.dias_corridos, { onchange: async () => {
-      if (await guardar(() => ok(db.from('fin_config').update({ dias_corridos: corridos.checked }).eq('id', true)))) verRendimientos(suma);
-    } });
+    const filas = C.rendimientos(S, C.hoy());
     const abrir = (c) => { D.close(); editarCuenta(c, 'pesos'); alCerrar = () => verRendimientos(suma); };
-    const origen = (c) => (!c.fondo ? 'a mano' : tasas && tasas.has(c.fondo) ? 'dato del ' + dia(tasas.get(c.fondo)) : 'última guardada');
-    if (D.open) D.close();
+    const origen = (c) => (!c.fondo ? 'a mano' : tasas && tasas.has(c.fondo) ? 'dato del ' + dia(tasas.get(c.fondo)).slice(0, 5) : 'última guardada');
     dialogo('Rendimiento esperado', [
-      h('p', {}, h('strong', {}, pesos2(C.rendimientoEsperado(S, C.hoy()))), h('span', { class: 'suave' }, ` hasta fin de mes, por ${n} ${S.config.dias_corridos ? 'días' : n === 1 ? 'día hábil' : 'días hábiles'}`)),
-      h('table', { class: 'detalle-gastos' },
-        h('thead', {}, h('tr', {}, ['Cuenta', 'TNA', 'Rinde'].map((t) => h('th', { scope: 'col' }, t)))),
+      h('p', {}, h('strong', {}, pesos2(C.rendimientoEsperado(S, C.hoy()))), h('span', { class: 'suave' }, ' que falta acreditar del mes')),
+      h('table', { class: 'detalle-gastos rendimientos' },
+        h('thead', {}, h('tr', {}, ['Cuenta', 'TNA', 'Días', 'Rinde'].map((t) => h('th', { scope: 'col' }, t)))),
         h('tbody', {}, filas.map((f) => h('tr', {},
           h('th', { scope: 'row' }, h('button', { type: 'button', onclick: () => abrir(f.cuenta) }, h('span', {}, f.cuenta.nombre, h('br'), h('span', { class: 'chico suave' }, origen(f.cuenta))))),
-          h('td', {}, pctTna(f.cuenta.tna)), h('td', {}, pesos2(f.monto)))))),
-      tilde('Contar también lo que rinden sábados, domingos y feriados', corridos),
-      h('p', { class: 'chico suave' }, 'La tasa sale del último valor publicado de cada fondo. Tocá una cuenta para cambiarla o escribirla vos.'),
+          h('td', {}, pctTna(f.cuenta.tna)), h('td', {}, String(f.dias)), h('td', {}, pesos2(f.monto)))))),
+      h('p', { class: 'chico suave' }, 'Son los días que todavía no están en tu saldo, con fines de semana y feriados. La tasa sale del último valor publicado de cada fondo. Tocá una cuenta para cambiarla o escribirla vos.'),
       h('button', { type: 'button', class: 'boton liso', onclick: () => abrir(suma) }, 'Editar esta fila'),
     ], {});
   }

@@ -151,6 +151,7 @@ tr.suma th, tr.suma td { padding: 7px 10px; font-weight: 600; }
 .detalle-gastos th, .detalle-gastos td { padding: 0 0 0 10px; border-bottom: 1px solid var(--linea); text-align: right; font-weight: 400; }
 .detalle-gastos th:first-child { padding-left: 0; text-align: left; }
 .detalle-gastos thead th { padding-bottom: 6px; color: var(--suave); font-size: .85rem; }
+.rendimientos th, .rendimientos td { padding-left: 8px; font-size: .9rem; }
 .detalle-gastos button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .menu { position: fixed; z-index: 30; display: grid; min-width: 220px; padding: 6px; border: 1px solid var(--linea); border-radius: 10px; background: var(--panel); box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
 .menu button { padding: 9px 12px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
@@ -160,7 +161,7 @@ tr.suma th, tr.suma td { padding: 7px 10px; font-weight: 600; }
 
 dialog { border: 1px solid var(--linea); border-radius: 14px; background: var(--panel); color: var(--texto); width: min(420px, calc(100vw - 24px)); padding: 20px; }
 dialog::backdrop { background: rgba(0, 0, 0, .45); }
-dialog form { display: grid; gap: 14px; }
+dialog form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .pie { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .pie .peligro { margin-right: auto; }
 .aviso { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 20; background: var(--texto); color: var(--fondo); padding: 10px 16px; border-radius: 10px; max-width: calc(100vw - 32px); }

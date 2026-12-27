@@ -28,14 +28,9 @@
     return dias;
   }
   const masDias = (f, n) => new Date(utc(f) + n * DIA).toISOString().slice(0, 10);
-  // Días hábiles desde a, incluido, hasta b, sin incluir.
-  function habiles(a, b) {
-    let n = 0;
-    for (let t = utc(a); t < utc(b); t += DIA) {
-      const f = new Date(t), s = f.getUTCDay();
-      if (s && s < 6 && !feriados(f.getUTCFullYear()).has(f.toISOString().slice(0, 10))) n++;
-    }
-    return n;
+  function esHabil(f) {
+    const s = new Date(utc(f)).getUTCDay();
+    return s > 0 && s < 6 && !feriados(Number(f.slice(0, 4))).has(f);
   }
 
   const hoy = () => new Intl.DateTimeFormat('en-CA', {
@@ -63,19 +58,23 @@
 
   const proyectar = (monto, ipc, n) => r2(monto * Math.pow(1 + ipc / 100, n));
 
-  // Días que faltan acreditar hasta fin de mes. Contando solo hábiles, de hoy al último día del
-  // mes; con días corridos, desde el último hábil ya acreditado hasta el último hábil del mes.
-  function diasPorRendir(hoyF, corridos) {
-    const fin = finDeMes(mesDe(hoyF));
-    if (!corridos) return habiles(hoyF, fin);
-    const ultimoHabil = (f) => { while (!habiles(f, masDias(f, 1))) f = masDias(f, -1); return f; };
-    return Math.max(0, dias(ultimoHabil(hoyF), ultimoHabil(fin)));
+  // Todos los días rinden, pero el saldo solo cambia en algunos. En un día hábil incluye hasta ese
+  // día. En uno no hábil, la cuenta que adelanta ya incluye hasta el próximo hábil; las demás
+  // siguen en el último hábil y suman el tramo entero en el próximo.
+  function acreditadoHasta(hoyF, adelanta) {
+    let f = hoyF;
+    while (!esHabil(f)) f = masDias(f, adelanta ? 1 : -1);
+    return f;
   }
+  const diasPorRendir = (hoyF, adelanta) => Math.max(0, dias(acreditadoHasta(hoyF, adelanta), finDeMes(mesDe(hoyF))));
+
   // Lo que falta que rinda cada cuenta en el mes, con interés simple de TNA / 365.
   function rendimientos(S, hoyF) {
-    const n = diasPorRendir(hoyF, S.config.dias_corridos);
     return S.cuentas.filter((c) => c.seccion === 'pesos' && c.tna != null)
-      .map((c) => ({ cuenta: c, dias: n, monto: r2(Math.max(0, c.monto) * c.tna / 36500 * n) }));
+      .map((c) => {
+        const n = diasPorRendir(hoyF, c.adelanta);
+        return { cuenta: c, dias: n, monto: r2(Math.max(0, c.monto) * c.tna / 36500 * n) };
+      });
   }
   const rendimientoEsperado = (S, hoyF) => r2(suma(rendimientos(S, hoyF).map((x) => x.monto)));
   // TNA de un fondo por el cambio de su cuotaparte entre los dos últimos datos publicados.
@@ -288,6 +287,6 @@
     return filas;
   }
 
-  const api = { hoy, mesDe, masMeses, difMeses, finDeMes, dias, habiles, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
+  const api = { hoy, mesDe, masMeses, difMeses, finDeMes, dias, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
   if (typeof module !== 'undefined') module.exports = api; else raiz.Calc = api;
 })(typeof window === 'undefined' ? globalThis : window);

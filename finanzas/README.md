@@ -55,7 +55,9 @@ de Chaparrón, solo en la suya.
   "...en 1 pago", que está siempre. Siguen guardados
   y se vuelven a traer desde "Agregar consumo".
 - **Rendimiento esperado**: por cada cuenta que rinde, saldo × TNA / 365 × lo que falta del
-  mes. Cuenta días hábiles, o corridos si se tilda. La TNA sale del valor de cuotaparte de
+  mes. Cuenta días corridos desde lo último acreditado. En un día no
+  hábil, una cuenta con `adelanta` (FIMA) ya tiene sumado hasta el próximo hábil; las demás siguen
+  en el último hábil. No conoce los días puente, que se fijan por decreto. La TNA sale del valor de cuotaparte de
   Fima Premium A, Mercado Fondo A y Delta Pesos X (Cámara de Fondos, por argentinadatos.com),
   o se escribe a mano; si no responde queda la última. `fin_fima` y `fin_fima_movs` ya no se usan.
 - **Cotizaciones**: venta de billetes del Banco Nación. Se consultan al entrar con la
