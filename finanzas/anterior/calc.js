@@ -1,0 +1,312 @@
+// Cuentas de la página, sin DOM ni red. Los meses son textos 'AAAA-MM-01' y las fechas 'AAAA-MM-DD'.
+(function (raiz) {
+  'use strict';
+  const DIA = 86400000;
+  const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+  const suma = (xs) => xs.reduce((a, x) => a + x, 0);
+  const utc = (f) => Date.parse(f + 'T00:00:00Z');
+  const dias = (a, b) => Math.round((utc(b) - utc(a)) / DIA);
+
+  // Feriados nacionales por ley. Los días puente, que se fijan por decreto cada año, no están.
+  const feriadosDe = new Map();
+  function feriados(anio) {
+    if (feriadosDe.has(anio)) return feriadosDe.get(anio);
+    const a = anio % 19, b = Math.floor(anio / 100), c = anio % 100;
+    const d = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+    const e = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - d - (c % 4)) % 7;
+    const m = Math.floor((a + 11 * d + 22 * e) / 451), n = d + e - 7 * m + 114;
+    const pascua = Date.UTC(anio, Math.floor(n / 31) - 1, (n % 31) + 1);
+    const texto = (t) => new Date(t).toISOString().slice(0, 10);
+    const dias = new Set(['01-01', '03-24', '04-02', '05-01', '05-25', '06-20', '07-09', '12-08', '12-25'].map((x) => `${anio}-${x}`));
+    [-48, -47, -2].forEach((x) => dias.add(texto(pascua + x * DIA))); // carnaval y Viernes Santo
+    // Trasladables: martes y miércoles pasan al lunes anterior; jueves y viernes, al siguiente.
+    ['06-17', '08-17', '10-12', '11-20'].forEach((x) => {
+      const t = utc(`${anio}-${x}`), s = new Date(t).getUTCDay();
+      dias.add(texto(t + ({ 2: -1, 3: -2, 4: 4, 5: 3 }[s] || 0) * DIA));
+    });
+    feriadosDe.set(anio, dias);
+    return dias;
+  }
+  const masDias = (f, n) => new Date(utc(f) + n * DIA).toISOString().slice(0, 10);
+  function esHabil(f) {
+    const s = new Date(utc(f)).getUTCDay();
+    return s > 0 && s < 6 && !feriados(Number(f.slice(0, 4))).has(f);
+  }
+
+  const hoy = () => new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Argentina/Cordoba', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date());
+  const mesDe = (fecha) => fecha.slice(0, 7) + '-01';
+  function masMeses(mes, n) {
+    const [a, m] = mes.split('-').map(Number);
+    return new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 10);
+  }
+  function difMeses(a, b) {
+    const [aa, am] = a.split('-').map(Number), [ba, bm] = b.split('-').map(Number);
+    return (ba - aa) * 12 + bm - am;
+  }
+  const finDeMes = (mes) => new Date(utc(masMeses(mes, 1)) - DIA).toISOString().slice(0, 10);
+
+  // "1.234,56", "1234,56", "1.234" y "1234.56" valen. Devuelve NaN si no es un número; '' es null.
+  function leerNumero(texto) {
+    let t = String(texto).replace(/[\s$]/g, '').replace(/^u\$?s/i, '').replace('−', '-');
+    if (t === '') return null;
+    if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+    else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+    return /^-?(\d+\.?\d*|\.\d+)$/.test(t) ? Number(t) : NaN;
+  }
+
+  const proyectar = (monto, ipc, n) => r2(monto * Math.pow(1 + ipc / 100, n));
+
+  // Todos los días rinden, pero el saldo solo cambia en algunos. En un día hábil incluye hasta ese
+  // día. En uno no hábil, la cuenta que adelanta ya incluye hasta el próximo hábil; las demás
+  // siguen en el último hábil y suman el tramo entero en el próximo.
+  function acreditadoHasta(hoyF, adelanta) {
+    let f = hoyF;
+    while (!esHabil(f)) f = masDias(f, adelanta ? 1 : -1);
+    return f;
+  }
+  const diasPorRendir = (hoyF, adelanta) => Math.max(0, dias(acreditadoHasta(hoyF, adelanta), finDeMes(mesDe(hoyF))));
+
+  // Lo que falta que rinda cada cuenta en el mes, con interés simple de TNA / 365.
+  function rendimientos(S, hoyF) {
+    return S.cuentas.filter((c) => c.seccion === 'pesos' && c.tna != null)
+      .map((c) => {
+        const n = diasPorRendir(hoyF, c.adelanta);
+        return { cuenta: c, dias: n, monto: r2(Math.max(0, c.monto) * c.tna / 36500 * n) };
+      });
+  }
+  const rendimientoEsperado = (S, hoyF) => r2(suma(rendimientos(S, hoyF).map((x) => x.monto)));
+  // TNA de un fondo por el cambio de su cuotaparte entre los dos últimos datos publicados.
+  // Devuelve null si faltan datos, son viejos o el resultado no es creíble.
+  function tasaFondo(ultimos, previos, fondo, hoyF) {
+    const u = ultimos.find((x) => x.fondo === fondo), p = previos.find((x) => x.fondo === fondo);
+    if (!u || !p || !(u.vcp > 0) || !(p.vcp > 0) || !(p.fecha < u.fecha) || u.fecha > hoyF || dias(u.fecha, hoyF) > 12) return null;
+    const tna = (u.vcp / p.vcp - 1) * 36500 / dias(p.fecha, u.fecha);
+    return tna > 0 && tna < 200 ? { tna: r2(tna), fecha: u.fecha } : null;
+  }
+
+  const valorCuenta = (S, c, hoyF) =>
+    (c.resta ? -1 : 1) * (c.monto + (c.suma_fima ? rendimientoEsperado(S, hoyF) : 0));
+
+  function totales(S, hoyF) {
+    // De dólares o euros a pesos se cambia al valor de compra del banco; de pesos a dólares, al de
+    // venta. Si todavía no hay valor de compra, se usa el de venta.
+    const { cotiz_usd: usd, cotiz_eur: eur } = S.config;
+    const usdCompra = S.config.cotiz_usd_compra || usd, eurCompra = S.config.cotiz_eur_compra || eur;
+    const de = (s) => S.cuentas.filter((c) => c.seccion === s);
+    const pesos = suma(de('pesos').map((c) => valorCuenta(S, c, hoyF)));
+    const pesosTeorico = suma(de('pesos').filter((c) => c.en_teorico).map((c) => valorCuenta(S, c, hoyF)));
+    const liquidoUsd = suma(de('usd_liquido').map((c) => c.monto));
+    const euros = suma(de('usd_liquido').map((c) => c.monto_eur));
+    const invertido = suma(de('usd_invertido').map((c) => c.monto));
+    const enUsd = (p) => (usd > 0 ? p / usd : 0);
+    const eurosPesos = euros * eurCompra;
+    const liquido = liquidoUsd + enUsd(eurosPesos), liquidoPesos = liquidoUsd * usdCompra + eurosPesos;
+    const total = liquido + invertido;
+    const totalPesos = liquidoPesos + invertido * usdCompra;
+    const poder = enUsd(pesosTeorico);
+    return {
+      pesos, pesosTeorico, liquidoUsd, euros, liquido, liquidoPesos, invertido, total, poder,
+      totalPesos, teorico: total + poder,
+      teoricoPesos: totalPesos + pesosTeorico,
+      pctInvertido: total ? invertido / total : 0,
+    };
+  }
+
+  function tarjetaMes(S, t, mes) {
+    const ids = new Set(S.consumos.filter((c) => c.tarjeta_id === t.id).map((c) => c.id));
+    const sub = suma(S.consumoMontos.filter((m) => m.mes === mes && ids.has(m.consumo_id)).map((m) => m.monto));
+    return { sub, total: sub * (1 + t.recargo / 100), paga: S.pagos.some((p) => p.tarjeta_id === t.id && p.mes === mes) };
+  }
+
+  // Lo que cuenta de un monto. Los gastos que se pagan de a poco descuentan lo ya gastado,
+  // solo en el mes en curso: los demás meses muestran el monto completo.
+  const queda = (item, m, actual) => (item && item.de_a_poco && m.mes === actual ? Math.max(0, r2(m.monto - (m.gastado || 0))) : m.monto);
+
+  // Lo gastado en un mes: lo marcado como pagado, lo ya gastado de los que se pagan de a poco
+  // y los resúmenes de tarjeta pagados. Se registra desde enero de 2027.
+  const DESDE_GASTOS = '2027-01-01';
+  function gastosMes(S, mes) {
+    const tarjetas = [...S.tarjetas].sort((a, b) => a.orden - b.orden).map((t) => {
+      const r = tarjetaMes(S, t, mes), total = r2(r.total);
+      return { clave: 't' + t.id, nombre: t.nombre, color: t.color, previsto: total, gastado: r.paga ? total : 0, de_a_poco: false };
+    });
+    const items = S.items.filter((i) => i.tipo === 'gasto').sort((a, b) => a.orden - b.orden).map((i) => {
+      const m = S.montos.find((x) => x.item_id === i.id && x.mes === mes) || { monto: 0 };
+      const parte = i.de_a_poco ? m.gastado || 0 : 0;
+      return { clave: 'i' + i.id, nombre: i.nombre, color: i.color, previsto: m.monto, gastado: m.hecho ? Math.max(m.monto, parte) : parte, de_a_poco: !!i.de_a_poco };
+    });
+    return [...tarjetas, ...items].filter((f) => f.previsto || f.gastado).map((f, orden) => ({ mes, ...f, orden }));
+  }
+  // El mes en curso sale de la planilla; los cerrados, de lo que quedó guardado.
+  function gastosDe(S, mes, actual) {
+    if (mes < DESDE_GASTOS) return null;
+    const guardados = S.gastosMes.filter((g) => g.mes === mes).sort((a, b) => a.orden - b.orden);
+    return mes !== actual && guardados.length ? guardados : gastosMes(S, mes);
+  }
+
+  // En el mes actual el disponible son los pesos de la primera pantalla, así que lo ya
+  // pagado o cobrado no se cuenta. En los meses pasados se muestra todo, sin saldo.
+  function flujo(S, meses, hoyF) {
+    const actual = mesDe(hoyF), out = {};
+    let anterior = 0;
+    const items = new Map(S.items.map((i) => [i.id, i]));
+    const deTipo = (ms, tipo) => suma(ms.filter((m) => (items.get(m.item_id) || {}).tipo === tipo).map((m) => queda(items.get(m.item_id), m, actual)));
+    const calc = (mes) => {
+      const cuenta = (hecho) => mes !== actual || !hecho;
+      const ms = S.montos.filter((m) => m.mes === mes && cuenta(m.hecho));
+      const tarjetas = suma(S.tarjetas.map((t) => tarjetaMes(S, t, mes)).filter((t) => cuenta(t.paga)).map((t) => t.total));
+      const gastos = tarjetas + deTipo(ms, 'gasto');
+      const ingresos = deTipo(ms, 'ingreso');
+      // Todo lo del mes, aunque ya esté cobrado y sumado en los pesos de hoy.
+      const ingresosTotal = suma(S.montos.filter((m) => m.mes === mes && (items.get(m.item_id) || {}).tipo === 'ingreso').map((m) => m.monto));
+      return { tarjetas, gastos, ingresos, ingresosTotal };
+    };
+    const ultimo = meses.reduce((a, b) => (a > b ? a : b), actual);
+    for (let m = actual; m <= ultimo; m = masMeses(m, 1)) {
+      const f = calc(m);
+      f.disponible = m === actual ? totales(S, hoyF).pesos : null;
+      f.anterior = m === actual ? null : anterior;
+      f.neto = (f.disponible || 0) + f.ingresos - f.gastos;
+      f.saldo = anterior + f.neto;
+      anterior = f.saldo;
+      out[m] = f;
+    }
+    meses.filter((m) => m < actual).forEach((m) => {
+      const f = calc(m);
+      out[m] = { ...f, disponible: null, anterior: null, neto: f.ingresos - f.gastos, saldo: null };
+    });
+    return out;
+  }
+
+  // Resumen mes a mes, del primer registro al mes actual. El mes actual sale de los saldos
+  // de hoy; los anteriores, de su cierre. Si un mes no tiene cierre en dólares, el líquido se
+  // estima con lo comprado y lo usado, y lo invertido queda sin dato.
+  function resumen(S, hoyF) {
+    const actual = mesDe(hoyF), t = totales(S, hoyF);
+    const cierres = new Map(S.cierres.map((c) => [c.mes, c]));
+    const desde = [...S.cierres, ...S.ahorros].map((x) => x.mes).reduce((a, b) => (a < b ? a : b), actual);
+    const filas = [];
+    for (let mes = desde; mes <= actual; mes = masMeses(mes, 1)) {
+      const previa = filas[filas.length - 1], enCurso = mes === actual;
+      const c = cierres.get(mes) || {};
+      const de = (tipo) => suma(S.ahorros.filter((a) => a.mes === mes && a.tipo === tipo).map((a) => a.monto));
+      const compra = de('compra'), uso = de('uso'), inversion = de('inversion') - de('rescate');
+      const cotizacion = c.cotizacion || (enCurso && S.config.cotiz_usd) || null;
+      const real = enCurso ? t.liquido : c.liquido_usd;
+      const estimado = real == null;
+      const liquido = !estimado ? real : previa && previa.liquido != null ? previa.liquido + compra - uso : null;
+      const invertido = (enCurso ? t.invertido : c.invertido_usd) ?? null;
+      const total = !estimado && invertido != null ? liquido + invertido : null;
+      const gastos = gastosDe(S, mes, actual);
+      const dif = (a, b) => (a != null && b != null ? a - b : null);
+      const cambioInvertido = previa ? dif(invertido, previa.invertido) : null;
+      const inversionUsd = inversion === 0 ? 0 : cotizacion ? inversion / cotizacion : null;
+      filas.push({
+        mes, enCurso, compra, uso, inversion, inversionUsd, cotizacion, liquido, estimado, invertido, total,
+        gastado: gastos && suma(gastos.map((g) => g.gastado)),
+        pesos: (enCurso ? t.pesos : c.pesos) ?? null, comentario: c.comentario || '',
+        cambioLiquido: estimado ? compra - uso : previa && !previa.estimado ? dif(liquido, previa.liquido) : null,
+        cambioInvertido, cambioTotal: previa ? dif(total, previa.total) : null,
+        resultado: dif(cambioInvertido, inversionUsd), // lo que ganó o perdió lo invertido
+      });
+    }
+    // Ritmo: promedio de lo que cambió el total en los últimos 12 meses ya cerrados.
+    const cambios = filas.filter((f) => !f.enCurso && f.cambioTotal != null).slice(-12).map((f) => f.cambioTotal);
+    return { filas, ritmo: cambios.length ? suma(cambios) / cambios.length : null, meses: cambios.length };
+  }
+
+  // Cuándo se llega a la meta con este ritmo, y cuánto por mes haría falta para llegar en otros
+  // meses: el elegido o, si no hay, un año y medio año antes.
+  function metaAhorro({ meta, metaMes, total, ritmo, actual }) {
+    const falta = r2(meta - total);
+    if (falta <= 0) return { falta: 0, meses: 0, llega: actual, opciones: [] };
+    const meses = ritmo > 0 ? Math.ceil(falta / ritmo) : null;
+    const plazos = metaMes ? [difMeses(actual, metaMes)] : meses ? [meses - 12, meses - 6] : [12, 24];
+    return {
+      falta, meses, llega: meses && meses <= 1200 ? masMeses(actual, meses) : null,
+      opciones: plazos.filter((n) => n > 0).map((n) => ({ mes: masMeses(actual, n), porMes: falta / n, extra: falta / n - (ritmo || 0) })),
+    };
+  }
+
+  // Texto copiado de una planilla: filas por renglón, columnas por tabulación. null es celda vacía.
+  function leerPegado(texto) {
+    return texto.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n').map((r) => r.split('\t').map((celda) => {
+      const t = celda.trim();
+      if (t === '' || t === '–' || t === '-') return null;
+      // "1,234.56" y "50,000" son de otro formato: mejor no adivinar.
+      const n = /,.*\.|,\d{3}$/.test(t) ? NaN : leerNumero(t);
+      if (n == null || !Number.isFinite(n) || Math.abs(n) >= 1e13) throw new Error(`"${t.slice(0, 30)}" no es un monto`);
+      return r2(n);
+    }));
+  }
+
+  // Qué guardar al escribir montos en la planilla de gastos. Lo escrito queda fijo; lo que
+  // estaba proyectado desde esa celda se recalcula, o se vacía si la celda se vacía.
+  // En los gastos que se pagan de a poco, bajar el mes en curso (o vaciarlo) es haber gastado:
+  // el monto del mes y su proyección no cambian. Escribir más que ese monto sí lo cambia.
+  function cambiosPlanilla(montos, ipc, cambios, items = [], actual = null) {
+    const deAPoco = new Set(items.filter((i) => i.de_a_poco).map((i) => i.id));
+    const clave = (x) => x.item_id + '|' + x.mes;
+    const antes = new Map(montos.map((m) => [clave(m), m])), tocadas = new Map(cambios.map((x) => [clave(x), x]));
+    const cambia = (x) => { const a = antes.get(clave(x)); return x.monto == null ? !!a : !a || a.monto !== x.monto; };
+    const filas = [], borrar = [];
+    for (const x of tocadas.values()) {
+      const { item_id, mes, monto } = x, a = antes.get(clave(x));
+      const gastado = (a && a.gastado) || 0;
+      if (a && mes === actual && deAPoco.has(item_id) && (monto || 0) <= a.monto) {
+        const nuevo = r2(a.monto - (monto || 0));
+        if ((monto || 0) !== Math.max(0, r2(a.monto - gastado))) filas.push({ item_id, mes, monto: a.monto, base_mes: a.base_mes, hecho: a.hecho, gastado: nuevo });
+        continue;
+      }
+      if (!cambia(x)) {
+        const base = a && a.base_mes && tocadas.get(clave({ item_id, mes: a.base_mes }));
+        if (base && cambia(base)) filas.push({ item_id, mes, monto, base_mes: null, hecho: a.hecho, gastado });
+        continue;
+      }
+      if (monto == null) borrar.push({ item_id, mes });
+      else filas.push({ item_id, mes, monto, base_mes: null, hecho: !!a && a.hecho, gastado: mes === actual && deAPoco.has(item_id) ? 0 : gastado });
+      for (const h of montos) {
+        if (h.item_id !== item_id || h.base_mes !== mes || tocadas.has(clave(h))) continue;
+        if (h.hecho) { if (monto == null) filas.push({ item_id, mes: h.mes, monto: h.monto, base_mes: null, hecho: true, gastado: h.gastado || 0 }); }
+        else if (monto == null) borrar.push({ item_id, mes: h.mes });
+        else filas.push({ item_id, mes: h.mes, monto: proyectar(monto, ipc, difMeses(mes, h.mes)), base_mes: mes, hecho: false, gastado: h.gastado || 0 });
+      }
+    }
+    return { filas, borrar };
+  }
+
+  // Proyecta un monto por los n meses siguientes. Los meses cargados a mano o ya pagados no se pisan.
+  function proyeccion(montos, ipc, base, n) {
+    const suyos = new Map(montos.filter((m) => m.item_id === base.item_id).map((m) => [m.mes, m]));
+    const filas = [{ ...base, base_mes: null }];
+    let salteados = 0;
+    for (let i = 1; i <= n; i++) {
+      const mes = masMeses(base.mes, i), x = suyos.get(mes);
+      if (x && (!x.base_mes || x.hecho)) { salteados++; continue; }
+      filas.push({ item_id: base.item_id, mes, monto: proyectar(base.monto, ipc, i), base_mes: base.mes, hecho: false, gastado: (x && x.gastado) || 0 });
+    }
+    return { filas, salteados };
+  }
+
+  // Al avanzar el mes, sigue las proyecciones que llegaban al final (hasta) por los meses nuevos.
+  // Las que terminan antes se cortaron a propósito y quedan como están.
+  function extender(montos, ipc, hasta, nuevoHasta) {
+    const porItem = new Map(), filas = [];
+    montos.forEach((m) => porItem.set(m.item_id, [...(porItem.get(m.item_id) || []), m]));
+    porItem.forEach((suyos, item_id) => {
+      const ultimo = suyos.filter((m) => m.base_mes).sort((a, b) => (a.mes < b.mes ? 1 : -1))[0];
+      if (!ultimo || ultimo.mes < hasta) return;
+      const base = suyos.find((m) => m.mes === ultimo.base_mes) || ultimo;
+      const cargados = new Set(suyos.map((m) => m.mes));
+      for (let m = masMeses(hasta, 1); m <= nuevoHasta; m = masMeses(m, 1)) {
+        if (!cargados.has(m)) filas.push({ item_id, mes: m, monto: proyectar(base.monto, ipc, difMeses(base.mes, m)), base_mes: ultimo.base_mes, hecho: false });
+      }
+    });
+    return filas;
+  }
+
+  const api = { hoy, mesDe, masMeses, difMeses, finDeMes, dias, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, metaAhorro, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
+  if (typeof module !== 'undefined') module.exports = api; else raiz.Calc = api;
+})(typeof window === 'undefined' ? globalThis : window);
