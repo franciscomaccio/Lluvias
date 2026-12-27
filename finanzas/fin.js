@@ -52,6 +52,37 @@
   const dia = (f) => f.split('-').reverse().join('/');
   const porOrden = (a, b) => a.orden - b.orden || a.id - b.id;
 
+  // Total en grande con un ojo para taparlo, como en los bancos. Se recuerda en cada dispositivo.
+  const OCULTOS = 'finanzas-ocultos';
+  let ocultos;
+  try { ocultos = new Set(JSON.parse(localStorage.getItem(OCULTOS)) || []); } catch (e) { ocultos = new Set(); }
+  function iconoOjo(tapado) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    ['M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z', 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', ...(tapado ? ['M4 4l16 16'] : [])].forEach((d) => {
+      const t = document.createElementNS(svg.namespaceURI, 'path');
+      t.setAttribute('d', d);
+      svg.append(t);
+    });
+    return svg;
+  }
+  function totalGrande(clave, titulo, valor, detalle) {
+    const tapado = ocultos.has(clave);
+    return h('div', {}, h('p', { class: 'suave' }, titulo),
+      h('div', { class: 'con-ojo' },
+        h('p', { class: 'total-grande' }, tapado ? '••••••' : valor),
+        h('button', {
+          type: 'button', class: 'ojo', 'aria-pressed': String(tapado), 'aria-label': 'Ocultar ' + titulo,
+          onclick: () => {
+            if (tapado) ocultos.delete(clave); else ocultos.add(clave);
+            localStorage.setItem(OCULTOS, JSON.stringify([...ocultos]));
+            pintar();
+          },
+        }, iconoOjo(tapado))),
+      detalle && !tapado && h('p', { class: 'suave' }, detalle));
+  }
+
   let relojAviso;
   function avisar(t) {
     $('aviso').textContent = t;
@@ -235,7 +266,7 @@
   function vistaPesos() {
     const t = C.totales(S, C.hoy());
     return [
-      h('section', { class: 'angosto' }, h('p', { class: 'suave' }, 'Total en pesos'), h('p', { class: 'total-grande' }, pesos(t.pesos))),
+      h('section', { class: 'angosto' }, totalGrande('pesos', 'Total en pesos', pesos(t.pesos))),
       h('section', { class: 'panel angosto' }, listaCuentas('pesos')),
     ];
   }
@@ -249,8 +280,8 @@
     const par = (a, b, fuerte) => [h('span', { class: fuerte ? 'fuerte' : '' }, a), h('span', { class: fuerte ? 'fuerte' : '' }, b)];
     return [
       h('section', { class: 'columnas' },
-        h('div', {}, h('p', { class: 'suave' }, 'Total'), h('p', { class: 'total-grande' }, usd(t.total)), h('p', { class: 'suave' }, pesos(t.totalPesos))),
-        h('div', {}, h('p', { class: 'suave' }, 'Total teórico, con los pesos'), h('p', { class: 'total-grande' }, usd(t.teorico)), h('p', { class: 'suave' }, pesos(t.teoricoPesos)))),
+        totalGrande('dolares', 'Total', usd(t.total), pesos(t.totalPesos)),
+        totalGrande('teorico', 'Total teórico, con los pesos', usd(t.teorico), pesos(t.teoricoPesos))),
       h('section', { class: 'columnas' },
         h('div', { class: 'panel' }, h('h2', {}, 'Líquido'), listaCuentas('usd_liquido')),
         h('div', { class: 'panel' }, h('h2', {}, 'Invertido'), listaCuentas('usd_invertido')),
@@ -548,7 +579,7 @@
     if (modo === 'mes') {
       const total = tarjetas.reduce((a, t) => a + C.tarjetaMes(S, t, mes).total, 0);
       return [cabeza,
-        h('section', {}, h('p', { class: 'suave' }, 'Total de tarjetas'), h('p', { class: 'total-grande' }, pesos(total))),
+        h('section', {}, totalGrande('tarjetas', 'Total de tarjetas', pesos(total))),
         h('section', { class: 'columnas' }, tarjetas.map((t) => {
           const r = C.tarjetaMes(S, t, mes);
           return h('div', { class: 'panel' },
@@ -634,8 +665,8 @@
     modoRend.addEventListener('change', () => guardar(() => ok(db.from('fin_config').update({ fima_modo: modoRend.value }).eq('id', true)), 'Guardado'));
     const pct = (n) => nf2.format(n * 100) + ' %';
     return [cabeza,
-      h('section', {}, h('p', { class: 'suave' }, 'Rendimiento del mes'), h('p', { class: 'total-grande' }, pesos2(f.total)),
-        h('p', { class: 'suave' }, `TNA ${nf2.format(plan.tna)} %, ${pct(plan.tna / 36500)} por día, ${pct(plan.tna / 36500 * 30)} en 30 días. Termina con ${pesos(f.final)}.`)),
+      h('section', {}, totalGrande('fima', 'Rendimiento del mes', pesos2(f.total),
+        `TNA ${nf2.format(plan.tna)} %, ${pct(plan.tna / 36500)} por día, ${pct(plan.tna / 36500 * 30)} en 30 días. Termina con ${pesos(f.final)}.`)),
       h('div', { class: 'tabla-marco' }, h('table', { class: 'tabla-simple' },
         h('thead', {}, h('tr', {}, ['Desde', 'Hasta', 'Días', 'Monto', 'Porcentaje', 'Rendimiento', 'Retiro'].map((t) => h('th', {}, t)))),
         h('tbody', {}, f.filas.map((x) => h('tr', {}, h('th', {}, dia(x.desde)), h('td', {}, dia(x.hasta)), h('td', {}, String(x.dias)),

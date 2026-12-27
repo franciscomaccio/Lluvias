@@ -52,6 +52,10 @@ label.tilde > input { margin-top: 1px; }
 .panel > h2 { margin-bottom: 8px; }
 .cabeza { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
 .total-grande { font-size: clamp(2rem, 8vw, 2.8rem); font-weight: 650; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.con-ojo { display: flex; align-items: center; gap: 6px; }
+.ojo { width: 44px; height: 44px; padding: 10px; border: 0; border-radius: 8px; background: none; color: var(--suave); cursor: pointer; }
+.ojo:hover { background: var(--marca-suave); }
+.ojo svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .columnas { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: start; }
 .angosto { max-width: 560px; }
 
