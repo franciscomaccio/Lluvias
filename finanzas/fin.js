@@ -427,6 +427,10 @@
   }
   function escribir(cambios) {
     const { filas, borrar } = C.cambiosPlanilla(S.montos, S.config.ipc_mensual, cambios, S.items, C.mesDe(C.hoy()));
+    return anotar(filas, borrar);
+  }
+  // Guarda un cambio de la planilla y lo deja listo para deshacer.
+  function anotar(filas, borrar) {
     if (!filas.length && !borrar.length) return false;
     pila.push([...filas, ...borrar].map((x) => ({ item_id: x.item_id, mes: x.mes, fila: montoDe(x.item_id, x.mes) })));
     if (pila.length > 30) pila.shift();
@@ -504,6 +508,73 @@
     sel = { ancla: celda(r.f1, r.c1), foco: celda(limitar(r.f1 + filas - 1, planilla.items.length - 1), limitar(r.c1 + columnas - 1, planilla.ms.length - 1)) };
     if (!escribir(cambios)) marcarSeleccion(true);
     if (afuera) avisar(`${afuera === 1 ? 'Un monto quedó' : afuera + ' montos quedaron'} afuera de la planilla y no se ${afuera === 1 ? 'pegó' : 'pegaron'}.`);
+  }
+  // Clic derecho: lo más usado, para todas las filas elegidas. De cada fila se toma el
+  // primer mes elegido que tenga monto.
+  function basesElegidas() {
+    const r = rango(), bases = [];
+    for (let f = r.f1; f <= r.f2; f++) {
+      const m = planilla.ms.slice(r.c1, r.c2 + 1).find((x) => montoDe(planilla.items[f].id, x));
+      if (m) bases.push(montoDe(planilla.items[f].id, m));
+    }
+    return bases;
+  }
+  const hijosDe = (b) => S.montos.filter((x) => x.item_id === b.item_id && x.base_mes === b.mes);
+  function proyectarElegidas() {
+    const hechas = basesElegidas().map((b) => C.proyeccion(S.montos, S.config.ipc_mensual, b, MESES));
+    const salteados = hechas.reduce((a, x) => a + x.salteados, 0);
+    if (anotar(hechas.flatMap((x) => x.filas), [])) {
+      avisar(salteados ? `Proyectado. ${salteados === 1 ? 'Un mes ya cargado quedó' : salteados + ' meses ya cargados quedaron'} como estaba${salteados === 1 ? '' : 'n'}.` : 'Proyectado');
+    }
+  }
+  function quitarProyeccion() {
+    const hijos = basesElegidas().flatMap(hijosDe);
+    if (anotar(hijos.filter((x) => x.hecho).map((x) => ({ ...x, base_mes: null })), hijos.filter((x) => !x.hecho))) avisar('Proyección quitada');
+  }
+  let cerrarMenu = () => {};
+  function menuPlanilla(e) {
+    const p = posicionDe(e.target);
+    if (!p || punteroTactil) return;
+    e.preventDefault();
+    cerrarMenu();
+    if (editor) editor(true, 0, 0, false);
+    const r = rango();
+    if (!r || p[0] < r.f1 || p[0] > r.f2 || p[1] < r.c1 || p[1] > r.c2) seleccionar(...p); else marcarSeleccion(true);
+    const bases = basesElegidas(), actual = C.mesDe(C.hoy());
+    const pagables = bases.filter((b) => b.mes <= actual), pagados = pagables.length > 0 && pagables.every((b) => b.hecho);
+    const opcion = (texto, hacer, activa = true) => h('button', { type: 'button', role: 'menuitem', disabled: !activa, onclick: () => { cerrarMenu(); hacer(); } }, texto);
+    const foco = celda(rango().foco.f, rango().foco.c), item = planilla.items[rango().foco.f];
+    const menu = h('div', { class: 'menu', role: 'menu', 'aria-label': 'Opciones de la celda' },
+      opcion(`Proyectar por IPC (${nfEdit.format(S.config.ipc_mensual)} %) a ${MESES} meses`, proyectarElegidas, bases.length > 0),
+      bases.some((b) => hijosDe(b).length) && opcion('Quitar la proyección', quitarProyeccion),
+      pagables.length > 0 && opcion(pagados ? 'Desmarcar como hecho' : 'Marcar como pagado o cobrado', () => anotar(pagables.map((b) => ({ ...b, hecho: !pagados })), [])),
+      opcion('Vaciar', vaciarSeleccion, bases.length > 0),
+      opcion(vaDeAPoco(item, foco.mes) ? 'Anotar un gasto…' : 'Más opciones…', () => editarMonto(item, foco.mes)));
+    const afuera = (ev) => { if (!menu.contains(ev.target)) cerrarMenu(); };
+    cerrarMenu = () => {
+      cerrarMenu = () => {};
+      menu.remove();
+      document.removeEventListener('pointerdown', afuera, true);
+      document.removeEventListener('scroll', afuera, true);
+      marcarSeleccion(true);
+    };
+    menu.addEventListener('contextmenu', (ev) => ev.preventDefault());
+    menu.addEventListener('keydown', (ev) => {
+      const ops = [...menu.querySelectorAll('button:not(:disabled)')], d = { ArrowDown: 1, ArrowUp: -1 }[ev.key];
+      if (d) ops[(ops.indexOf(document.activeElement) + d + ops.length) % ops.length].focus();
+      else if (ev.key === 'Escape' || ev.key === 'Tab') cerrarMenu();
+      else return;
+      ev.preventDefault();
+    });
+    document.body.append(menu);
+    // Con el teclado no hay puntero: se abre debajo de la celda.
+    const b = planilla.celdas[rango().foco.f][rango().foco.c].getBoundingClientRect();
+    const x = e.clientX || b.left, y = e.clientY || b.bottom;
+    menu.style.left = Math.max(8, Math.min(x, window.innerWidth - menu.offsetWidth - 8)) + 'px';
+    menu.style.top = Math.max(8, Math.min(y, window.innerHeight - menu.offsetHeight - 8)) + 'px';
+    (menu.querySelector('button:not(:disabled)') || menu).focus({ preventScroll: true });
+    document.addEventListener('pointerdown', afuera, true);
+    document.addEventListener('scroll', afuera, true);
   }
   const enPlanilla = (e) => !!planilla && !editor && !!e && !!e.closest && !!e.closest('.planilla td');
   const copiar = (e) => {
@@ -765,8 +836,8 @@
     const atras = h('button', { type: 'button', class: 'boton', onclick: deshacer }, 'Deshacer');
     planilla = { items, ms, celdas, detalle, deshacer: atras };
     return [cabeza, h('div', { class: 'ayuda-planilla' }, detalle, atras,
-      h('p', { class: 'chico suave' }, 'Hacé clic en una celda y escribí. Arrastrá para elegir varias; Ctrl+C copia, Ctrl+V pega y Supr vacía.')),
-    h('div', { class: 'tabla-marco planilla', onkeydown: teclaPlanilla, onpointerdown: punteroPlanilla,
+      h('p', { class: 'chico suave' }, 'Hacé clic en una celda y escribí. Arrastrá para elegir varias; Ctrl+C copia, Ctrl+V pega y Supr vacía. Clic derecho: proyectar por IPC.')),
+    h('div', { class: 'tabla-marco planilla', onkeydown: teclaPlanilla, oncontextmenu: menuPlanilla, onpointerdown: punteroPlanilla,
       onmousedown: (e) => { if (posicionDe(e.target)) e.preventDefault(); }, ondblclick: (e) => { if (posicionDe(e.target) && !punteroTactil) editarCelda(); } }, h('table', {},
       h('thead', {}, h('tr', {}, h('th', {}, 'Ítem'), ms.map((m) => h('th', { scope: 'col', class: m === actual ? 'actual' : '' }, mesCorto(m))))),
       h('tbody', {},
@@ -1252,6 +1323,7 @@
   }
 
   function mostrarIngreso(error) {
+    cerrarMenu();
     S = null;
     pila.length = 0;
     sel = editor = planilla = null;

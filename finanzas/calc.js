@@ -238,6 +238,19 @@
     return { filas, borrar };
   }
 
+  // Proyecta un monto por los n meses siguientes. Los meses cargados a mano o ya pagados no se pisan.
+  function proyeccion(montos, ipc, base, n) {
+    const suyos = new Map(montos.filter((m) => m.item_id === base.item_id).map((m) => [m.mes, m]));
+    const filas = [{ ...base, base_mes: null }];
+    let salteados = 0;
+    for (let i = 1; i <= n; i++) {
+      const mes = masMeses(base.mes, i), x = suyos.get(mes);
+      if (x && (!x.base_mes || x.hecho)) { salteados++; continue; }
+      filas.push({ item_id: base.item_id, mes, monto: proyectar(base.monto, ipc, i), base_mes: base.mes, hecho: false, gastado: (x && x.gastado) || 0 });
+    }
+    return { filas, salteados };
+  }
+
   // Al avanzar el mes, sigue las proyecciones que llegaban al final (hasta) por los meses nuevos.
   // Las que terminan antes se cortaron a propósito y quedan como están.
   function extender(montos, ipc, hasta, nuevoHasta) {
@@ -255,6 +268,6 @@
     return filas;
   }
 
-  const api = { hoy, mesDe, masMeses, difMeses, finDeMes, dias, habiles, feriados, leerNumero, proyectar, fima, rendimientoFima, valorCuenta, totales, tarjetaMes, flujo, resumen, leerPegado, queda, cambiosPlanilla, extender, r2 };
+  const api = { hoy, mesDe, masMeses, difMeses, finDeMes, dias, habiles, feriados, leerNumero, proyectar, fima, rendimientoFima, valorCuenta, totales, tarjetaMes, flujo, resumen, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
   if (typeof module !== 'undefined') module.exports = api; else raiz.Calc = api;
 })(typeof window === 'undefined' ? globalThis : window);

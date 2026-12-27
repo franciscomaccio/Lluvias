@@ -41,7 +41,8 @@ de Chaparrón, solo en la suya.
   mano no se pisa, salvo que se pida. Al cambiar el IPC se recalcula lo proyectado.
 - **Planilla de gastos**: lo que se escribe o se pega queda fijo. Si de esa celda salía una
   proyección por IPC, se recalcula; si se vacía, la proyección también. En pantallas
-  táctiles, tocar una celda abre la ventana del monto.
+  táctiles, tocar una celda abre la ventana del monto. Con clic derecho se proyecta por IPC
+  desde la celda, o desde varias filas a la vez, sin pisar los meses cargados a mano.
 - **Gastos de a poco** (tilde en cada ítem): en el mes en curso se ve y se suma lo que queda.
   Bajar el número es haber gastado, y no cambia el monto del mes ni su proyección; escribir
   más que ese monto sí lo cambia.
