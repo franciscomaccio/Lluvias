@@ -337,10 +337,10 @@
   function verRendimientos(suma) {
     const filas = C.rendimientos(S, C.hoy());
     const abrir = (c) => { D.close(); editarCuenta(c, 'pesos'); alCerrar = () => verRendimientos(suma); };
-    const origen = (c) => (!c.fondo ? 'a mano' : tasas && tasas.has(c.fondo) ? 'dato del ' + dia(tasas.get(c.fondo)) : 'última guardada');
+    const origen = (c) => (!c.fondo ? 'a mano' : tasas && tasas.has(c.fondo) ? 'dato del ' + dia(tasas.get(c.fondo)).slice(0, 5) : 'última guardada');
     dialogo('Rendimiento esperado', [
       h('p', {}, h('strong', {}, pesos2(C.rendimientoEsperado(S, C.hoy()))), h('span', { class: 'suave' }, ' que falta acreditar del mes')),
-      h('table', { class: 'detalle-gastos' },
+      h('table', { class: 'detalle-gastos rendimientos' },
         h('thead', {}, h('tr', {}, ['Cuenta', 'TNA', 'Días', 'Rinde'].map((t) => h('th', { scope: 'col' }, t)))),
         h('tbody', {}, filas.map((f) => h('tr', {},
           h('th', { scope: 'row' }, h('button', { type: 'button', onclick: () => abrir(f.cuenta) }, h('span', {}, f.cuenta.nombre, h('br'), h('span', { class: 'chico suave' }, origen(f.cuenta))))),
