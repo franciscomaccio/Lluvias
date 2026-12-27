@@ -683,7 +683,7 @@
     const { error } = await db.auth.registerPasskey();
     if (error) {
       console.error(error);
-      avisar(error.code === 'webauthn_credential_exists' || /InvalidState|already/i.test(error.message)
+      avisar(error.code === 'webauthn_credential_exists' || error.code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED'
         ? 'Este dispositivo ya tiene la huella activada.' : 'No se pudo activar la huella. Probá de nuevo.');
       return false;
     }
