@@ -1,0 +1,45 @@
+# 4h0rr05: finanzas
+
+Sitio privado de un solo usuario: pesos, dólares, gastos previstos, tarjetas y
+rendimiento de FIMA. Comparte el repositorio y el proyecto de Supabase con
+Chaparrón, pero tiene su propia dirección, su propio ingreso y sus propias tablas
+(`fin_*`). **El repo es público: acá no van montos, emails ni contraseñas.**
+
+- `calc.js`: las cuentas, sin pantalla ni red. `fin.js`: pantalla, ingreso y guardado.
+- `vendor/supabase.js`: `@supabase/supabase-js` 2.121.0 (`dist/umd/supabase.js`),
+  copiado para no cargar código de otros sitios. Para actualizarlo, reemplazar el archivo.
+- `_headers`: cabeceras de seguridad que aplica Cloudflare Pages.
+- `../supabase/migrations/20261227*_finanzas*.sql`: tablas y permisos.
+
+## Quién puede entrar
+
+Las tablas `fin_*` solo responden al usuario anotado en `fin_dueno`. Es la
+misma cuenta que el dueño usa en Chaparrón; las demás cuentas no ven nada. La sesión se pierde al cerrar la pestaña y después de
+10 minutos sin uso. La página no funciona dentro de `/finanzas/` en la dirección
+de Chaparrón, solo en la suya.
+
+## Puesta en marcha (una sola vez)
+
+1. **Dirección.** Cloudflare → Workers & Pages → Create → Pages → Connect to Git →
+   `franciscomaccio/Lluvias`. Project name `4h0rr05` → `https://4h0rr05.pages.dev`. Production branch `master`, sin framework ni build
+   command, **Build output directory: `finanzas`**.
+2. **Usuario.** Es el mismo de Chaparrón, con la misma contraseña.
+3. **Habilitarlo.** En el SQL editor: `select public.fin_vincular('<email>');`.
+4. **Huella.** Supabase → Authentication → Passkeys → Enable. Relying Party ID:
+   `4h0rr05.pages.dev`. Origins: `https://4h0rr05.pages.dev`. Si después cambia la dirección, hay que activar las huellas de nuevo.
+5. Entrar una vez con contraseña en cada dispositivo y aceptar "Activar la huella".
+6. Para tenerla como app en el celular: "Instalar la app" en la pantalla de ingreso, o
+   menú de Chrome → Agregar a la pantalla principal → Instalar.
+
+## Cómo se calcula
+
+- **Saldo**: el mes actual parte del total en pesos de la primera pantalla y resta lo
+  que falta pagar; cada mes siguiente suma ingresos y resta gastos. Lo marcado como
+  pagado o cobrado no cuenta en el mes actual.
+- **IPC**: proyecta 12 meses con el porcentaje mensual configurado. Un mes corregido a
+  mano no se pisa, salvo que se pida. Al cambiar el IPC se recalcula lo proyectado.
+- **Tarjetas**: suma de consumos más el costo de firma de cada tarjeta (1,5 % por defecto).
+- **FIMA**: TNA / 365 por día en cada tramo entre retiros; el rendimiento se suma al
+  saldo al final del tramo. A "Rendimiento esperado" va lo que falta hasta fin de mes
+  o el mes completo, según se elija.
+- **Total teórico**: dólares más los pesos de las cuentas marcadas para eso.
