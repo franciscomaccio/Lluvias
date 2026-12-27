@@ -193,6 +193,14 @@ tfoot th:first-child { z-index: 3; }
 .suma th:first-child { white-space: normal; }
 tr.grupo th, tr.grupo td { background: var(--marca-suave); font-weight: 650; padding: 7px 10px; }
 tr.grupo .chico { font-size: .76rem; font-weight: 400; }
+/* El color va encima del fondo de cada celda, para que las filas fijas sigan tapando lo de atrás */
+.tabla-marco .mes-falta, i.mes-falta { background-image: linear-gradient(var(--tinte-falta), var(--tinte-falta)); }
+.tabla-marco .mes-justo, i.mes-justo { background-image: linear-gradient(var(--tinte-justo), var(--tinte-justo)); }
+:root { --tinte-falta: rgb(214 62 42 / .1); --tinte-justo: rgb(226 176 20 / .17); }
+:root[data-tema="oscuro"] { --tinte-falta: rgb(240 100 80 / .2); --tinte-justo: rgb(230 180 60 / .16); }
+.leyenda-meses { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.leyenda-meses span { display: inline-flex; align-items: center; gap: 6px; }
+.leyenda-meses i { width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--linea); }
 tr.suma th, tr.suma td { padding: 7px 10px; font-weight: 600; }
 .actual { background: var(--marca-suave); }
 .tabla-simple th, .tabla-simple td { padding: 8px 10px; }

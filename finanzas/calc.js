@@ -161,7 +161,9 @@
       const ingresos = deTipo(ms, 'ingreso');
       // Todo lo del mes, aunque ya esté cobrado y sumado en los pesos de hoy.
       const ingresosTotal = suma(S.montos.filter((m) => m.mes === mes && (items.get(m.item_id) || {}).tipo === 'ingreso').map((m) => m.monto));
-      return { tarjetas, gastos, ingresos, ingresosTotal };
+      const gastosTotal = suma(S.tarjetas.map((t) => tarjetaMes(S, t, mes).total))
+        + suma(S.montos.filter((m) => m.mes === mes && (items.get(m.item_id) || {}).tipo === 'gasto').map((m) => m.monto));
+      return { tarjetas, gastos, ingresos, ingresosTotal, gastosTotal };
     };
     const ultimo = meses.reduce((a, b) => (a > b ? a : b), actual);
     for (let m = actual; m <= ultimo; m = masMeses(m, 1)) {
@@ -178,6 +180,14 @@
       out[m] = { ...f, disponible: null, anterior: null, neto: f.ingresos - f.gastos, saldo: null };
     });
     return out;
+  }
+
+  // Cómo viene un mes, con todo lo cargado: 'falta' si los gastos superan los ingresos y 'justo'
+  // si sobra menos del 10 % de los ingresos. Sin ingresos cargados no hay con qué comparar.
+  function alertaMes(f) {
+    if (!f.ingresosTotal) return null;
+    const sobra = r2(f.ingresosTotal - f.gastosTotal);
+    return sobra < 0 ? 'falta' : sobra < f.ingresosTotal * 0.1 ? 'justo' : null;
   }
 
   // Resumen mes a mes, del primer registro al mes actual. El mes actual sale de los saldos
@@ -380,6 +390,6 @@
   const leerFeriados = (xs) => xs.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.fecha) && x.tipo !== 'trasladable' && !feriados(Number(x.fecha.slice(0, 4))).has(x.fecha))
     .map((x) => ({ fecha: x.fecha, nombre: String(x.nombre || '').slice(0, 80) }));
 
-  const api = { cotizIngreso, montosEnDolares, porDiaDe, valorHora, porDia, montosPorDia, leerIpc, leerFeriados, hoy, mesDe, masMeses, difMeses, finDeMes, dias, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, metaAhorro, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
+  const api = { alertaMes, cotizIngreso, montosEnDolares, porDiaDe, valorHora, porDia, montosPorDia, leerIpc, leerFeriados, hoy, mesDe, masMeses, difMeses, finDeMes, dias, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, metaAhorro, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
   if (typeof module !== 'undefined') module.exports = api; else raiz.Calc = api;
 })(typeof window === 'undefined' ? globalThis : window);

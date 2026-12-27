@@ -1192,7 +1192,8 @@
     const detalle = h('button', { type: 'button', class: 'boton', onclick: () => { const r = rango(); if (r) editarMonto(planilla.items[r.foco.f], planilla.ms[r.foco.c]); } }, 'Anotar gasto, proyectar o marcar pagado');
     const atras = h('button', { type: 'button', class: 'boton', onclick: deshacer }, 'Deshacer');
     planilla = { items, ms, celdas, detalle, deshacer: atras };
-    return [portada({ mes: true, acciones }), h('div', { class: 'ayuda-planilla' }, detalle, atras,
+    const ALERTAS = { falta: 'Los gastos superan los ingresos', justo: 'Sobra menos del 10 % de los ingresos' }, alertas = ms.map((m) => C.alertaMes(F[m]));
+    const armado = [portada({ mes: true, acciones }), h('div', { class: 'ayuda-planilla' }, detalle, atras,
       h('p', { class: 'chico suave' }, 'Hacé clic en una celda y escribí. Arrastrá para elegir varias; Ctrl+C copia, Ctrl+V pega y Supr vacía, o marca como pagado en el mes en curso. Clic derecho: proyectar por IPC.')),
     h('div', { class: 'tabla-marco planilla', onkeydown: teclaPlanilla, oncontextmenu: menuPlanilla, onpointerdown: punteroPlanilla,
       onmousedown: (e) => { if (posicionDe(e.target)) e.preventDefault(); }, ondblclick: (e) => { if (posicionDe(e.target) && !punteroTactil) editarCelda(); } }, h('table', {},
@@ -1207,6 +1208,14 @@
         suma('Saldo anterior', (f) => f.anterior),
         suma('Diferencia del mes', (f) => (f.disponible != null ? null : f.neto))),
       h('tfoot', {}, h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Saldo'), ms.map((m) => h('td', {}, F[m].saldo == null ? '' : saldo(F[m].saldo)))))))];
+    const tabla = armado[2].querySelector('table');
+    alertas.forEach((a, c) => {
+      if (!a) return;
+      [...tabla.rows].forEach((r) => r.cells[c + 1].classList.add('mes-' + a));
+      tabla.tHead.rows[0].cells[c + 1].title = ALERTAS[a];
+    });
+    if (alertas.some(Boolean)) armado.splice(2, 0, h('p', { class: 'chico leyenda-meses' }, Object.keys(ALERTAS).filter((a) => alertas.includes(a)).map((a) => h('span', {}, h('i', { class: 'mes-' + a }), ALERTAS[a]))));
+    return armado;
   }
   const filaTabla = (x, ms, celda, alNombre) => h('tr', {},
     h('th', { scope: 'row' }, h('button', { type: 'button', onclick: alNombre }, punto(x.color || 'gris'), h('span', {}, x.nombre))),

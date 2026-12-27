@@ -74,6 +74,9 @@ de Chaparrón, solo en la suya.
   las proyecciones. IPC y feriados puente se leen de argentinadatos.com al entrar. El resultado se
   escribe en `fin_montos` desde el mes en curso, así que un cambio hecho ahí a mano (también desde
   el diseño anterior) se pisa. Lo pagado de cada día queda fijo en `fin_por_dia_pagos`.
+- **Color de cada mes en la planilla de Gastos**: rojo si los gastos superan los ingresos y amarillo
+  si sobra menos del 10 % de los ingresos. Cuenta todo el mes, también lo pagado; sin ingresos
+  cargados no se marca.
 - **Ingresos en dólares**: `fin_montos.monto_usd` guarda los dólares y `monto` los pesos, con la
   cotización más cara del BNA (venta), a diferencia de los saldos, que usan la de compra. Se
   actualiza al entrar hasta que se marca como cobrado o termina el mes.
