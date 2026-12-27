@@ -737,7 +737,7 @@
       const f = C.flujo(S, [mes], C.hoy())[mes];
       const fila = (i) => h('div', { class: 'fila' }, punto(i.color),
         h('button', { type: 'button', class: 'nombre', onclick: () => editarItem(i) }, i.nombre,
-          vaDeAPoco(i, mes) && montoDe(i.id, mes) && h('span', { class: 'chico suave' }, ` quedan de ${num(montoDe(i.id, mes).monto)}`)), botonMonto(i, mes));
+          vaDeAPoco(i, mes) && montoDe(i.id, mes) && h('span', { class: 'chico suave' }, ` ${num(montoDe(i.id, mes).monto)} en todo el mes`)), botonMonto(i, mes));
       return [cabeza, h('section', { class: 'columnas' },
         h('div', { class: 'panel' }, h('h2', {}, 'Gastos'),
           h('div', { class: 'fila' }, punto('gris'),
