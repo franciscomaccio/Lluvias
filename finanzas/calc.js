@@ -7,36 +7,7 @@
   const utc = (f) => Date.parse(f + 'T00:00:00Z');
   const dias = (a, b) => Math.round((utc(b) - utc(a)) / DIA);
 
-  // Feriados nacionales por ley. Los días puente, que se fijan por decreto cada año, no están.
-  const feriadosDe = new Map();
-  function feriados(anio) {
-    if (feriadosDe.has(anio)) return feriadosDe.get(anio);
-    const a = anio % 19, b = Math.floor(anio / 100), c = anio % 100;
-    const d = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
-    const e = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - d - (c % 4)) % 7;
-    const m = Math.floor((a + 11 * d + 22 * e) / 451), n = d + e - 7 * m + 114;
-    const pascua = Date.UTC(anio, Math.floor(n / 31) - 1, (n % 31) + 1);
-    const texto = (t) => new Date(t).toISOString().slice(0, 10);
-    const dias = new Set(['01-01', '03-24', '04-02', '05-01', '05-25', '06-20', '07-09', '12-08', '12-25'].map((x) => `${anio}-${x}`));
-    [-48, -47, -2].forEach((x) => dias.add(texto(pascua + x * DIA))); // carnaval y Viernes Santo
-    // Trasladables: martes y miércoles pasan al lunes anterior; jueves y viernes, al siguiente.
-    ['06-17', '08-17', '10-12', '11-20'].forEach((x) => {
-      const t = utc(`${anio}-${x}`), s = new Date(t).getUTCDay();
-      dias.add(texto(t + ({ 2: -1, 3: -2, 4: 4, 5: 3 }[s] || 0) * DIA));
-    });
-    feriadosDe.set(anio, dias);
-    return dias;
-  }
   const masDias = (f, n) => new Date(utc(f) + n * DIA).toISOString().slice(0, 10);
-  // Días hábiles desde a, incluido, hasta b, sin incluir.
-  function habiles(a, b) {
-    let n = 0;
-    for (let t = utc(a); t < utc(b); t += DIA) {
-      const f = new Date(t), s = f.getUTCDay();
-      if (s && s < 6 && !feriados(f.getUTCFullYear()).has(f.toISOString().slice(0, 10))) n++;
-    }
-    return n;
-  }
 
   const hoy = () => new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Argentina/Cordoba', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -63,17 +34,13 @@
 
   const proyectar = (monto, ipc, n) => r2(monto * Math.pow(1 + ipc / 100, n));
 
-  // Días que faltan acreditar hasta fin de mes. Contando solo hábiles, de hoy al último día del
-  // mes; con días corridos, desde el último hábil ya acreditado hasta el último hábil del mes.
-  function diasPorRendir(hoyF, corridos) {
-    const fin = finDeMes(mesDe(hoyF));
-    if (!corridos) return habiles(hoyF, fin);
-    const ultimoHabil = (f) => { while (!habiles(f, masDias(f, 1))) f = masDias(f, -1); return f; };
-    return Math.max(0, dias(ultimoHabil(hoyF), ultimoHabil(fin)));
-  }
+  // Días que faltan rendir en el mes: de mañana a fin de mes, contados como "hasta" menos "desde".
+  // Son corridos, porque también se rinde los fines de semana y feriados.
+  const diasPorRendir = (hoyF) => Math.max(0, dias(masDias(hoyF, 1), finDeMes(mesDe(hoyF))));
+
   // Lo que falta que rinda cada cuenta en el mes, con interés simple de TNA / 365.
   function rendimientos(S, hoyF) {
-    const n = diasPorRendir(hoyF, S.config.dias_corridos);
+    const n = diasPorRendir(hoyF);
     return S.cuentas.filter((c) => c.seccion === 'pesos' && c.tna != null)
       .map((c) => ({ cuenta: c, dias: n, monto: r2(Math.max(0, c.monto) * c.tna / 36500 * n) }));
   }
@@ -288,6 +255,6 @@
     return filas;
   }
 
-  const api = { hoy, mesDe, masMeses, difMeses, finDeMes, dias, habiles, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
+  const api = { hoy, mesDe, masMeses, difMeses, finDeMes, dias, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
   if (typeof module !== 'undefined') module.exports = api; else raiz.Calc = api;
 })(typeof window === 'undefined' ? globalThis : window);
