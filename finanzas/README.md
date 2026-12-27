@@ -42,6 +42,9 @@ de Chaparrón, solo en la suya.
 - **Planilla de gastos**: lo que se escribe o se pega queda fijo. Si de esa celda salía una
   proyección por IPC, se recalcula; si se vacía, la proyección también. En pantallas
   táctiles, tocar una celda abre la ventana del monto.
+- **Gastos de a poco** (tilde en cada ítem): en el mes en curso se ve y se suma lo que queda.
+  Bajar el número es haber gastado, y no cambia el monto del mes ni su proyección; escribir
+  más que ese monto sí lo cambia.
 - **Tarjetas**: suma de consumos más el costo de firma de cada tarjeta (1,5 % por defecto).
 - **Consumos sin monto**: no se muestran en los meses que no tienen monto, salvo
   "...en 1 pago", que está siempre. Siguen guardados

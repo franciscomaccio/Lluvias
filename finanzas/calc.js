@@ -120,18 +120,23 @@
     return { sub, total: sub * (1 + t.recargo / 100), paga: S.pagos.some((p) => p.tarjeta_id === t.id && p.mes === mes) };
   }
 
+  // Lo que cuenta de un monto. Los gastos que se pagan de a poco descuentan lo ya gastado,
+  // solo en el mes en curso: los demás meses muestran el monto completo.
+  const queda = (item, m, actual) => (item && item.de_a_poco && m.mes === actual ? Math.max(0, r2(m.monto - (m.gastado || 0))) : m.monto);
+
   // En el mes actual el disponible son los pesos de la primera pantalla, así que lo ya
   // pagado o cobrado no se cuenta. En los meses pasados se muestra todo, sin saldo.
   function flujo(S, meses, hoyF) {
     const actual = mesDe(hoyF), out = {};
     let anterior = 0;
-    const tipo = new Map(S.items.map((i) => [i.id, i.tipo]));
+    const items = new Map(S.items.map((i) => [i.id, i]));
+    const deTipo = (ms, tipo) => suma(ms.filter((m) => (items.get(m.item_id) || {}).tipo === tipo).map((m) => queda(items.get(m.item_id), m, actual)));
     const calc = (mes) => {
       const cuenta = (hecho) => mes !== actual || !hecho;
       const ms = S.montos.filter((m) => m.mes === mes && cuenta(m.hecho));
       const tarjetas = suma(S.tarjetas.map((t) => tarjetaMes(S, t, mes)).filter((t) => cuenta(t.paga)).map((t) => t.total));
-      const gastos = tarjetas + suma(ms.filter((m) => tipo.get(m.item_id) === 'gasto').map((m) => m.monto));
-      const ingresos = suma(ms.filter((m) => tipo.get(m.item_id) === 'ingreso').map((m) => m.monto));
+      const gastos = tarjetas + deTipo(ms, 'gasto');
+      const ingresos = deTipo(ms, 'ingreso');
       return { tarjetas, gastos, ingresos };
     };
     const ultimo = meses.reduce((a, b) => (a > b ? a : b), actual);
@@ -200,25 +205,34 @@
 
   // Qué guardar al escribir montos en la planilla de gastos. Lo escrito queda fijo; lo que
   // estaba proyectado desde esa celda se recalcula, o se vacía si la celda se vacía.
-  function cambiosPlanilla(montos, ipc, cambios) {
+  // En los gastos que se pagan de a poco, bajar el mes en curso (o vaciarlo) es haber gastado:
+  // el monto del mes y su proyección no cambian. Escribir más que ese monto sí lo cambia.
+  function cambiosPlanilla(montos, ipc, cambios, items = [], actual = null) {
+    const deAPoco = new Set(items.filter((i) => i.de_a_poco).map((i) => i.id));
     const clave = (x) => x.item_id + '|' + x.mes;
     const antes = new Map(montos.map((m) => [clave(m), m])), tocadas = new Map(cambios.map((x) => [clave(x), x]));
     const cambia = (x) => { const a = antes.get(clave(x)); return x.monto == null ? !!a : !a || a.monto !== x.monto; };
     const filas = [], borrar = [];
     for (const x of tocadas.values()) {
       const { item_id, mes, monto } = x, a = antes.get(clave(x));
+      const gastado = (a && a.gastado) || 0;
+      if (a && mes === actual && deAPoco.has(item_id) && (monto || 0) <= a.monto) {
+        const nuevo = r2(a.monto - (monto || 0));
+        if (nuevo !== gastado) filas.push({ item_id, mes, monto: a.monto, base_mes: a.base_mes, hecho: a.hecho, gastado: nuevo });
+        continue;
+      }
       if (!cambia(x)) {
         const base = a && a.base_mes && tocadas.get(clave({ item_id, mes: a.base_mes }));
-        if (base && cambia(base)) filas.push({ item_id, mes, monto, base_mes: null, hecho: a.hecho });
+        if (base && cambia(base)) filas.push({ item_id, mes, monto, base_mes: null, hecho: a.hecho, gastado });
         continue;
       }
       if (monto == null) borrar.push({ item_id, mes });
-      else filas.push({ item_id, mes, monto, base_mes: null, hecho: !!a && a.hecho });
+      else filas.push({ item_id, mes, monto, base_mes: null, hecho: !!a && a.hecho, gastado: mes === actual && deAPoco.has(item_id) ? 0 : gastado });
       for (const h of montos) {
         if (h.item_id !== item_id || h.base_mes !== mes || tocadas.has(clave(h))) continue;
-        if (h.hecho) { if (monto == null) filas.push({ item_id, mes: h.mes, monto: h.monto, base_mes: null, hecho: true }); }
+        if (h.hecho) { if (monto == null) filas.push({ item_id, mes: h.mes, monto: h.monto, base_mes: null, hecho: true, gastado: h.gastado || 0 }); }
         else if (monto == null) borrar.push({ item_id, mes: h.mes });
-        else filas.push({ item_id, mes: h.mes, monto: proyectar(monto, ipc, difMeses(mes, h.mes)), base_mes: mes, hecho: false });
+        else filas.push({ item_id, mes: h.mes, monto: proyectar(monto, ipc, difMeses(mes, h.mes)), base_mes: mes, hecho: false, gastado: h.gastado || 0 });
       }
     }
     return { filas, borrar };
@@ -241,6 +255,6 @@
     return filas;
   }
 
-  const api = { hoy, mesDe, masMeses, difMeses, finDeMes, dias, habiles, feriados, leerNumero, proyectar, fima, rendimientoFima, valorCuenta, totales, tarjetaMes, flujo, resumen, leerPegado, cambiosPlanilla, extender, r2 };
+  const api = { hoy, mesDe, masMeses, difMeses, finDeMes, dias, habiles, feriados, leerNumero, proyectar, fima, rendimientoFima, valorCuenta, totales, tarjetaMes, flujo, resumen, leerPegado, queda, cambiosPlanilla, extender, r2 };
   if (typeof module !== 'undefined') module.exports = api; else raiz.Calc = api;
 })(typeof window === 'undefined' ? globalThis : window);

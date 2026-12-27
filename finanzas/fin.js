@@ -426,7 +426,7 @@
     pintar();
   }
   function escribir(cambios) {
-    const { filas, borrar } = C.cambiosPlanilla(S.montos, S.config.ipc_mensual, cambios);
+    const { filas, borrar } = C.cambiosPlanilla(S.montos, S.config.ipc_mensual, cambios, S.items, C.mesDe(C.hoy()));
     if (!filas.length && !borrar.length) return false;
     pila.push([...filas, ...borrar].map((x) => ({ item_id: x.item_id, mes: x.mes, fila: montoDe(x.item_id, x.mes) })));
     if (pila.length > 30) pila.shift();
@@ -448,7 +448,7 @@
     sel = { ancla: p, foco: p };
     marcarSeleccion(false);
     const i = h('input', { type: 'text', autocomplete: 'off', class: 'celda-editor', 'aria-label': `${planilla.items[f].nombre}, ${mesLargo(p.mes)}` });
-    i.value = texto == null ? editable(x && x.monto) : texto;
+    i.value = texto == null ? editable(x && cuenta(planilla.items[f], x)) : texto;
     // Devuelve false si lo escrito no es un número y hay que seguir en la celda.
     const cerrar = (guardarlo, df, dc, insistir) => {
       if (editor !== cerrar) return true;
@@ -511,7 +511,7 @@
     if (!r) return false;
     const filas = [];
     for (let f = r.f1; f <= r.f2; f++) {
-      filas.push(planilla.ms.slice(r.c1, r.c2 + 1).map((m) => { const x = montoDe(planilla.items[f].id, m); return x ? String(x.monto).replace('.', ',') : ''; }).join('\t'));
+      filas.push(planilla.ms.slice(r.c1, r.c2 + 1).map((m) => { const x = montoDe(planilla.items[f].id, m); return x ? String(cuenta(planilla.items[f], x)).replace('.', ',') : ''; }).join('\t'));
     }
     e.preventDefault();
     e.clipboardData.setData('text/plain', filas.join('\n'));
@@ -571,6 +571,9 @@
   }
 
   const montoDe = (id, m) => S.montos.find((x) => x.item_id === id && x.mes === m);
+  // Lo que se ve y se suma: en los gastos que se pagan de a poco, lo que queda de este mes.
+  const cuenta = (item, x) => C.queda(item, x, C.mesDe(C.hoy()));
+  const vaDeAPoco = (item, m) => item.de_a_poco && m === C.mesDe(C.hoy());
   const claseMonto = (m) => (!m ? 'vacio' : m.hecho ? 'hecho' : m.base_mes ? 'proyectado' : '');
 
   function editarMonto(item, m) {
@@ -578,6 +581,8 @@
     const hijos = S.montos.filter((x) => x.item_id === item.id && x.base_mes === m);
     const monto = inMonto(actual && actual.monto);
     const proyecta = inTilde(hijos.length > 0), pisar = inTilde(false), hecho = inTilde(actual && actual.hecho);
+    const parcial = !!actual && vaDeAPoco(item, m);
+    const gasto = inMonto(null), resto = inMonto(actual && cuenta(item, actual));
     const nota = h('p', { class: 'chico suave' });
     const proximos = Array.from({ length: MESES }, (_, i) => C.masMeses(m, i + 1));
     const manuales = proximos.filter((x) => { const r = montoDe(item.id, x); return r && !r.base_mes; });
@@ -591,10 +596,20 @@
     };
     [monto, proyecta].forEach((x) => x.addEventListener('input', refrescar));
     refrescar();
+    // Lo que queda sigue a lo que se escribe en los otros dos campos.
+    const recalcular = () => {
+      const n = C.leerNumero(monto.value), g = C.leerNumero(gasto.value) || 0;
+      if (n != null && !Number.isNaN(n)) resto.value = editable(Math.max(0, C.r2(n - (actual.gastado || 0) - g)));
+    };
+    if (parcial) {
+      [monto, gasto].forEach((x) => x.addEventListener('input', recalcular));
+      resto.addEventListener('input', () => { gasto.value = ''; });
+    }
     const borrarProyeccion = () => ok(db.from('fin_montos').delete().eq('item_id', item.id).eq('base_mes', m));
 
     dialogo(`${item.nombre}, ${mesLargo(m)}`, [
-      campo('Monto', monto),
+      parcial && [campo('Gasté ahora', gasto), campo('Queda por gastar este mes', resto)],
+      campo(parcial ? 'Monto de todo el mes' : 'Monto', monto),
       tilde(`Proyectar por inflación (IPC) los próximos ${MESES} meses`, proyecta),
       filaPisar, nota,
       m <= C.mesDe(C.hoy()) && tilde(item.tipo === 'ingreso' ? 'Ya lo cobré' : 'Ya lo pagué', hecho),
@@ -602,15 +617,22 @@
       guardar: () => {
         const n = leer(monto);
         if (n == null) throw new Error('Falta el monto.');
+        let gastado = (actual && actual.gastado) || 0;
+        if (parcial) {
+          leer(gasto, { min: 0 }); // avisa si no es un número; ya está restado en lo que queda
+          const q = leer(resto, { vacio: 0, min: 0 });
+          if (q > n) throw new Error('Lo que queda no puede ser más que el monto de todo el mes.');
+          gastado = C.r2(n - q);
+        }
         const igual = actual && actual.monto === n;
         // Un proyectado que solo se marca como pagado sigue siendo proyectado.
         const base = igual && !proyecta.checked ? actual.base_mes : null;
-        const filas = [{ item_id: item.id, mes: m, monto: n, base_mes: base, hecho: hecho.checked }];
+        const filas = [{ item_id: item.id, mes: m, monto: n, base_mes: base, hecho: hecho.checked, gastado }];
         if (proyecta.checked) {
           const destinos = new Set(proximos.filter((x) => pisar.checked || !manuales.includes(x)));
           hijos.forEach((x) => destinos.add(x.mes));
           destinos.forEach((x) => filas.push({
-            item_id: item.id, mes: x, base_mes: m, hecho: false,
+            item_id: item.id, mes: x, base_mes: m, hecho: false, gastado: (montoDe(item.id, x) || {}).gastado || 0,
             monto: C.proyectar(n, S.config.ipc_mensual, C.difMeses(m, x)),
           }));
         }
@@ -633,13 +655,18 @@
   function editarItem(item) {
     const nombre = inTexto(item && item.nombre);
     const tipo = inOpciones([['gasto', 'Gasto'], ['ingreso', 'Ingreso']], item ? item.tipo : 'gasto');
-    const color = inColor(item ? item.color : 'gris');
+    const color = inColor(item ? item.color : 'gris'), poco = inTilde(item && item.de_a_poco);
+    const filaPoco = tilde('Lo voy pagando de a poco durante el mes', poco);
+    const verPoco = () => { filaPoco.hidden = tipo.value !== 'gasto'; };
+    tipo.addEventListener('change', verPoco);
+    verPoco();
     dialogo(item ? 'Editar ' + item.nombre : 'Agregar ítem', [
       campo('Nombre', nombre), h('div', { class: 'mitades' }, campo('Tipo', tipo), campo('Color', color)),
+      filaPoco,
       item && botonesOrden('fin_items', item, S.items.filter((x) => x.tipo === item.tipo)),
     ], {
       guardar: () => {
-        const fila = { nombre: leerNombre(nombre), tipo: tipo.value, color: color.value };
+        const fila = { nombre: leerNombre(nombre), tipo: tipo.value, color: color.value, de_a_poco: tipo.value === 'gasto' && poco.checked };
         return guardar(() => ok(item ? db.from('fin_items').update(fila).eq('id', item.id)
           : db.from('fin_items').insert({ ...fila, orden: proximoOrden(S.items) })));
       },
@@ -687,12 +714,13 @@
   }
 
   const botonMonto = (item, m, extra) => {
-    const x = montoDe(item.id, m);
+    const x = montoDe(item.id, m), n = x && cuenta(item, x);
+    const total = x && vaDeAPoco(item, m) ? ` de ${num(x.monto)}` : '';
     return h('button', {
-      ...extra,
-      type: 'button', class: 'valor ' + claseMonto(x), 'aria-label': `${item.nombre}, ${mesLargo(m)}: ${x ? num(x.monto) : 'sin monto'}`,
+      ...extra, ...(total && { title: `Quedan ${num(n)}${total}` }),
+      type: 'button', class: 'valor ' + claseMonto(x), 'aria-label': `${item.nombre}, ${mesLargo(m)}: ${x ? num(n) + total : 'sin monto'}`,
       onclick: () => { if (!extra || punteroTactil) editarMonto(item, m); },
-    }, x ? num(x.monto) : '–');
+    }, x ? num(n) : '–');
   };
 
   function vistaGastos() {
@@ -708,7 +736,8 @@
     if (modo === 'mes') {
       const f = C.flujo(S, [mes], C.hoy())[mes];
       const fila = (i) => h('div', { class: 'fila' }, punto(i.color),
-        h('button', { type: 'button', class: 'nombre', onclick: () => editarItem(i) }, i.nombre), botonMonto(i, mes));
+        h('button', { type: 'button', class: 'nombre', onclick: () => editarItem(i) }, i.nombre,
+          vaDeAPoco(i, mes) && montoDe(i.id, mes) && h('span', { class: 'chico suave' }, ` quedan de ${num(montoDe(i.id, mes).monto)}`)), botonMonto(i, mes));
       return [cabeza, h('section', { class: 'columnas' },
         h('div', { class: 'panel' }, h('h2', {}, 'Gastos'),
           h('div', { class: 'fila' }, punto('gris'),
@@ -732,7 +761,7 @@
     const items = [...gastos, ...ingresos];
     const celdas = items.map((i, f) => ms.map((m, c) => botonMonto(i, m, { 'data-f': f, 'data-c': c })));
     const filaMontos = (i) => filaTabla(i, ms, (m) => celdas[items.indexOf(i)][ms.indexOf(m)], () => editarItem(i));
-    const detalle = h('button', { type: 'button', class: 'boton', onclick: () => { const r = rango(); if (r) editarMonto(planilla.items[r.foco.f], planilla.ms[r.foco.c]); } }, 'Proyectar o marcar pagado');
+    const detalle = h('button', { type: 'button', class: 'boton', onclick: () => { const r = rango(); if (r) editarMonto(planilla.items[r.foco.f], planilla.ms[r.foco.c]); } }, 'Anotar gasto, proyectar o marcar pagado');
     const atras = h('button', { type: 'button', class: 'boton', onclick: deshacer }, 'Deshacer');
     planilla = { items, ms, celdas, detalle, deshacer: atras };
     return [cabeza, h('div', { class: 'ayuda-planilla' }, detalle, atras,
