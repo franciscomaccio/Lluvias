@@ -90,6 +90,8 @@
   }
 
   // ---------- datos ----------
+  // Un monto que no dice ser en dólares es en pesos: borra el de dólares que hubiera.
+  const completos = (filas) => filas.map((f) => ({ monto_usd: null, ...f }));
   const TABLAS = {
     cuentas: ['fin_cuentas', 'id'], items: ['fin_items', 'id'], montos: ['fin_montos', 'item_id,mes'],
     tarjetas: ['fin_tarjetas', 'id'], consumos: ['fin_consumos', 'id'], consumoMontos: ['fin_consumo_montos', 'consumo_id,mes'],
@@ -496,7 +498,7 @@
     const porMes = new Map();
     borrar.forEach((x) => porMes.set(x.mes, [...(porMes.get(x.mes) || []), x.item_id]));
     cola = cola.then(async () => {
-      if (filas.length) await ok(db.from('fin_montos').upsert(filas));
+      if (filas.length) await ok(db.from('fin_montos').upsert(completos(filas)));
       for (const [m, ids] of porMes) await ok(db.from('fin_montos').delete().eq('mes', m).in('item_id', ids));
     }).catch((e) => { console.error(e); fallo = true; });
     cola.then(async () => {
@@ -811,7 +813,7 @@
           }));
         }
         return guardar(async () => {
-          await ok(db.from('fin_montos').upsert(filas));
+          await ok(db.from('fin_montos').upsert(completos(filas)));
           if (!proyecta.checked && hijos.length) await borrarProyeccion();
         }, proyecta.checked ? 'Guardado y proyectado' : 'Guardado');
       },
@@ -859,7 +861,7 @@
     }).filter(Boolean);
     return guardar(async () => {
       await ok(db.from('fin_config').update({ ipc_mensual: ipc }).eq('id', true));
-      if (filas.length) await ok(db.from('fin_montos').upsert(filas));
+      if (filas.length) await ok(db.from('fin_montos').upsert(completos(filas)));
     }, 'Proyecciones actualizadas');
   }
   function editarIpc() {
@@ -1579,7 +1581,7 @@
     const hasta = S.config.proyectado_hasta, nuevo = C.masMeses(C.mesDe(C.hoy()), MESES - 1);
     if (!hasta || hasta >= nuevo) return;
     const filas = C.extender(S.montos, S.config.ipc_mensual, hasta, nuevo);
-    if (filas.length) await ok(db.from('fin_montos').upsert(filas, { ignoreDuplicates: true }));
+    if (filas.length) await ok(db.from('fin_montos').upsert(completos(filas), { ignoreDuplicates: true }));
     await ok(db.from('fin_config').update({ proyectado_hasta: nuevo }).eq('id', true));
     await cargar();
   }

@@ -309,6 +309,17 @@
     return filas;
   }
 
+  // ---------- ingresos en dólares ----------
+  // Se pasan a pesos con la cotización más cara del BNA (la de venta), no con la de compra.
+  const cotizIngreso = (config) => Math.max(config.cotiz_usd || 0, config.cotiz_usd_compra || 0);
+  // Los que hay que actualizar por la cotización: ni cobrados ni de meses cerrados.
+  function montosEnDolares(S, actual) {
+    const cotiz = cotizIngreso(S.config);
+    if (!cotiz) return [];
+    return S.montos.filter((m) => m.monto_usd != null && !m.hecho && m.mes >= actual)
+      .map((m) => ({ ...m, monto: r2(m.monto_usd * cotiz) })).filter((m) => m.monto !== S.montos.find((x) => x.item_id === m.item_id && x.mes === m.mes).monto);
+  }
+
   // ---------- gastos por día trabajado ----------
   const porDiaDe = (S, itemId) => S.porDia.find((p) => p.item_id === itemId);
   // Valor de la hora en un mes: el último puesto a mano, más el IPC de cada mes que pasó. Para
@@ -369,6 +380,6 @@
   const leerFeriados = (xs) => xs.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.fecha) && x.tipo !== 'trasladable' && !feriados(Number(x.fecha.slice(0, 4))).has(x.fecha))
     .map((x) => ({ fecha: x.fecha, nombre: String(x.nombre || '').slice(0, 80) }));
 
-  const api = { porDiaDe, valorHora, porDia, montosPorDia, leerIpc, leerFeriados, hoy, mesDe, masMeses, difMeses, finDeMes, dias, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, metaAhorro, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
+  const api = { cotizIngreso, montosEnDolares, porDiaDe, valorHora, porDia, montosPorDia, leerIpc, leerFeriados, hoy, mesDe, masMeses, difMeses, finDeMes, dias, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, metaAhorro, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
   if (typeof module !== 'undefined') module.exports = api; else raiz.Calc = api;
 })(typeof window === 'undefined' ? globalThis : window);

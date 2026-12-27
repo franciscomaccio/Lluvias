@@ -137,6 +137,8 @@
   }
 
   // ---------- datos ----------
+  // Un monto que no dice ser en dólares es en pesos: borra el de dólares que hubiera.
+  const completos = (filas) => filas.map((f) => ({ monto_usd: null, ...f }));
   const TABLAS = {
     cuentas: ['fin_cuentas', 'id'], items: ['fin_items', 'id'], montos: ['fin_montos', 'item_id,mes'],
     tarjetas: ['fin_tarjetas', 'id'], consumos: ['fin_consumos', 'id'], consumoMontos: ['fin_consumo_montos', 'consumo_id,mes'],
@@ -161,16 +163,17 @@
   async function cargar() {
     let v;
     do { await cola; v = version; await leerTodo(() => v === version); } while (v !== version);
-    await ajustarPorDia();
+    await ajustarMontos();
   }
-  // Los gastos por día se vuelven a calcular en cada lectura, desde el mes en curso. Los meses
+  // Los gastos por día y los ingresos en dólares se vuelven a calcular en cada lectura, desde el mes en curso. Los meses
   // cerrados quedan como estaban.
-  async function ajustarPorDia() {
-    const actual = C.mesDe(C.hoy()), filas = C.montosPorDia(S, Array.from({ length: MESES }, (_, i) => C.masMeses(actual, i)));
+  async function ajustarMontos() {
+    const actual = C.mesDe(C.hoy());
+    const filas = [...C.montosPorDia(S, Array.from({ length: MESES }, (_, i) => C.masMeses(actual, i))), ...C.montosEnDolares(S, actual)];
     if (!filas.length) return;
     const claves = new Set(filas.map((x) => x.item_id + x.mes));
     S.montos = [...S.montos.filter((m) => !claves.has(m.item_id + m.mes)), ...filas];
-    try { await ok(db.from('fin_montos').upsert(filas)); } catch (e) { console.error(e); } // se reintenta en la próxima lectura
+    try { await ok(db.from('fin_montos').upsert(completos(filas))); } catch (e) { console.error(e); } // se reintenta en la próxima lectura
   }
   async function leerTodo(vale) {
     const claves = Object.keys(TABLAS);
@@ -560,7 +563,7 @@
     const porMes = new Map();
     borrar.forEach((x) => porMes.set(x.mes, [...(porMes.get(x.mes) || []), x.item_id]));
     cola = cola.then(async () => {
-      if (filas.length) await ok(db.from('fin_montos').upsert(filas));
+      if (filas.length) await ok(db.from('fin_montos').upsert(completos(filas)));
       for (const [m, ids] of porMes) await ok(db.from('fin_montos').delete().eq('mes', m).in('item_id', ids));
     }).catch((e) => { console.error(e); fallo = true; });
     cola.then(async () => {
@@ -614,7 +617,7 @@
     const r = rango();
     if (!r) return;
     const { f, c } = r.foco, p = celda(f, c), boton = planilla.celdas[f][c], x = montoDe(p.id, p.mes);
-    if (C.porDiaDe(S, p.id)) { editarMonto(planilla.items[f], p.mes); return; }
+    if (C.porDiaDe(S, p.id) || (x && x.monto_usd != null)) { editarMonto(planilla.items[f], p.mes); return; }
     sel = { ancla: p, foco: p };
     marcarSeleccion(false);
     const i = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', class: 'celda-editor', 'aria-label': `${planilla.items[f].nombre}, ${mesLargo(p.mes)}` });
@@ -905,7 +908,7 @@
           if (cambiaHora) await ok(db.from('fin_por_dia_valores').upsert(ancla));
           if (poner.length) await ok(db.from('fin_por_dia_pagos').upsert(poner));
           for (const [fecha, clase] of sacar) if (habia.has(fecha + clase)) await ok(db.from('fin_por_dia_pagos').delete().eq('item_id', item.id).eq('fecha', fecha).eq('clase', clase));
-          if (cerrado.length) await ok(db.from('fin_montos').upsert(cerrado));
+          if (cerrado.length) await ok(db.from('fin_montos').upsert(completos(cerrado)));
           if (registrado) await ok(db.from('fin_gastos').update({ previsto: cerrado[0].monto, gastado: cerrado[0].gastado }).eq('mes', m).eq('clave', 'i' + item.id));
         }, 'Guardado');
       },
@@ -956,7 +959,12 @@
     if (C.porDiaDe(S, item.id)) { editarPorDia(item, m); return; }
     const actual = montoDe(item.id, m);
     const hijos = S.montos.filter((x) => x.item_id === item.id && x.base_mes === m);
-    const monto = inMonto(actual && actual.monto);
+    const enUsd = !!actual && actual.monto_usd != null, cotiz = C.cotizIngreso(S.config);
+    const monto = inMonto(actual && (enUsd ? actual.monto_usd : actual.monto));
+    const moneda = item.tipo === 'ingreso' && inOpciones([['ars', 'Pesos'], ['usd', 'Dólares']], enUsd ? 'usd' : 'ars');
+    const esUsd = () => !!moneda && moneda.value === 'usd';
+    // Lo ya cobrado queda en los pesos de ese momento.
+    const fijo = (n) => enUsd && n === actual.monto_usd && (actual.hecho || m < C.mesDe(C.hoy()));
     const proyecta = inTilde(hijos.length > 0), pisar = inTilde(false), hecho = inTilde(actual && actual.hecho);
     const parcial = !!actual && vaDeAPoco(item, m);
     const gasto = inMonto(null), resto = inMonto(actual && cuenta(item, actual));
@@ -964,14 +972,21 @@
     const proximos = Array.from({ length: MESES }, (_, i) => C.masMeses(m, i + 1));
     const manuales = proximos.filter((x) => { const r = montoDe(item.id, x); return r && !r.base_mes; });
     const filaPisar = tilde(`Reemplazar también ${manuales.length === 1 ? 'el mes cargado' : 'los ' + manuales.length + ' meses cargados'} a mano`, pisar);
+    const filaProyecta = tilde(`Proyectar por inflación (IPC) los próximos ${MESES} meses`, proyecta);
     const refrescar = () => {
-      filaPisar.hidden = !proyecta.checked || !manuales.length;
+      filaProyecta.hidden = esUsd();
+      filaPisar.hidden = esUsd() || !proyecta.checked || !manuales.length;
       const n = C.leerNumero(monto.value);
+      if (esUsd()) {
+        nota.textContent = fijo(n) ? `Quedó en ${pesos(actual.monto)}, con el dólar de ese momento.`
+          : `${n ? `Son ${pesos(n * cotiz)}, a` : 'Se pasa a pesos a'} ${pesos2(cotiz)} por dólar (BNA venta). Se actualiza con la cotización hasta que lo marques como cobrado.`;
+        return;
+      }
       nota.textContent = proyecta.checked && n
         ? `${nfEdit.format(S.config.ipc_mensual)} % por mes: llega a ${pesos(C.proyectar(n, S.config.ipc_mensual, MESES))} en ${mesLargo(proximos[MESES - 1])}.`
         : actual && actual.base_mes ? `Proyectado desde ${mesLargo(actual.base_mes)}. Si lo cambiás, queda fijo.` : '';
     };
-    [monto, proyecta].forEach((x) => x.addEventListener('input', refrescar));
+    [monto, proyecta, moneda].filter(Boolean).forEach((x) => x.addEventListener('input', refrescar));
     refrescar();
     // Lo que queda sigue a lo que se escribe en los otros dos campos.
     const recalcular = () => {
@@ -986,14 +1001,17 @@
 
     dialogo(`${item.nombre}, ${mesLargo(m)}`, [
       parcial && [campo('Gasté ahora', gasto), campo('Queda por gastar este mes', resto)],
-      campo(parcial ? 'Monto de todo el mes' : 'Monto', monto),
-      tilde(`Proyectar por inflación (IPC) los próximos ${MESES} meses`, proyecta),
+      moneda ? h('div', { class: 'mitades' }, campo('Monto', monto), campo('Moneda', moneda)) : campo(parcial ? 'Monto de todo el mes' : 'Monto', monto),
+      filaProyecta,
       filaPisar, nota,
       m <= C.mesDe(C.hoy()) && tilde(item.tipo === 'ingreso' ? 'Ya lo cobré' : 'Ya lo pagué', hecho),
     ], {
       guardar: () => {
-        const n = leer(monto);
-        if (n == null) throw new Error('Falta el monto.');
+        const escrito = leer(monto), dolares = esUsd() ? escrito : null;
+        if (escrito == null) throw new Error('Falta el monto.');
+        if (dolares != null && !cotiz) throw new Error('Falta la cotización del dólar. Cargala en Dólares.');
+        const n = dolares == null ? escrito : fijo(dolares) ? actual.monto : C.r2(dolares * cotiz);
+        if (dolares != null) proyecta.checked = false;
         let gastado = (actual && actual.gastado) || 0;
         if (parcial) {
           const g = leer(gasto, { min: 0 });
@@ -1003,8 +1021,8 @@
         }
         const igual = actual && actual.monto === n;
         // Un proyectado que solo se marca como pagado sigue siendo proyectado.
-        const base = igual && !proyecta.checked ? actual.base_mes : null;
-        const filas = [{ item_id: item.id, mes: m, monto: n, base_mes: base, hecho: hecho.checked, gastado }];
+        const base = igual && !proyecta.checked && dolares == null ? actual.base_mes : null;
+        const filas = [{ item_id: item.id, mes: m, monto: n, monto_usd: dolares, base_mes: base, hecho: hecho.checked, gastado }];
         if (proyecta.checked) {
           const destinos = new Set(proximos.filter((x) => pisar.checked || !manuales.includes(x)));
           hijos.forEach((x) => destinos.add(x.mes));
@@ -1014,7 +1032,7 @@
           }));
         }
         return guardar(async () => {
-          await ok(db.from('fin_montos').upsert(filas));
+          await ok(db.from('fin_montos').upsert(completos(filas)));
           if (!proyecta.checked && hijos.length) await borrarProyeccion();
         }, proyecta.checked ? 'Guardado y proyectado' : 'Guardado');
       },
@@ -1065,7 +1083,7 @@
     }).filter(Boolean);
     return guardar(async () => {
       await ok(db.from('fin_config').update({ ipc_mensual: ipc }).eq('id', true));
-      if (filas.length) await ok(db.from('fin_montos').upsert(filas));
+      if (filas.length) await ok(db.from('fin_montos').upsert(completos(filas)));
     }, 'Proyecciones actualizadas');
   }
   function editarIpc() {
@@ -1099,7 +1117,7 @@
     const x = montoDe(item.id, m), n = x && cuenta(item, x);
     const total = x && vaDeAPoco(item, m) ? ` de ${num(x.monto)}` : '';
     return h('button', {
-      ...extra, ...(total && { title: `Quedan ${num(n)}${total}` }),
+      ...extra, ...(total && { title: `Quedan ${num(n)}${total}` }), ...(x && x.monto_usd != null && { title: usd(x.monto_usd) }),
       type: 'button', class: 'valor ' + claseMonto(x), 'aria-label': `${item.nombre}, ${mesLargo(m)}: ${x ? num(n) + total : 'sin monto'}`,
       onclick: () => { if (!extra || punteroTactil) editarMonto(item, m); },
     }, x ? num(n) : '–');
@@ -1132,7 +1150,7 @@
         const accion = i.tipo === 'ingreso' ? 'cobrado' : 'pagado';
         const listo = x && x.monto && poco && C.porDiaDe(S, i.id) && x.gastado >= x.monto;
         const marcar = x && C.porDiaDe(S, i.id) ? () => editarMonto(i, mes) : x && x.monto ? () => { if (anotar([{ ...x, hecho: !x.hecho }], [])) avisar(x.hecho ? 'Desmarcado' : `Marcado como ${accion}`); } : null;
-        const nota = poco && !x.hecho ? (pasado > 0 ? `Te pasaste por ${num(pasado)}` : `Quedan ${num(cuenta(i, x))}`) : vence(i);
+        const nota = poco && !x.hecho ? (pasado > 0 ? `Te pasaste por ${num(pasado)}` : `Quedan ${num(cuenta(i, x))}`) : x && x.monto_usd != null ? usd(x.monto_usd) : vence(i);
         return h('div', { class: 'fila' }, marca(i, x && (x.hecho || listo), accion, marcar),
           h('button', { type: 'button', class: 'nombre', onclick: () => editarItem(i) }, i.nombre, nota && h('small', {}, nota)),
           h('button', { type: 'button', class: 'valor ' + claseMonto(x), 'aria-label': `${i.nombre}, ${mesLargo(mes)}: ${x ? num(x.monto) : 'sin monto'}`, onclick: () => editarMonto(i, mes) }, x ? num(x.monto) : '–'),
@@ -1893,7 +1911,7 @@
     const hasta = S.config.proyectado_hasta, nuevo = C.masMeses(C.mesDe(C.hoy()), MESES - 1);
     if (!hasta || hasta >= nuevo) return;
     const filas = C.extender(S.montos, S.config.ipc_mensual, hasta, nuevo);
-    if (filas.length) await ok(db.from('fin_montos').upsert(filas, { ignoreDuplicates: true }));
+    if (filas.length) await ok(db.from('fin_montos').upsert(completos(filas), { ignoreDuplicates: true }));
     await ok(db.from('fin_config').update({ proyectado_hasta: nuevo }).eq('id', true));
     await cargar();
   }
