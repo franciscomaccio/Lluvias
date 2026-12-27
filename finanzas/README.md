@@ -69,7 +69,7 @@ de Chaparrón, solo en la suya.
   En la planilla, vaciar un gasto del mes en curso lo marca como pagado.
 - **Tarjetas**: suma de consumos más el costo de firma de cada tarjeta (1,5 % por defecto).
 - **Consumos sin monto**: no se muestran en los meses que no tienen monto, salvo
-  "...en 1 pago", que está siempre. Siguen guardados
+  "...en 1 pago", que está siempre y al final. Siguen guardados
   y se vuelven a traer desde "Agregar consumo".
 - **Rendimiento esperado**: por cada cuenta que rinde, saldo × TNA / 365 × lo que falta del
   mes. Cuenta días corridos desde lo último acreditado. En un día no
