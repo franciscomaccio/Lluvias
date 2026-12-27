@@ -1042,9 +1042,11 @@
   // ---------- tarjetas ----------
   const consumoEn = (id, m) => S.consumoMontos.find((x) => x.consumo_id === id && x.mes === m);
   // Solo se muestran los consumos con monto en el mes, o en alguno de los meses de la planilla.
-  // "...en 1 pago" junta los gastos sueltos de cada tarjeta, así que está siempre.
+  // "...en 1 pago" junta los gastos sueltos de cada tarjeta, así que está siempre, y al final.
+  const enUnPago = (c) => /en (1|un) pago$/i.test(c.nombre.trim());
+  const ordenConsumos = (a, b) => enUnPago(a) - enUnPago(b) || porOrden(a, b);
   const consumoVisible = (c) => {
-    if (/en 1 pago$/i.test(c.nombre.trim())) return true;
+    if (enUnPago(c)) return true;
     const ms = modo === 'mes' ? [mes] : mesesPlanilla();
     return S.consumoMontos.some((x) => x.consumo_id === c.id && x.monto && ms.includes(x.mes));
   };
@@ -1124,7 +1126,7 @@
     dialogo('Editar ' + consumo.nombre, [
       campo('Nombre', nombre),
       !(enActual && enActual.monto) && h('button', { type: 'button', class: 'boton', onclick: () => { D.close(); agregarConsumo(tarjeta, consumo, actual); } }, 'Copiar a ' + mesLargo(actual).toLowerCase()),
-      botonesOrden('fin_consumos', consumo, S.consumos.filter((x) => x.tarjeta_id === consumo.tarjeta_id), consumoVisible),
+      !enUnPago(consumo) && botonesOrden('fin_consumos', consumo, S.consumos.filter((x) => x.tarjeta_id === consumo.tarjeta_id && !enUnPago(x)), consumoVisible),
     ], {
       guardar: () => {
         const nom = leerNombre(nombre);
@@ -1257,7 +1259,7 @@
   function vistaTarjetas() {
     const actual = C.mesDe(C.hoy());
     const tarjetas = [...S.tarjetas].sort(porOrden);
-    const consumos = (t) => S.consumos.filter((c) => c.tarjeta_id === t.id && consumoVisible(c)).sort(porOrden);
+    const consumos = (t) => S.consumos.filter((c) => c.tarjeta_id === t.id && consumoVisible(c)).sort(ordenConsumos);
     const boton = (c, m) => {
       const x = consumoEn(c.id, m);
       return h('button', {
