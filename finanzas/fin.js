@@ -918,15 +918,6 @@
     return [
       h('section', { class: 'cabeza' }, totalGrande('resumen', 'Ahorro total', usd(hoy.total), `${usd(hoy.liquido)} líquidos y ${usd(hoy.invertido)} invertidos`),
         h('button', { type: 'button', class: 'boton principal', onclick: () => editarAhorro(null, hoy.mes) }, 'Registrar movimiento')),
-      ms.length > 1 && graficoLineas({
-        titulo: 'Progreso, en dólares', ms, series, formato: usd, oculto, etiqueta: 'Ahorro en dólares por mes y su proyección.',
-        controles: ritmo != null && h('div', { class: 'modo', role: 'group', 'aria-label': 'Plazo de la proyección' }, PLAZOS.map(([n, t]) => h('button', {
-          type: 'button', 'aria-pressed': String(horizonte === n), onclick: () => { horizonte = n; pintar(); } }, t))),
-      }),
-      ritmo != null && h('section', { class: 'panel angosto' }, h('h2', {}, 'Si seguís a este ritmo'),
-        h('div', { class: 'renglones' }, PLAZOS.map(([n, t]) => [h('span', {}, `En ${t}, ${mesLargo(C.masMeses(hoy.mes, n))}`), h('span', { class: 'fuerte' }, tapar(usd(hoy.total + ritmo * n)))])),
-        h('br'),
-        h('p', { class: 'chico suave' }, `Usa el promedio de los últimos ${meses === 1 ? 'mes cerrado' : meses + ' meses cerrados'}: ${tapar(usd(ritmo))} por mes, con el resultado de las inversiones incluido. Es una estimación${meses < 12 ? ' y con tan pocos meses puede cambiar mucho' : ''}.`)),
       h('div', { class: 'tabla-marco' }, h('table', { class: 'tabla-simple' },
         h('thead', {}, h('tr', {}, columnas.map((t) => h('th', { scope: 'col' }, t)))),
         h('tbody', {}, [...filas].reverse().map((f) => h('tr', {},
@@ -938,6 +929,15 @@
         h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Suma'), h('td'), h('td', {}, num(total((f) => f.compra))), h('td', {}, num(total((f) => f.uso))), h('td'), h('td'),
           h('td', {}, num(total((f) => f.inversion))), h('td'), h('td'), cambio(total((f) => f.resultado)), h('td'), h('td'), h('td'), h('td'))))),
       h('p', { class: 'chico suave' }, 'Resultado: lo que cambió lo invertido, menos los pesos que pusiste ese mes pasados a dólares. En cursiva, el líquido estimado con tus compras y usos, en los meses sin cierre. Tocá un mes para editarlo.'),
+      ms.length > 1 && graficoLineas({
+        titulo: 'Progreso, en dólares', ms, series, formato: usd, oculto, etiqueta: 'Ahorro en dólares por mes y su proyección.',
+        controles: ritmo != null && h('div', { class: 'modo', role: 'group', 'aria-label': 'Plazo de la proyección' }, PLAZOS.map(([n, t]) => h('button', {
+          type: 'button', 'aria-pressed': String(horizonte === n), onclick: () => { horizonte = n; pintar(); } }, t))),
+      }),
+      ritmo != null && h('section', { class: 'panel angosto' }, h('h2', {}, 'Si seguís a este ritmo'),
+        h('div', { class: 'renglones' }, PLAZOS.map(([n, t]) => [h('span', {}, `En ${t}, ${mesLargo(C.masMeses(hoy.mes, n))}`), h('span', { class: 'fuerte' }, tapar(usd(hoy.total + ritmo * n)))])),
+        h('br'),
+        h('p', { class: 'chico suave' }, `Usa el promedio de los últimos ${meses === 1 ? 'mes cerrado' : meses + ' meses cerrados'}: ${tapar(usd(ritmo))} por mes, con el resultado de las inversiones incluido. Es una estimación${meses < 12 ? ' y con tan pocos meses puede cambiar mucho' : ''}.`)),
     ];
   }
 
