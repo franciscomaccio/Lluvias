@@ -46,6 +46,10 @@ de Chaparrón, solo en la suya.
 - **Gastos de a poco** (tilde en cada ítem): en el mes en curso se ve y se suma lo que queda.
   Bajar el número es haber gastado, y no cambia el monto del mes ni su proyección; escribir
   más que ese monto sí lo cambia.
+- **Gastos del mes** (en Resumen, desde enero de 2027): lo marcado como pagado, lo ya gastado
+  de los gastos de a poco y los resúmenes de tarjeta pagados. El detalle se guarda en
+  `fin_gastos`; el de un mes cerrado no cambia con la planilla y se corrige desde Resumen.
+  En la planilla, vaciar un gasto del mes en curso lo marca como pagado.
 - **Tarjetas**: suma de consumos más el costo de firma de cada tarjeta (1,5 % por defecto).
 - **Consumos sin monto**: no se muestran en los meses que no tienen monto, salvo
   "...en 1 pago", que está siempre. Siguen guardados

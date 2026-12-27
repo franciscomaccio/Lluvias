@@ -124,6 +124,28 @@
   // solo en el mes en curso: los demás meses muestran el monto completo.
   const queda = (item, m, actual) => (item && item.de_a_poco && m.mes === actual ? Math.max(0, r2(m.monto - (m.gastado || 0))) : m.monto);
 
+  // Lo gastado en un mes: lo marcado como pagado, lo ya gastado de los que se pagan de a poco
+  // y los resúmenes de tarjeta pagados. Se registra desde enero de 2027.
+  const DESDE_GASTOS = '2027-01-01';
+  function gastosMes(S, mes) {
+    const tarjetas = [...S.tarjetas].sort((a, b) => a.orden - b.orden).map((t) => {
+      const r = tarjetaMes(S, t, mes), total = r2(r.total);
+      return { clave: 't' + t.id, nombre: t.nombre, color: t.color, previsto: total, gastado: r.paga ? total : 0, de_a_poco: false };
+    });
+    const items = S.items.filter((i) => i.tipo === 'gasto').sort((a, b) => a.orden - b.orden).map((i) => {
+      const m = S.montos.find((x) => x.item_id === i.id && x.mes === mes) || { monto: 0 };
+      const parte = i.de_a_poco ? m.gastado || 0 : 0;
+      return { clave: 'i' + i.id, nombre: i.nombre, color: i.color, previsto: m.monto, gastado: m.hecho ? Math.max(m.monto, parte) : parte, de_a_poco: !!i.de_a_poco };
+    });
+    return [...tarjetas, ...items].filter((f) => f.previsto || f.gastado).map((f, orden) => ({ mes, ...f, orden }));
+  }
+  // El mes en curso sale de la planilla; los cerrados, de lo que quedó guardado.
+  function gastosDe(S, mes, actual) {
+    if (mes < DESDE_GASTOS) return null;
+    const guardados = S.gastosMes.filter((g) => g.mes === mes).sort((a, b) => a.orden - b.orden);
+    return mes !== actual && guardados.length ? guardados : gastosMes(S, mes);
+  }
+
   // En el mes actual el disponible son los pesos de la primera pantalla, así que lo ya
   // pagado o cobrado no se cuenta. En los meses pasados se muestra todo, sin saldo.
   function flujo(S, meses, hoyF) {
@@ -175,11 +197,13 @@
       const liquido = !estimado ? real : previa && previa.liquido != null ? previa.liquido + compra - uso : null;
       const invertido = (enCurso ? t.invertido : c.invertido_usd) ?? null;
       const total = !estimado && invertido != null ? liquido + invertido : null;
+      const gastos = gastosDe(S, mes, actual);
       const dif = (a, b) => (a != null && b != null ? a - b : null);
       const cambioInvertido = previa ? dif(invertido, previa.invertido) : null;
       const inversionUsd = inversion === 0 ? 0 : cotizacion ? inversion / cotizacion : null;
       filas.push({
         mes, enCurso, compra, uso, inversion, inversionUsd, cotizacion, liquido, estimado, invertido, total,
+        gastado: gastos && suma(gastos.map((g) => g.gastado)),
         pesos: (enCurso ? t.pesos : c.pesos) ?? null, comentario: c.comentario || '',
         cambioLiquido: estimado ? compra - uso : previa && !previa.estimado ? dif(liquido, previa.liquido) : null,
         cambioInvertido, cambioTotal: previa ? dif(total, previa.total) : null,
@@ -218,7 +242,7 @@
       const gastado = (a && a.gastado) || 0;
       if (a && mes === actual && deAPoco.has(item_id) && (monto || 0) <= a.monto) {
         const nuevo = r2(a.monto - (monto || 0));
-        if (nuevo !== gastado) filas.push({ item_id, mes, monto: a.monto, base_mes: a.base_mes, hecho: a.hecho, gastado: nuevo });
+        if ((monto || 0) !== Math.max(0, r2(a.monto - gastado))) filas.push({ item_id, mes, monto: a.monto, base_mes: a.base_mes, hecho: a.hecho, gastado: nuevo });
         continue;
       }
       if (!cambia(x)) {
@@ -268,6 +292,6 @@
     return filas;
   }
 
-  const api = { hoy, mesDe, masMeses, difMeses, finDeMes, dias, habiles, feriados, leerNumero, proyectar, fima, rendimientoFima, valorCuenta, totales, tarjetaMes, flujo, resumen, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
+  const api = { hoy, mesDe, masMeses, difMeses, finDeMes, dias, habiles, feriados, leerNumero, proyectar, fima, rendimientoFima, valorCuenta, totales, tarjetaMes, flujo, resumen, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
   if (typeof module !== 'undefined') module.exports = api; else raiz.Calc = api;
 })(typeof window === 'undefined' ? globalThis : window);

@@ -96,7 +96,7 @@
     cuentas: ['fin_cuentas', 'id'], items: ['fin_items', 'id'], montos: ['fin_montos', 'item_id,mes'],
     tarjetas: ['fin_tarjetas', 'id'], consumos: ['fin_consumos', 'id'], consumoMontos: ['fin_consumo_montos', 'consumo_id,mes'],
     pagos: ['fin_tarjeta_pagos', 'tarjeta_id,mes'], fima: ['fin_fima', 'mes'], movs: ['fin_fima_movs', 'id'],
-    ahorros: ['fin_movimientos', 'id'], cierres: ['fin_cierres', 'mes'],
+    ahorros: ['fin_movimientos', 'id'], gastosMes: ['fin_gastos', 'mes,clave'], cierres: ['fin_cierres', 'mes'],
   };
   async function todo(tabla, orden) {
     const filas = [], N = 1000; // la API devuelve de a 1000
@@ -150,6 +150,7 @@
   // Guarda cómo está el mes en curso. Al empezar otro mes, lo último guardado queda como cierre.
   async function registrarCierre() {
     if (!S) return;
+    registrarGastos();
     const t = C.totales(S, C.hoy()), m = C.mesDe(C.hoy());
     const previo = S.cierres.find((c) => c.mes === m);
     const fila = { mes: m, pesos: C.r2(t.pesos), liquido_usd: C.r2(t.liquido), invertido_usd: C.r2(t.invertido),
@@ -161,10 +162,33 @@
       if (previo) Object.assign(previo, fila); else S.cierres.push({ comentario: '', ...fila });
     } catch (e) { console.error(e); }
   }
+  // Guarda el detalle de gastos del mes en curso, y el de un mes cerrado si no se había guardado.
+  let registro = Promise.resolve();
+  function registrarGastos() {
+    registro = registro.then(async () => {
+      if (!S) return;
+      const actual = C.mesDe(C.hoy()), subir = [], sobran = [];
+      for (let m = C.DESDE_GASTOS; m <= actual; m = C.masMeses(m, 1)) {
+        const previos = new Map(S.gastosMes.filter((g) => g.mes === m).map((g) => [g.clave, g]));
+        if (m < actual && previos.size) continue;
+        const filas = C.gastosMes(S, m);
+        subir.push(...filas.filter((f) => { const p = previos.get(f.clave); return !p || Object.keys(f).some((k) => p[k] !== f[k]); }));
+        const claves = new Set(filas.map((f) => f.clave));
+        if (m === actual) sobran.push(...[...previos.keys()].filter((k) => !claves.has(k)));
+      }
+      if (subir.length) await ok(db.from('fin_gastos').upsert(subir));
+      if (sobran.length) await ok(db.from('fin_gastos').delete().eq('mes', actual).in('clave', sobran));
+      if (!S) return;
+      const cambiada = new Set([...subir.map((f) => f.mes + f.clave), ...sobran.map((k) => actual + k)]);
+      S.gastosMes = [...S.gastosMes.filter((g) => !cambiada.has(g.mes + g.clave)), ...subir];
+    }).catch((e) => { console.error(e); });
+  }
   const proximoOrden = (xs) => Math.max(0, ...xs.map((x) => x.orden)) + 1;
 
   // ---------- diálogos ----------
   const D = $('dialogo');
+  let alCerrar = null; // para volver a la ventana anterior
+  D.addEventListener('close', () => { if (D.open || !alCerrar) return; const f = alCerrar; alCerrar = null; if (S) f(); });
   function dialogo(titulo, campos, { guardar: alGuardar, borrar, textoGuardar = 'Guardar' }) {
     const error = h('p', { class: 'error', role: 'alert' });
     const botones = [];
@@ -184,7 +208,7 @@
       });
       botones.push(b);
     }
-    botones.push(h('button', { type: 'button', class: 'boton', onclick: () => D.close() }, 'Cancelar'));
+    botones.push(h('button', { type: 'button', class: 'boton', onclick: () => D.close() }, alGuardar ? 'Cancelar' : 'Cerrar'));
     if (alGuardar) botones.push(h('button', { type: 'submit', class: 'boton principal' }, textoGuardar));
     const form = h('form', { onsubmit: (e) => { e.preventDefault(); if (alGuardar) correr(alGuardar); } },
       h('h2', {}, titulo), campos, error, h('div', { class: 'pie' }, botones));
@@ -417,7 +441,8 @@
       for (const [m, ids] of porMes) await ok(db.from('fin_montos').delete().eq('mes', m).in('item_id', ids));
     }).catch((e) => { console.error(e); fallo = true; });
     cola.then(async () => {
-      if (--pendientes || !fallo) return;
+      if (--pendientes) return;
+      if (!fallo) { registrarGastos(); return; }
       fallo = false;
       pila.length = 0;
       avisar('No se pudo guardar todo. Revisá la conexión y lo que quedó en la planilla.');
@@ -428,6 +453,19 @@
   function escribir(cambios) {
     const { filas, borrar } = C.cambiosPlanilla(S.montos, S.config.ipc_mensual, cambios, S.items, C.mesDe(C.hoy()));
     return anotar(filas, borrar);
+  }
+  // Vaciar un gasto del mes en curso es haberlo pagado: sale del saldo, queda registrado como
+  // gasto del mes y lo proyectado no cambia. Para borrar el monto está el clic derecho.
+  function vaciarCeldas(cambios) {
+    const actual = C.mesDe(C.hoy()), pagos = [], resto = [];
+    cambios.forEach((x) => {
+      const m = montoDe(x.item_id, x.mes), i = S.items.find((y) => y.id === x.item_id);
+      if (m && m.monto && x.mes === actual && i.tipo === 'gasto' && !i.de_a_poco) pagos.push({ ...m, hecho: true }); else resto.push(x);
+    });
+    const { filas, borrar } = C.cambiosPlanilla(S.montos, S.config.ipc_mensual, resto, S.items, actual);
+    if (anotar([...filas, ...pagos.filter((x) => !montoDe(x.item_id, x.mes).hecho)], borrar) && pagos.length) {
+      avisar('Marcado como pagado. Si querías borrar el monto, usá el clic derecho.');
+    }
   }
   // Guarda un cambio de la planilla y lo deja listo para deshacer.
   function anotar(filas, borrar) {
@@ -463,7 +501,11 @@
       editor = null;
       i.replaceWith(boton);
       if (df || dc) seleccionar(f + df, c + dc); else marcarSeleccion(insistir);
-      if (guardarlo && !mal) escribir([{ item_id: p.id, mes: p.mes, monto: n == null ? null : C.r2(n) }]);
+      if (guardarlo && !mal) {
+        if (n) escribir([{ item_id: p.id, mes: p.mes, monto: C.r2(n) }]);
+        else if (n == null || (x && x.monto && p.mes === C.mesDe(C.hoy()))) vaciarCeldas([{ item_id: p.id, mes: p.mes, monto: null }]);
+        else escribir([{ item_id: p.id, mes: p.mes, monto: 0 }]);
+      }
       if (pintarDespues) pintar();
       return true;
     };
@@ -480,11 +522,13 @@
     i.focus();
     if (texto == null) i.select();
   }
-  function vaciarSeleccion() {
+  function vaciarSeleccion(borrarlos) {
     const r = rango(), cambios = [];
     if (!r) return;
     for (let f = r.f1; f <= r.f2; f++) for (let c = r.c1; c <= r.c2; c++) { const p = celda(f, c); cambios.push({ item_id: p.id, mes: p.mes, monto: null }); }
-    escribir(cambios);
+    if (!borrarlos) { vaciarCeldas(cambios); return; }
+    const { filas, borrar } = C.cambiosPlanilla(S.montos, S.config.ipc_mensual, cambios);
+    anotar(filas, borrar);
   }
   function pegar(texto) {
     const r = rango();
@@ -548,7 +592,7 @@
       opcion(`Proyectar por IPC (${nfEdit.format(S.config.ipc_mensual)} %) a ${MESES} meses`, proyectarElegidas, bases.length > 0),
       bases.some((b) => hijosDe(b).length) && opcion('Quitar la proyección', quitarProyeccion),
       pagables.length > 0 && opcion(pagados ? 'Desmarcar como hecho' : 'Marcar como pagado o cobrado', () => anotar(pagables.map((b) => ({ ...b, hecho: !pagados })), [])),
-      opcion('Vaciar', vaciarSeleccion, bases.length > 0),
+      opcion('Borrar el monto', () => vaciarSeleccion(true), bases.length > 0),
       opcion(vaDeAPoco(item, foco.mes) ? 'Anotar un gasto…' : 'Más opciones…', () => editarMonto(item, foco.mes)));
     const afuera = (ev) => { if (!menu.contains(ev.target)) cerrarMenu(); };
     cerrarMenu = () => {
@@ -589,7 +633,7 @@
     return true;
   };
   document.addEventListener('copy', copiar);
-  document.addEventListener('cut', (e) => { if (copiar(e)) vaciarSeleccion(); });
+  document.addEventListener('cut', (e) => { if (copiar(e)) vaciarSeleccion(true); });
   document.addEventListener('paste', (e) => {
     if (!enPlanilla(document.activeElement) || !rango()) return;
     e.preventDefault();
@@ -690,10 +734,10 @@
         if (n == null) throw new Error('Falta el monto.');
         let gastado = (actual && actual.gastado) || 0;
         if (parcial) {
-          leer(gasto, { min: 0 }); // avisa si no es un número; ya está restado en lo que queda
+          const g = leer(gasto, { min: 0 });
           const q = leer(resto, { vacio: 0, min: 0 });
           if (q > n) throw new Error('Lo que queda no puede ser más que el monto de todo el mes.');
-          gastado = C.r2(n - q);
+          gastado = g ? C.r2(gastado + g) : q === Math.max(0, C.r2(n - gastado)) ? gastado : C.r2(n - q); // se puede gastar más que lo previsto
         }
         const igual = actual && actual.monto === n;
         // Un proyectado que solo se marca como pagado sigue siendo proyectado.
@@ -836,7 +880,7 @@
     const atras = h('button', { type: 'button', class: 'boton', onclick: deshacer }, 'Deshacer');
     planilla = { items, ms, celdas, detalle, deshacer: atras };
     return [cabeza, h('div', { class: 'ayuda-planilla' }, detalle, atras,
-      h('p', { class: 'chico suave' }, 'Hacé clic en una celda y escribí. Arrastrá para elegir varias; Ctrl+C copia, Ctrl+V pega y Supr vacía. Clic derecho: proyectar por IPC.')),
+      h('p', { class: 'chico suave' }, 'Hacé clic en una celda y escribí. Arrastrá para elegir varias; Ctrl+C copia, Ctrl+V pega y Supr vacía, o marca como pagado en el mes en curso. Clic derecho: proyectar por IPC.')),
     h('div', { class: 'tabla-marco planilla', onkeydown: teclaPlanilla, oncontextmenu: menuPlanilla, onpointerdown: punteroPlanilla,
       onmousedown: (e) => { if (posicionDe(e.target)) e.preventDefault(); }, ondblclick: (e) => { if (posicionDe(e.target) && !punteroTactil) editarCelda(); } }, h('table', {},
       h('thead', {}, h('tr', {}, h('th', {}, 'Ítem'), ms.map((m) => h('th', { scope: 'col', class: m === actual ? 'actual' : '' }, mesCorto(m))))),
@@ -1223,6 +1267,43 @@
     });
   }
 
+  // Detalle de lo gastado en un mes. Los meses cerrados se corrigen acá mismo.
+  function verGastos(m) {
+    const actual = C.mesDe(C.hoy()), cerrado = m < actual, filas = C.gastosDe(S, m, actual);
+    const suma = (k) => filas.reduce((a, f) => a + f[k], 0);
+    const sinMarcar = filas.filter((f) => !f.de_a_poco && !f.gastado);
+    const abrir = (f) => {
+      D.close();
+      const id = Number(f.clave.slice(1));
+      if (cerrado) corregirGasto(f);
+      else if (f.clave[0] === 't') pagarTarjeta(S.tarjetas.find((t) => t.id === id), m);
+      else editarMonto(S.items.find((i) => i.id === id), m);
+      alCerrar = () => verGastos(m);
+    };
+    dialogo('Gastos de ' + mesLargo(m).toLowerCase(), [
+      h('p', {}, h('strong', {}, pesos(suma('gastado'))), h('span', { class: 'suave' }, ` gastados de ${pesos(suma('previsto'))} previstos`)),
+      filas.length ? h('table', { class: 'detalle-gastos' },
+        h('thead', {}, h('tr', {}, ['Ítem', 'Gastado', 'Previsto'].map((t) => h('th', { scope: 'col' }, t)))),
+        h('tbody', {}, filas.map((f) => h('tr', {},
+          h('th', { scope: 'row' }, h('button', { type: 'button', onclick: () => abrir(f) }, punto(f.color), h('span', {}, f.nombre))),
+          h('td', {}, f.gastado ? num(f.gastado) : '–'), h('td', { class: 'suave' }, num(f.previsto)))))) : h('p', { class: 'suave' }, 'Sin gastos cargados.'),
+      sinMarcar.length > 0 && h('p', { class: 'chico suave' }, `${sinMarcar.length === 1 ? 'Hay un gasto sin marcar como pagado' : `Hay ${sinMarcar.length} gastos sin marcar como pagados`}, por ${pesos(sinMarcar.reduce((a, f) => a + f.previsto, 0))}. No ${sinMarcar.length === 1 ? 'está sumado' : 'están sumados'}. Tocá el nombre para ${cerrado ? 'corregirlo' : 'marcarlo'}.`),
+    ], {});
+  }
+  function pagarTarjeta(t, m) {
+    const paga = inTilde(C.tarjetaMes(S, t, m).paga);
+    dialogo(`${t.nombre}, ${mesLargo(m)}`, [h('p', {}, pesos(C.tarjetaMes(S, t, m).total)), tilde('Resumen pagado', paga)], { guardar: () => marcarPaga(t, m, paga.checked) });
+  }
+  function corregirGasto(f) {
+    const gastado = inMonto(f.gastado || f.previsto);
+    dialogo(`${f.nombre}, ${mesLargo(f.mes)}`, [campo('Gastado en el mes', gastado), h('p', { class: 'chico suave' }, `Previsto: ${pesos(f.previsto)}`)], {
+      guardar: () => {
+        const n = leer(gastado, { vacio: 0, min: 0 });
+        return guardar(() => ok(db.from('fin_gastos').upsert({ ...f, gastado: n })), 'Guardado');
+      },
+    });
+  }
+
   function vistaResumen() {
     const { filas, ritmo, meses } = C.resumen(S, C.hoy());
     const hoy = filas[filas.length - 1], oculto = ocultos.has('resumen');
@@ -1236,7 +1317,7 @@
     const cifra = (n, formato = num) => (n == null ? '–' : formato(n));
     const cambio = (n) => h('td', { class: n < -0.5 ? 'negativo' : '' }, n == null ? '–' : (n > 0.5 ? '+' : n < -0.5 ? '−' : '') + num(Math.abs(n)));
     const total = (de) => filas.reduce((a, f) => a + (de(f) || 0), 0);
-    const columnas = ['Mes', 'Pesos al cierre', 'Compré u$s', 'Usé u$s', 'Líquido u$s', 'Cambio', 'Invertí $', 'Invertido u$s', 'Cambio', 'Resultado u$s', 'Total u$s', 'Cambio', 'Dólar', 'Comentario'];
+    const columnas = ['Mes', 'Pesos al cierre', 'Gasté $', 'Compré u$s', 'Usé u$s', 'Líquido u$s', 'Cambio', 'Invertí $', 'Invertido u$s', 'Cambio', 'Resultado u$s', 'Total u$s', 'Cambio', 'Dólar', 'Comentario'];
     return [
       h('section', { class: 'cabeza' }, totalGrande('resumen', 'Ahorro total', usd(hoy.total), `${usd(hoy.liquido)} líquidos y ${usd(hoy.invertido)} invertidos`),
         h('button', { type: 'button', class: 'boton principal', onclick: () => editarAhorro(null, hoy.mes) }, 'Registrar movimiento')),
@@ -1244,13 +1325,15 @@
         h('thead', {}, h('tr', {}, columnas.map((t) => h('th', { scope: 'col' }, t)))),
         h('tbody', {}, [...filas].reverse().map((f) => h('tr', {},
           h('th', { scope: 'row' }, h('button', { type: 'button', onclick: () => editarCierre(f.mes) }, mesCorto(f.mes) + (f.enCurso ? ', en curso' : ''))),
-          h('td', {}, cifra(f.pesos)), h('td', {}, cifra(f.compra || null)), h('td', {}, cifra(f.uso || null)),
+          h('td', {}, cifra(f.pesos)),
+          h('td', {}, f.gastado == null ? '–' : h('button', { type: 'button', class: 'valor enlace', 'aria-label': `Gastos de ${mesLargo(f.mes)}: ${num(f.gastado)}. Ver detalle`, onclick: () => verGastos(f.mes) }, num(f.gastado))),
+          h('td', {}, cifra(f.compra || null)), h('td', {}, cifra(f.uso || null)),
           h('td', { class: f.estimado ? 'proyectado' : '' }, cifra(f.liquido)), cambio(f.cambioLiquido),
           h('td', {}, cifra(f.inversion || null)), h('td', {}, cifra(f.invertido)), cambio(f.cambioInvertido), cambio(f.resultado),
           h('td', { class: 'fuerte' }, cifra(f.total)), cambio(f.cambioTotal), h('td', {}, cifra(f.cotizacion)), h('td', { class: 'comentario' }, f.comentario))),
-        h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Suma'), h('td'), h('td', {}, num(total((f) => f.compra))), h('td', {}, num(total((f) => f.uso))), h('td'), h('td'),
+        h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Suma'), h('td'), h('td', {}, num(total((f) => f.gastado))), h('td', {}, num(total((f) => f.compra))), h('td', {}, num(total((f) => f.uso))), h('td'), h('td'),
           h('td', {}, num(total((f) => f.inversion))), h('td'), h('td'), cambio(total((f) => f.resultado)), h('td'), h('td'), h('td'), h('td'))))),
-      h('p', { class: 'chico suave' }, 'Resultado: lo que cambió lo invertido, menos los pesos que pusiste ese mes pasados a dólares. En cursiva, el líquido estimado con tus compras y usos, en los meses sin cierre. Tocá un mes para editarlo.'),
+      h('p', { class: 'chico suave' }, 'Resultado: lo que cambió lo invertido, menos los pesos que pusiste ese mes pasados a dólares. En cursiva, el líquido estimado con tus compras y usos, en los meses sin cierre. Tocá un mes para editarlo, o lo gastado para ver el detalle. Los gastos se registran desde enero de 2027.'),
       ms.length > 1 && graficoLineas({
         titulo: 'Progreso, en dólares', ms, series, formato: usd, oculto, etiqueta: 'Ahorro en dólares por mes y su proyección.',
         controles: ritmo != null && h('div', { class: 'modo', role: 'group', 'aria-label': 'Plazo de la proyección' }, PLAZOS.map(([n, t]) => h('button', {
@@ -1324,6 +1407,7 @@
 
   function mostrarIngreso(error) {
     cerrarMenu();
+    alCerrar = null;
     S = null;
     pila.length = 0;
     sel = editor = planilla = null;
