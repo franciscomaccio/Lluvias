@@ -95,7 +95,7 @@
   const TABLAS = {
     cuentas: ['fin_cuentas', 'id'], items: ['fin_items', 'id'], montos: ['fin_montos', 'item_id,mes'],
     tarjetas: ['fin_tarjetas', 'id'], consumos: ['fin_consumos', 'id'], consumoMontos: ['fin_consumo_montos', 'consumo_id,mes'],
-    pagos: ['fin_tarjeta_pagos', 'tarjeta_id,mes'], fima: ['fin_fima', 'mes'], movs: ['fin_fima_movs', 'id'],
+    pagos: ['fin_tarjeta_pagos', 'tarjeta_id,mes'],
     ahorros: ['fin_movimientos', 'id'], gastosMes: ['fin_gastos', 'mes,clave'], cierres: ['fin_cierres', 'mes'],
   };
   async function todo(tabla, orden) {
@@ -271,44 +271,101 @@
   }
   const cambiarCuenta = (c, cambio) => guardar(() => ok(db.from('fin_cuentas').update(cambio).eq('id', c.id)), 'Guardado');
 
+  // Fondos donde cada cuenta pone la plata, con el nombre que usa la Cámara de Fondos.
+  const FONDOS = [['Fima Premium - Clase A', 'FIMA Premium, de Galicia'], ['Mercado Fondo - Clase A', 'Mercado Fondo, de Mercado Pago'], ['Delta Pesos - Clase X', 'Delta Pesos, de Personal Pay']];
+  const TNA_ESTIMADA = 18;
+  const pctTna = (n) => nf2.format(n) + ' %';
   function editarCuenta(c, seccion) {
     const nombre = inTexto(c && c.nombre);
     const enPesos = seccion === 'pesos';
     const otros = c && c.suma_fima ? inMonto(c.monto) : null;
     const resta = inTilde(c && c.resta), teorico = inTilde(c ? c.en_teorico : true), sumaFima = inTilde(c && c.suma_fima);
+    const rinde = inOpciones([['', 'No rinde'], ...FONDOS.map(([f, t]) => [f, 'Tasa de ' + t]), ['mano', 'Tasa que escribo yo']], !c || c.tna == null ? '' : c.fondo || 'mano');
+    const tna = inMonto(c && c.tna != null ? c.tna : TNA_ESTIMADA), campoTna = campo('TNA, en %', tna);
+    const verTna = () => { campoTna.hidden = rinde.value !== 'mano'; };
+    rinde.addEventListener('change', verTna);
+    verTna();
     dialogo(c ? 'Editar ' + c.nombre : 'Agregar', [
       campo('Nombre', nombre),
-      otros && campo('Otros rendimientos, además de FIMA', otros),
+      otros && campo('Otros rendimientos, además de los calculados', otros),
       enPesos && tilde('Es una deuda: resta del total', resta),
       enPesos && tilde('Cuenta en el total teórico en dólares', teorico),
-      enPesos && tilde('Sumarle el rendimiento planificado de FIMA', sumaFima),
+      enPesos && !(c && c.suma_fima) && [campo('Rendimiento', rinde), campoTna],
+      enPesos && tilde('Sumarle el rendimiento esperado de las otras cuentas', sumaFima),
       c && botonesOrden('fin_cuentas', c, S.cuentas.filter((x) => x.seccion === seccion)),
     ], {
       guardar: () => {
         const fila = { nombre: leerNombre(nombre) };
-        if (enPesos) Object.assign(fila, { resta: resta.checked, en_teorico: teorico.checked, suma_fima: sumaFima.checked });
+        if (enPesos) Object.assign(fila, { resta: resta.checked, en_teorico: teorico.checked, suma_fima: sumaFima.checked,
+          tna: !rinde.value ? null : rinde.value === 'mano' ? leer(tna, { vacio: 0, min: 0 }) : (c && c.tna) ?? TNA_ESTIMADA,
+          fondo: rinde.value && rinde.value !== 'mano' ? rinde.value : null });
+        if (fila.tna > 1000) throw new Error('Esa tasa es demasiado alta.');
         if (otros) fila.monto = leer(otros, { vacio: 0 });
+        const cambiaFondo = fila.fondo && fila.fondo !== (c && c.fondo);
         return guardar(() => ok(c ? db.from('fin_cuentas').update(fila).eq('id', c.id)
-          : db.from('fin_cuentas').insert({ ...fila, seccion, orden: proximoOrden(S.cuentas.filter((x) => x.seccion === seccion)) })));
+          : db.from('fin_cuentas').insert({ ...fila, seccion, orden: proximoOrden(S.cuentas.filter((x) => x.seccion === seccion)) })))
+          .then((bien) => { if (bien && cambiaFondo) traerTasas(); return bien; });
       },
       borrar: c && { confirmar: 'Confirmar borrado', hacer: () => guardar(() => ok(db.from('fin_cuentas').delete().eq('id', c.id))) },
     });
   }
 
-  const irAFima = () => { mes = C.mesDe(C.hoy()); solapa = 'fima'; pintar(); window.scrollTo(0, 0); };
+  // La tasa de cada fondo sale del valor de cuotaparte que publica la Cámara de Fondos. Se
+  // consulta al entrar y queda guardada: si no responde, se usa la última.
+  let tasas = null; // null: consultando; false: falló; si no, la fecha del dato de cada fondo
+  async function traerTasas() {
+    if (!S || !S.cuentas.some((c) => c.fondo)) return;
+    try {
+      const traer = async (cual) => {
+        const r = await fetch('https://api.argentinadatos.com/v1/finanzas/fci/mercadoDinero/' + cual, { credentials: 'omit' });
+        if (!r.ok) throw new Error('tasas HTTP ' + r.status);
+        return r.json();
+      };
+      const [ultimos, previos] = await Promise.all([traer('ultimo'), traer('penultimo')]);
+      if (!S) return;
+      const leidas = new Map(FONDOS.map(([f]) => [f, C.tasaFondo(ultimos, previos, f, C.hoy())]).filter(([, t]) => t));
+      tasas = new Map([...leidas].map(([f, t]) => [f, t.fecha]));
+      const cambian = S.cuentas.filter((c) => c.fondo && leidas.has(c.fondo) && leidas.get(c.fondo).tna !== c.tna);
+      if (cambian.length) {
+        await guardar(async () => { for (const c of cambian) await ok(db.from('fin_cuentas').update({ tna: leidas.get(c.fondo).tna }).eq('id', c.id).eq('fondo', c.fondo)); });
+        return;
+      }
+    } catch (e) { console.error(e); tasas = false; }
+    pintar();
+  }
+  function verRendimientos(suma) {
+    const filas = C.rendimientos(S, C.hoy()), n = C.diasPorRendir(C.hoy(), S.config.dias_corridos);
+    const corridos = inTilde(S.config.dias_corridos, { onchange: async () => {
+      if (await guardar(() => ok(db.from('fin_config').update({ dias_corridos: corridos.checked }).eq('id', true)))) verRendimientos(suma);
+    } });
+    const abrir = (c) => { D.close(); editarCuenta(c, 'pesos'); alCerrar = () => verRendimientos(suma); };
+    const origen = (c) => (!c.fondo ? 'a mano' : tasas && tasas.has(c.fondo) ? 'dato del ' + dia(tasas.get(c.fondo)) : 'última guardada');
+    if (D.open) D.close();
+    dialogo('Rendimiento esperado', [
+      h('p', {}, h('strong', {}, pesos2(C.rendimientoEsperado(S, C.hoy()))), h('span', { class: 'suave' }, ` hasta fin de mes, por ${n} ${S.config.dias_corridos ? 'días' : n === 1 ? 'día hábil' : 'días hábiles'}`)),
+      h('table', { class: 'detalle-gastos' },
+        h('thead', {}, h('tr', {}, ['Cuenta', 'TNA', 'Rinde'].map((t) => h('th', { scope: 'col' }, t)))),
+        h('tbody', {}, filas.map((f) => h('tr', {},
+          h('th', { scope: 'row' }, h('button', { type: 'button', onclick: () => abrir(f.cuenta) }, h('span', {}, f.cuenta.nombre, h('br'), h('span', { class: 'chico suave' }, origen(f.cuenta))))),
+          h('td', {}, pctTna(f.cuenta.tna)), h('td', {}, pesos2(f.monto)))))),
+      tilde('Contar también lo que rinden sábados, domingos y feriados', corridos),
+      h('p', { class: 'chico suave' }, 'La tasa sale del último valor publicado de cada fondo. Tocá una cuenta para cambiarla o escribirla vos.'),
+      h('button', { type: 'button', class: 'boton liso', onclick: () => abrir(suma) }, 'Editar esta fila'),
+    ], {});
+  }
   function listaCuentas(seccion) {
     const conEuros = seccion === 'usd_liquido';
     const filas = S.cuentas.filter((c) => c.seccion === seccion).sort(porOrden).map((c) => {
-      const f = c.suma_fima ? C.rendimientoFima(S, C.mesDe(C.hoy()), C.hoy()) : 0;
+      const f = c.suma_fima ? C.rendimientoEsperado(S, C.hoy()) : 0;
       return h('div', { class: 'cuenta' + (conEuros ? ' dos' : '') },
         h('button', { type: 'button', class: 'nombre', onclick: () => editarCuenta(c, seccion) }, c.nombre),
-        // Con FIMA sumado, el monto se calcula solo y al tocarlo se va al plan del mes.
+        // El rendimiento se calcula solo, y al tocarlo se ve de qué cuentas sale.
         c.suma_fima
-          ? h('button', { type: 'button', class: 'calculado num', 'aria-label': `${c.nombre}: ${pesos(c.monto + f)}. Ver FIMA`, onclick: irAFima }, num(c.monto + f))
+          ? h('button', { type: 'button', class: 'calculado num', 'aria-label': `${c.nombre}: ${pesos(c.monto + f)}. Ver detalle`, onclick: () => verRendimientos(c) }, num(c.monto + f))
           : entradaDirecta(c.monto, c.nombre, (n) => cambiarCuenta(c, { monto: n })),
         conEuros && entradaDirecta(c.monto_eur, c.nombre + ' en euros', (n) => cambiarCuenta(c, { monto_eur: n })),
         c.suma_fima && h('p', { class: 'nota chico suave' },
-          `FIMA, ${S.config.fima_modo === 'mes' ? 'mes completo' : 'lo que falta del mes'}${c.monto ? `: ${pesos(f)}, más ${pesos(c.monto)} de otros` : ''}`));
+          `Lo que falta del mes${c.monto ? `: ${pesos(f)}, más ${pesos(c.monto)} de otros` : ''}`));
     });
     return [
       conEuros && h('div', { class: 'cuenta dos titulos' }, h('span'), h('span', {}, 'US$'), h('span', {}, 'Euros')),
@@ -1142,78 +1199,6 @@
       h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Total'), ms.map((m) => h('td', {}, num(tarjetas.reduce((a, t) => a + C.tarjetaMes(S, t, m).total, 0)))))))), graficoTarjetas(tarjetas)];
   }
 
-  // ---------- FIMA ----------
-  const inFecha = (v, min, max) => h('input', { type: 'date', value: v, min, max, required: true });
-  function editarPlan(plan) {
-    const previo = S.fima.filter((p) => p.mes < mes).sort((a, b) => (a.mes < b.mes ? 1 : -1))[0];
-    const finalPrevio = previo && C.fima(previo, S.movs.filter((m) => m.mes === previo.mes), C.hoy()).final;
-    const seguido = previo && previo.mes === C.masMeses(mes, -1);
-    const p = plan || {
-      desde: seguido ? previo.hasta : mes, hasta: C.finDeMes(mes),
-      monto_inicial: seguido ? C.r2(finalPrevio) : null, tna: previo ? previo.tna : null,
-    };
-    const inicial = inMonto(p.monto_inicial), tna = inMonto(p.tna);
-    const desde = inFecha(p.desde, C.masMeses(mes, -1), C.finDeMes(mes)), hasta = inFecha(p.hasta, mes, C.finDeMes(mes));
-    dialogo('FIMA, ' + mesLargo(mes), [
-      campo('Monto invertido inicial', inicial), campo('TNA del fondo, en %', tna),
-      h('div', { class: 'mitades' }, campo('Desde', desde), campo('Hasta', hasta)),
-      !plan && seguido && h('p', { class: 'chico suave' }, 'El monto inicial es el saldo con el que termina el mes anterior.'),
-    ], {
-      guardar: () => {
-        if (hasta.value < desde.value) throw new Error('La fecha final es anterior a la inicial.');
-        const fila = { mes, monto_inicial: leer(inicial, { vacio: 0, min: 0 }), tna: leer(tna, { vacio: 0, min: 0 }), desde: desde.value, hasta: hasta.value };
-        const fuera = S.movs.some((m) => m.mes === mes && (m.fecha < fila.desde || m.fecha > fila.hasta));
-        if (fuera) throw new Error('Hay retiros fuera de esas fechas. Cambialos primero.');
-        return guardar(() => ok(db.from('fin_fima').upsert(fila)), 'Guardado');
-      },
-      borrar: plan && { confirmar: 'Borrar el plan y sus retiros', hacer: () => guardar(() => ok(db.from('fin_fima').delete().eq('mes', mes))) },
-    });
-  }
-  function editarMov(plan, mov) {
-    const h0 = C.hoy();
-    const fecha = inFecha(mov ? mov.fecha : (h0 >= plan.desde && h0 <= plan.hasta ? h0 : plan.desde), plan.desde, plan.hasta);
-    const tipo = inOpciones([['1', 'Retiro'], ['-1', 'Aporte']], mov && mov.retiro < 0 ? '-1' : '1');
-    const monto = inMonto(mov && Math.abs(mov.retiro));
-    dialogo(mov ? 'Editar movimiento' : 'Agregar movimiento', [
-      campo('Monto', monto), h('div', { class: 'mitades' }, campo('Tipo', tipo), campo('Fecha', fecha)),
-    ], {
-      guardar: () => {
-        const n = leer(monto, { min: 0 });
-        if (!n) throw new Error('Falta el monto.');
-        const fila = { mes: plan.mes, fecha: fecha.value, retiro: n * Number(tipo.value) };
-        return guardar(() => ok(mov ? db.from('fin_fima_movs').update(fila).eq('id', mov.id) : db.from('fin_fima_movs').insert(fila)), 'Guardado');
-      },
-      borrar: mov && { hacer: () => guardar(() => ok(db.from('fin_fima_movs').delete().eq('id', mov.id))) },
-    });
-  }
-  function vistaFima() {
-    const plan = S.fima.find((p) => p.mes === mes);
-    const actual = C.mesDe(C.hoy());
-    const cabeza = h('section', { class: 'cabeza' }, selectorMes(), plan && h('div', { class: 'acciones' },
-      h('button', { type: 'button', class: 'boton', onclick: () => editarPlan(plan) }, 'Editar plan'),
-      h('button', { type: 'button', class: 'boton principal', onclick: () => editarMov(plan, null) }, 'Agregar retiro')));
-    if (!plan) {
-      return [cabeza, h('section', { class: 'panel angosto' }, h('p', {}, 'Todavía no hay un plan para este mes.'), h('br'),
-        h('button', { type: 'button', class: 'boton principal', onclick: () => editarPlan(null) }, 'Planificar el mes'))];
-    }
-    const f = C.fima(plan, S.movs.filter((m) => m.mes === mes), C.hoy());
-    const modoRend = inOpciones([['restante', 'Lo que falta hasta fin de mes'], ['mes', 'El mes completo']], S.config.fima_modo);
-    modoRend.addEventListener('change', () => guardar(() => ok(db.from('fin_config').update({ fima_modo: modoRend.value }).eq('id', true)), 'Guardado'));
-    const pct = (n) => nf2.format(n * 100) + ' %';
-    return [cabeza,
-      h('section', {}, totalGrande('fima', 'Rendimiento del mes', pesos2(f.total),
-        `TNA ${nf2.format(plan.tna)} %, ${pct(plan.tna / 36500)} por día hábil. Termina con ${pesos(f.final)}.`)),
-      h('div', { class: 'tabla-marco' }, h('table', { class: 'tabla-simple' },
-        h('thead', {}, h('tr', {}, ['Desde', 'Hasta', 'Días hábiles', 'Monto', 'Porcentaje', 'Rendimiento', 'Retiro'].map((t) => h('th', {}, t)))),
-        h('tbody', {}, f.filas.map((x) => h('tr', {}, h('th', {}, dia(x.desde)), h('td', {}, dia(x.hasta)), h('td', {}, String(x.dias)),
-          h('td', {}, pesos(x.inicial)), h('td', {}, pct(x.pct)), h('td', {}, pesos2(x.rend)),
-          h('td', {}, x.mov ? h('button', { type: 'button', onclick: () => editarMov(plan, x.mov) }, pesos(x.retiro)) : '')))))),
-      mes === actual && h('section', { class: 'panel angosto' },
-        campo('Qué se suma a Rendimiento esperado, en Pesos', modoRend),
-        h('p', { class: 'chico suave' }, `Hoy suma ${pesos2(C.rendimientoFima(S, mes, C.hoy()))}. Lo que el fondo ya acreditó está dentro del saldo de FIMA.`)),
-    ];
-  }
-
   // ---------- resumen ----------
   const TIPOS = [['compra', 'Compré dólares'], ['uso', 'Usé o vendí dólares'], ['inversion', 'Invertí pesos'], ['rescate', 'Retiré de inversiones, en pesos']];
   const enDolares = (tipo) => tipo === 'compra' || tipo === 'uso';
@@ -1379,7 +1364,7 @@
   }
 
   // ---------- pintado e ingreso ----------
-  const SOLAPAS = { pesos: ['Pesos', vistaPesos], dolares: ['Dólares', vistaDolares], gastos: ['Gastos', vistaGastos], tarjetas: ['Tarjetas', vistaTarjetas], fima: ['FIMA', vistaFima], resumen: ['Resumen', vistaResumen] };
+  const SOLAPAS = { pesos: ['Pesos', vistaPesos], dolares: ['Dólares', vistaDolares], gastos: ['Gastos', vistaGastos], tarjetas: ['Tarjetas', vistaTarjetas], resumen: ['Resumen', vistaResumen] };
   // Si se está escribiendo en un monto, se espera a que termine para no pisarlo.
   let pintarDespues = false;
   $('vista').addEventListener('focusout', () => { if (pintarDespues) setTimeout(pintar); });
@@ -1443,7 +1428,7 @@
     $('app').hidden = false;
     $('form-clave').reset();
     pintar();
-    traerCotizacion();
+    traerCotizacion().then(traerTasas);
     if (conClave && window.PublicKeyCredential) {
       dialogo('Activar la huella', [h('p', {}, 'Así la próxima vez entrás en este dispositivo sin escribir la contraseña.')],
         { textoGuardar: 'Activar', guardar: activarHuella });

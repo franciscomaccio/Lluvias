@@ -27,6 +27,7 @@
     feriadosDe.set(anio, dias);
     return dias;
   }
+  const masDias = (f, n) => new Date(utc(f) + n * DIA).toISOString().slice(0, 10);
   // Días hábiles desde a, incluido, hasta b, sin incluir.
   function habiles(a, b) {
     let n = 0;
@@ -62,37 +63,32 @@
 
   const proyectar = (monto, ipc, n) => r2(monto * Math.pow(1 + ipc / 100, n));
 
-  // Plan de FIMA: interés simple TNA/365 por día hábil de cada tramo; al final de cada tramo se suma el
-  // rendimiento y se resta el retiro. "restante" es lo que falta acreditar desde hoy.
-  function fima(plan, movs, hoyF) {
-    const orden = movs.filter((m) => m.fecha >= plan.desde && m.fecha <= plan.hasta)
-      .sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.id - b.id));
-    let saldo = plan.monto_inicial, desde = plan.desde, total = 0, restante = 0;
-    const filas = [];
-    const tramo = (hasta, mov) => {
-      const d = habiles(desde, hasta), pct = plan.tna / 100 / 365 * d, rend = saldo * pct;
-      const faltan = d === 0 ? 0 : habiles(hoyF > desde ? hoyF : desde, hasta);
-      const fila = { inicial: saldo, desde, hasta, dias: d, pct, rend, retiro: mov ? mov.retiro : 0, mov };
-      total += rend;
-      if (d) restante += rend * Math.min(faltan, d) / d;
-      saldo = saldo + rend - fila.retiro;
-      filas.push(fila);
-      desde = hasta;
-    };
-    orden.forEach((m) => tramo(m.fecha, m));
-    tramo(plan.hasta, null);
-    return { filas, total, restante, final: saldo };
+  // Días que faltan acreditar hasta fin de mes. Contando solo hábiles, de hoy al último día del
+  // mes; con días corridos, desde el último hábil ya acreditado hasta el último hábil del mes.
+  function diasPorRendir(hoyF, corridos) {
+    const fin = finDeMes(mesDe(hoyF));
+    if (!corridos) return habiles(hoyF, fin);
+    const ultimoHabil = (f) => { while (!habiles(f, masDias(f, 1))) f = masDias(f, -1); return f; };
+    return Math.max(0, dias(ultimoHabil(hoyF), ultimoHabil(fin)));
   }
-
-  function rendimientoFima(S, mes, hoyF) {
-    const plan = S.fima.find((p) => p.mes === mes);
-    if (!plan) return 0;
-    const f = fima(plan, S.movs.filter((m) => m.mes === mes), hoyF);
-    return r2(S.config.fima_modo === 'mes' ? f.total : f.restante);
+  // Lo que falta que rinda cada cuenta en el mes, con interés simple de TNA / 365.
+  function rendimientos(S, hoyF) {
+    const n = diasPorRendir(hoyF, S.config.dias_corridos);
+    return S.cuentas.filter((c) => c.seccion === 'pesos' && c.tna != null)
+      .map((c) => ({ cuenta: c, dias: n, monto: r2(Math.max(0, c.monto) * c.tna / 36500 * n) }));
+  }
+  const rendimientoEsperado = (S, hoyF) => r2(suma(rendimientos(S, hoyF).map((x) => x.monto)));
+  // TNA de un fondo por el cambio de su cuotaparte entre los dos últimos datos publicados.
+  // Devuelve null si faltan datos, son viejos o el resultado no es creíble.
+  function tasaFondo(ultimos, previos, fondo, hoyF) {
+    const u = ultimos.find((x) => x.fondo === fondo), p = previos.find((x) => x.fondo === fondo);
+    if (!u || !p || !(u.vcp > 0) || !(p.vcp > 0) || !(p.fecha < u.fecha) || u.fecha > hoyF || dias(u.fecha, hoyF) > 12) return null;
+    const tna = (u.vcp / p.vcp - 1) * 36500 / dias(p.fecha, u.fecha);
+    return tna > 0 && tna < 200 ? { tna: r2(tna), fecha: u.fecha } : null;
   }
 
   const valorCuenta = (S, c, hoyF) =>
-    (c.resta ? -1 : 1) * (c.monto + (c.suma_fima ? rendimientoFima(S, mesDe(hoyF), hoyF) : 0));
+    (c.resta ? -1 : 1) * (c.monto + (c.suma_fima ? rendimientoEsperado(S, hoyF) : 0));
 
   function totales(S, hoyF) {
     const { cotiz_usd: usd, cotiz_eur: eur } = S.config;
@@ -292,6 +288,6 @@
     return filas;
   }
 
-  const api = { hoy, mesDe, masMeses, difMeses, finDeMes, dias, habiles, feriados, leerNumero, proyectar, fima, rendimientoFima, valorCuenta, totales, tarjetaMes, flujo, resumen, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
+  const api = { hoy, mesDe, masMeses, difMeses, finDeMes, dias, habiles, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
   if (typeof module !== 'undefined') module.exports = api; else raiz.Calc = api;
 })(typeof window === 'undefined' ? globalThis : window);
