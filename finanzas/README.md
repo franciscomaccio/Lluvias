@@ -80,8 +80,9 @@ de Chaparrón, solo en la suya.
 - **Sueldo** (Ajustes): los aumentos reales se cargan por mes de cobro y los que faltan se estiman
   con el IPC acumulado desde el anterior. Los aportes respetan el tope de ANSES. Ganancias se calcula
   sobre lo acumulado del año, con las tablas de ARCA de julio a diciembre de 2026 (`GANANCIAS` y
-  `TOPE_APORTES` en `calc.js`) actualizadas por IPC en enero y julio. Es una estimación: no
-  reemplaza al recibo. Si cambia la ley o la escala, hay que cargar los valores nuevos ahí.
+  `TOPES_APORTES` en `calc.js`) actualizadas por IPC en enero y julio. Suma el plus
+  por vacaciones según la antigüedad, el aguinaldo, y el bono y la compensación de gastos sin
+  descuentos. Es una estimación: lo que diga el recibo se carga en cada mes y manda. Si cambia la ley o la escala, hay que cargar los valores nuevos ahí.
 - **Alquileres** (Ajustes): cada contrato va en tramos; un ajuste acumula el IPC de tantos meses
   como dura el tramo, hasta dos meses antes (septiembre usa mayo, junio y julio). El monto real de
   la inmobiliaria, si se carga, reemplaza al calculado. El neto se escribe en el ingreso elegido

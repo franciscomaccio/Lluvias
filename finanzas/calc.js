@@ -439,9 +439,10 @@
     soltero: 501639.28 + 2407868.55, conyuge: 472443.59, hijo: 238255.03,
     escala: [[194746.14, 5], [194746.14, 9], [194746.14, 12], [292119.21, 15], [876357.63, 19], [876357.63, 23], [1314536.45, 27], [1971804.67, 31], [Infinity, 35]], // ancho de cada tramo y su %
   };
-  // Sueldo máximo sobre el que se descuentan los aportes (ANSES, resolución 327/2026). Sube todos
-  // los meses con el IPC de dos meses antes.
-  const TOPE_APORTES = { mes: '2026-12-01', valor: 4967183.95 };
+  // Sueldo máximo sobre el que se descuentan los aportes, por mes trabajado (ANSES, resoluciones
+  // 304 y 327/2026). Sube todos los meses con el IPC de dos meses antes. Al cobrar rige el del mes
+  // anterior: así cierran los aportes de un recibo real de diciembre de 2026.
+  const TOPES_APORTES = [{ mes: '2026-11-01', valor: 4861685.38 }, { mes: '2026-12-01', valor: 4967183.95 }];
   const PRIMER_ANIO_GANANCIAS = 2026;
 
   const ipcDe = (S) => { const m = new Map(S.ipc.map((x) => [x.mes, x.valor])); return (mes) => ({ valor: m.has(mes) ? m.get(mes) : S.config.ipc_mensual, estimado: !m.has(mes) }); };
@@ -469,37 +470,57 @@
     if (inicio < GANANCIAS.desde) return 1 / GANANCIAS.subaAnterior;
     return factorIpc(ipc, GANANCIAS.desde, difMeses(GANANCIAS.desde, inicio));
   }
-  function topeAportes(ipc, mes) {
-    const n = difMeses(TOPE_APORTES.mes, mes);
-    return n >= 0 ? TOPE_APORTES.valor * factorIpc(ipc, masMeses(TOPE_APORTES.mes, -1), n) : TOPE_APORTES.valor / factorIpc(ipc, masMeses(mes, -1), -n);
+  function topeAportes(ipc, mesCobro) {
+    const mes = masMeses(mesCobro, -1), primero = TOPES_APORTES[0], t = TOPES_APORTES.filter((x) => x.mes <= mes).pop();
+    return t ? t.valor * factorIpc(ipc, masMeses(t.mes, -1), difMeses(t.mes, mes)) : primero.valor / factorIpc(ipc, masMeses(mes, -1), difMeses(mes, primero.mes));
+  }
+  // Días de vacaciones por antigüedad al 31 de diciembre anterior al cobro (LCT, artículo 150).
+  function diasVacaciones(ingreso, anioCobro) {
+    const cierre = `${anioCobro - 1}-12-31`, supera = (n) => `${Number(ingreso.slice(0, 4)) + n}${ingreso.slice(4)}` < cierre;
+    if (ingreso > `${anioCobro - 1}-06-30`) return 0; // con menos de seis meses la cuenta es otra
+    return supera(20) ? 35 : supera(10) ? 28 : supera(5) ? 21 : 14;
   }
   function impuestoEscala(base, tramos) {
     let resto = Math.max(0, base), t = 0;
     for (const [ancho, pc] of tramos) { const x = Math.min(resto, ancho); t += x * pc / 100; resto -= x; }
     return t;
   }
-  // Los doce meses de un año, porque Ganancias se retiene sobre lo acumulado desde enero. Cada mes
-  // suma una doceava parte por el aguinaldo, en el sueldo y en las deducciones (RG 4003).
+  // Los doce meses de un año, porque Ganancias se retiene sobre lo acumulado desde enero (RG 4003).
+  // Cada mes suma una doceava parte por el aguinaldo, en el sueldo y en las deducciones; al cobrarlo
+  // se reemplaza por el real. El plus por vacaciones se reparte en lo que queda del año.
+  // La compensación de gastos y el bono van sin descuentos.
   function sueldosAnio(S, anio) {
     const s = S.sueldo[0], ipc = ipcDe(S), pc = [s.jubilacion, s.obra_social, s.ley], filas = [];
-    let base = 0, retenido = 0;
+    const recibos = S.sueldoMeses.slice().sort((a, b) => (a.mes < b.mes ? -1 : 1));
+    let base = 0, retenido = 0, doceavas = 0, diferido = 0;
     const anchos = GANANCIAS.escala.map(() => 0);
     for (let i = 0; i < 12; i++) {
-      const mes = masMeses(`${anio}-01-01`, i), bruto = brutoSueldo(S, mes), tope = topeAportes(ipc, mes), aumento = aumentoSueldo(S, mes);
-      const aportes = pc.map((x) => r2(Math.min(bruto, tope) * x / 100)), k = semestreGanancias(ipc, mes);
+      const mes = masMeses(`${anio}-01-01`, i), bruto = brutoSueldo(S, mes), tope = topeAportes(ipc, mes), recibo = recibos.find((x) => x.mes === mes) || {};
+      const toca = s.vacaciones_mes === i + 1, dias = toca && s.vacaciones_pc == null && s.ingreso ? diasVacaciones(s.ingreso, anio) : 0;
+      // Cada día de vacaciones se paga como 1/25 del sueldo y no como 1/30.
+      const plus = !toca ? 0 : r2(s.vacaciones_pc != null ? bruto * s.vacaciones_pc / 100 : dias * (bruto / 25 - bruto / 30));
+      const aportes = pc.map((x) => r2(Math.min(bruto + plus, tope) * x / 100)), k = semestreGanancias(ipc, mes);
       const deducciones = (GANANCIAS.soltero + (s.conyuge ? GANANCIAS.conyuge : 0) + s.hijos * GANANCIAS.hijo) * k;
-      base += (bruto - suma(aportes) - deducciones) * 13 / 12 - s.otras;
+      const aportesPlus = (Math.min(bruto + plus, tope) - Math.min(bruto, tope)) * suma(pc) / 100;
+      diferido += (plus - aportesPlus) / (12 - i);
+      const gravado = bruto - suma(aportes) + aportesPlus + diferido;
+      base += gravado * 13 / 12 - deducciones * 13 / 12 - s.otras;
+      doceavas += gravado / 12;
+      const medio = i % 6 === 5 ? Math.max(...filas.slice(-5).map((x) => x.bruto), bruto) / 2 : 0;
+      const sac = medio - Math.min(medio, tope / 2) * suma(pc) / 100;
+      if (medio) { base += sac - doceavas; doceavas = 0; }
       GANANCIAS.escala.forEach(([a], j) => { anchos[j] += a * k; });
-      const f = { mes, bruto, aportes, topeado: bruto > tope, aumento, ganancias: null, aguinaldo: null };
+      const f = { mes, bruto, aportes, topeado: bruto + plus > tope, plus: plus ? { dias, monto: plus } : null, ganancias: null, aguinaldo: null };
       if (anio >= PRIMER_ANIO_GANANCIAS) {
-        f.ganancias = r2(Math.min(impuestoEscala(base, GANANCIAS.escala.map(([, p], j) => [anchos[j], p])) - retenido, bruto * 0.35));
+        const calculada = r2(Math.min(impuestoEscala(base, GANANCIAS.escala.map(([, p], j) => [anchos[j], p])) - retenido, bruto * 0.35));
+        f.gananciasReal = recibo.ganancias != null;
+        f.ganancias = f.gananciasReal ? recibo.ganancias : calculada;
         retenido += f.ganancias;
-        f.neto = r2(bruto - suma(aportes) - f.ganancias);
-        if (s.aguinaldo && i % 6 === 5) {
-          const medio = Math.max(...filas.slice(-5).map((x) => x.bruto), bruto) / 2;
-          f.aguinaldo = { bruto: r2(medio), neto: r2(medio - Math.min(medio, tope / 2) * suma(pc) / 100) };
-        }
-        f.total = r2(f.neto + (f.aguinaldo ? f.aguinaldo.neto : 0));
+        f.compensacion = (recibos.filter((x) => x.mes <= mes && x.compensacion != null).pop() || {}).compensacion || 0;
+        f.neto = r2(bruto + plus - suma(aportes) - f.ganancias + f.compensacion);
+        if (s.aguinaldo && medio) f.aguinaldo = { bruto: r2(medio), neto: r2(sac) };
+        f.bono = recibo.bono != null ? recibo.bono : s.bono_mes === i + 1 ? r2((s.bono_neto ? f.neto : bruto) * s.bono_sueldos) : 0;
+        f.total = r2(f.neto + (f.aguinaldo ? f.aguinaldo.neto : 0) + f.bono);
       }
       filas.push(f);
     }
@@ -540,6 +561,6 @@
   const leerFeriados = (xs) => xs.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.fecha) && x.tipo !== 'trasladable' && !feriados(Number(x.fecha.slice(0, 4))).has(x.fecha))
     .map((x) => ({ fecha: x.fecha, nombre: String(x.nombre || '').slice(0, 80) }));
 
-  const api = { aumentoSueldo, brutoSueldo, sueldosAnio, sueldoMes, sueldoItem, montosSueldo, sueldoVsIpc, tramosAlquiler, alquilerMes, montosAlquiler, alertaMes, cotizIngreso, montosEnDolares, porDiaDe, valorHora, porDia, montosPorDia, leerIpc, leerFeriados, hoy, mesDe, masMeses, difMeses, finDeMes, dias, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, metaAhorro, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
+  const api = { diasVacaciones, aumentoSueldo, brutoSueldo, sueldosAnio, sueldoMes, sueldoItem, montosSueldo, sueldoVsIpc, tramosAlquiler, alquilerMes, montosAlquiler, alertaMes, cotizIngreso, montosEnDolares, porDiaDe, valorHora, porDia, montosPorDia, leerIpc, leerFeriados, hoy, mesDe, masMeses, difMeses, finDeMes, dias, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, metaAhorro, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
   if (typeof module !== 'undefined') module.exports = api; else raiz.Calc = api;
 })(typeof window === 'undefined' ? globalThis : window);
