@@ -628,6 +628,87 @@
     ? db.from('fin_tarjeta_pagos').upsert({ tarjeta_id: t.id, mes: m })
     : db.from('fin_tarjeta_pagos').delete().eq('tarjeta_id', t.id).eq('mes', m)));
 
+  // Gráfico de líneas: una por tarjeta y el total, 12 meses desde el elegido.
+  const sv = (tag, atributos, ...hijos) => {
+    const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.entries(atributos).forEach(([k, v]) => e.setAttribute(k, v));
+    e.append(...hijos);
+    return e;
+  };
+  const enCorto = (n) => (n >= 1e6 ? nfEdit.format(n / 1e6) + ' M' : n >= 1e3 ? nfEdit.format(n / 1e3) + ' mil' : num(n));
+  function graficoTarjetas(tarjetas) {
+    const ms = Array.from({ length: 12 }, (_, i) => C.masMeses(mes, i));
+    const series = tarjetas.map((t) => ({ nombre: t.nombre, clase: 'c-' + t.color, valores: ms.map((m) => C.tarjetaMes(S, t, m).total) }))
+      .filter((s) => s.valores.some(Boolean));
+    if (!series.length) return null;
+    if (series.length > 1) series.push({ nombre: 'Total', clase: 'total', valores: ms.map((_, i) => series.reduce((a, s) => a + s.valores[i], 0)) });
+
+    const ancho = Math.max(280, $('vista').clientWidth - (window.innerWidth <= 720 ? 58 : 66)), alto = 280;
+    const izq = 58, der = 24, arriba = 12, abajo = 30;
+    const max = Math.max(...series.flatMap((s) => s.valores), 1);
+    const min = Math.min(...series.flatMap((s) => s.valores), 0); // una devolución puede dejar un total negativo
+    const bruto = (max - min) / 4, escala = 10 ** Math.floor(Math.log10(bruto));
+    const paso = [1, 2, 2.5, 5, 10].map((x) => x * escala).find((x) => x >= bruto);
+    const piso = Math.floor(min / paso) * paso, techo = Math.ceil(max / paso) * paso;
+    const x = (i) => izq + (ancho - izq - der) * i / (ms.length - 1);
+    const y = (v) => arriba + (alto - arriba - abajo) * (techo - v) / (techo - piso);
+    const oculto = modo === 'mes' && ocultos.has('tarjetas');
+
+    const svg = sv('svg', { viewBox: `0 0 ${ancho} ${alto}`, width: ancho, height: alto, role: 'img', tabindex: '0', 'aria-label': 'Totales de tarjetas por mes. Con las flechas se recorre mes a mes.' });
+    for (let v = piso; v <= techo + paso / 2; v += paso) {
+      svg.append(sv('line', { class: 'guia', x1: izq, x2: ancho - der, y1: y(v), y2: y(v) }),
+        sv('text', { x: izq - 8, y: y(v) + 4, 'text-anchor': 'end' }, oculto ? '•••' : enCorto(v)));
+    }
+    const cada = ancho < 560 ? 3 : 1;
+    ms.forEach((m, i) => { if (i % cada === 0) svg.append(sv('text', { x: x(i), y: alto - 8, 'text-anchor': 'middle' }, mesCorto(m))); });
+    const cursor = sv('line', { class: 'cursor', y1: arriba, y2: alto - abajo, visibility: 'hidden' });
+    svg.append(cursor);
+    const puntos = series.map((s) => {
+      svg.append(sv('path', { class: 'serie ' + s.clase, d: s.valores.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('') }));
+      return sv('circle', { class: 'marca ' + s.clase, r: 4.5, visibility: 'hidden' });
+    });
+    svg.append(...puntos);
+
+    const clave = (s) => h('span', { class: 'clave ' + s.clase });
+    const detalle = h('div', { class: 'detalle', hidden: true, 'aria-live': 'polite' });
+    let sel = -1;
+    const ver = (i) => {
+      sel = i;
+      [cursor, ...puntos].forEach((e) => e.setAttribute('visibility', i < 0 ? 'hidden' : 'visible'));
+      detalle.hidden = i < 0;
+      if (i < 0) return;
+      cursor.setAttribute('x1', x(i)); cursor.setAttribute('x2', x(i));
+      series.forEach((s, k) => { puntos[k].setAttribute('cx', x(i)); puntos[k].setAttribute('cy', y(s.valores[i])); });
+      detalle.replaceChildren(h('p', { class: 'suave' }, mesLargo(ms[i])),
+        ...series.map((s) => h('p', {}, clave(s), h('strong', {}, oculto ? '••••••' : pesos(s.valores[i])), h('span', { class: 'suave' }, s.nombre))));
+      const w = detalle.offsetWidth;
+      detalle.style.left = Math.max(0, x(i) + 14 + w > ancho ? x(i) - 14 - w : x(i) + 14) + 'px';
+    };
+    const alPuntero = (e) => {
+      const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * ancho / r.width;
+      ver(Math.min(ms.length - 1, Math.max(0, Math.round((px - izq) / (ancho - izq - der) * (ms.length - 1)))));
+    };
+    svg.addEventListener('pointermove', alPuntero);
+    svg.addEventListener('pointerdown', alPuntero);
+    svg.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') ver(-1); });
+    svg.addEventListener('blur', () => ver(-1));
+    svg.addEventListener('keydown', (e) => {
+      const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      ver(Math.min(ms.length - 1, Math.max(0, sel + d)));
+    });
+    return h('section', { class: 'panel' }, h('h2', {}, 'Próximos meses'),
+      h('div', { class: 'leyenda' }, series.map((s) => h('span', {}, clave(s), s.nombre))),
+      h('div', { class: 'grafico' }, svg, detalle));
+  }
+  let anchoPintado = window.innerWidth;
+  window.addEventListener('resize', () => {
+    if (window.innerWidth === anchoPintado) return;
+    anchoPintado = window.innerWidth;
+    if (solapa === 'tarjetas') pintar();
+  });
+
   function vistaTarjetas() {
     const actual = C.mesDe(C.hoy());
     const tarjetas = [...S.tarjetas].sort(porOrden);
@@ -659,7 +740,7 @@
               h('span', {}, `Costo de firma, ${pct(t)}`), h('span', {}, pesos(r.total - r.sub)),
               h('strong', {}, 'Total'), h('strong', {}, pesos(r.total))),
             mes <= actual && h('p', {}, tilde('Resumen pagado', inTilde(r.paga, { onchange: (e) => marcarPaga(t, mes, e.target.checked) }))));
-        }))];
+        })), graficoTarjetas(tarjetas)];
     }
     const ms = mesesPlanilla();
     return [cabeza, h('div', { class: 'tabla-marco' }, h('table', {},
@@ -671,7 +752,7 @@
         h('tr', { class: 'suma' }, h('th', { scope: 'row' }, 'Suma'), ms.map((m) => h('td', {}, num(C.tarjetaMes(S, t, m).sub)))),
         h('tr', { class: 'suma' }, h('th', { scope: 'row' }, `Con ${pct(t)} de firma`), ms.map((m) => h('td', {}, num(C.tarjetaMes(S, t, m).total)))),
       ]),
-      h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Total'), ms.map((m) => h('td', {}, num(tarjetas.reduce((a, t) => a + C.tarjetaMes(S, t, m).total, 0))))))))];
+      h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Total'), ms.map((m) => h('td', {}, num(tarjetas.reduce((a, t) => a + C.tarjetaMes(S, t, m).total, 0)))))))), graficoTarjetas(tarjetas)];
   }
 
   // ---------- FIMA ----------

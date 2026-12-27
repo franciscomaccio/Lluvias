@@ -2,6 +2,7 @@
   --fondo: #f4f6f5; --panel: #fff; --texto: #1b2421; --suave: #5d6965; --linea: #d9dfdc;
   --marca: #1d5c4a; --marca-texto: #fff; --marca-suave: #e2eeea; --mal: #a63a2b;
   --azul: #3b6fc4; --amarillo: #c99a12; --naranja: #cc6420; --violeta: #7d5bb5; --verde: #3f8f52; --gris: #87918d;
+  --g-azul: #3b6fc4; --g-naranja: #c2481a; --g-amarillo: #c99a12;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -9,6 +10,7 @@
     --fondo: #121715; --panel: #1b2220; --texto: #e6ebe9; --suave: #9ba8a3; --linea: #303a36;
     --marca: #7cc7ae; --marca-texto: #10201a; --marca-suave: #22352f; --mal: #f0917f;
     --azul: #7fa8ec; --amarillo: #e0b945; --naranja: #ec935a; --violeta: #b297e0; --verde: #7cc48d; --gris: #8d9893;
+    --g-azul: #5b8fe0; --g-naranja: #cf4e2a; --g-amarillo: #bf9728;
   }
 }
 * { box-sizing: border-box; }
@@ -111,6 +113,27 @@ tr.suma th, tr.suma td { padding: 7px 10px; font-weight: 600; }
 .actual { background: var(--marca-suave); }
 .tabla-simple th, .tabla-simple td { padding: 8px 10px; }
 .tabla-simple td button { padding: 4px; width: auto; color: var(--marca); }
+.leyenda { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: .88rem; margin-bottom: 10px; }
+.leyenda > span { display: inline-flex; align-items: center; gap: 7px; }
+.clave { flex: none; width: 16px; height: 3px; border-radius: 2px; background: var(--c); }
+.grafico { position: relative; }
+.grafico svg { display: block; max-width: 100%; height: auto; touch-action: pan-y; }
+.grafico text { fill: var(--suave); font-size: 12px; font-variant-numeric: tabular-nums; }
+.guia { stroke: var(--linea); stroke-width: 1; }
+.cursor { stroke: var(--suave); stroke-width: 1; }
+.serie { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.marca { fill: var(--c); stroke: var(--panel); stroke-width: 2; }
+.total { --c: var(--texto); }
+.serie.total { stroke-width: 2.5; }
+/* Tonos más separados entre sí, para distinguir las líneas */
+.leyenda .c-azul, .grafico .c-azul { --c: var(--g-azul); }
+.leyenda .c-naranja, .grafico .c-naranja { --c: var(--g-naranja); }
+.leyenda .c-amarillo, .grafico .c-amarillo { --c: var(--g-amarillo); }
+.detalle { position: absolute; top: 8px; pointer-events: none; background: var(--panel); border: 1px solid var(--linea); border-radius: 8px; padding: 8px 12px; font-size: .86rem; white-space: nowrap; box-shadow: 0 4px 14px rgba(0, 0, 0, .15); }
+.detalle p { display: flex; align-items: center; gap: 8px; }
+.detalle p:first-child { display: block; }
+.detalle p:first-child::first-letter { text-transform: uppercase; }
+.detalle strong { font-variant-numeric: tabular-nums; }
 
 dialog { border: 1px solid var(--linea); border-radius: 14px; background: var(--panel); color: var(--texto); width: min(420px, calc(100vw - 24px)); padding: 20px; }
 dialog::backdrop { background: rgba(0, 0, 0, .45); }
