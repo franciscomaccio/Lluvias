@@ -154,7 +154,7 @@
     const t = C.totales(S, C.hoy()), m = C.mesDe(C.hoy());
     const previo = S.cierres.find((c) => c.mes === m);
     const fila = { mes: m, pesos: C.r2(t.pesos), liquido_usd: C.r2(t.liquido), invertido_usd: C.r2(t.invertido),
-      cotizacion: (previo && previo.cotizacion) || S.config.cotiz_usd || null };
+      cotizacion: S.config.cotiz_usd || (previo && previo.cotizacion) || null };
     if (previo && Object.keys(fila).every((k) => previo[k] === fila[k])) return;
     try {
       await ok(db.from('fin_cierres').upsert(fila));
@@ -1240,7 +1240,7 @@
   }
   function editarCierre(m) {
     const actual = m === C.mesDe(C.hoy()), c = S.cierres.find((x) => x.mes === m) || {};
-    const cot = inMonto(c.cotizacion || (actual ? S.config.cotiz_usd : null)), comentario = inTexto(c.comentario, { maxlength: '200' });
+    const cot = inMonto(c.cotizacion), comentario = inTexto(c.comentario, { maxlength: '200' });
     const p = inMonto(c.pesos), l = inMonto(c.liquido_usd), i = inMonto(c.invertido_usd);
     const abrir = (fn) => { D.close(); fn(); };
     dialogo(mesLargo(m), [
@@ -1248,16 +1248,15 @@
         h('button', { type: 'button', class: 'nombre', onclick: () => abrir(() => editarAhorro(a)) }, TIPOS.find(([k]) => k === a.tipo)[1] + (a.lugar ? ', ' + a.lugar : '')),
         h('span', { class: 'num' }, montoAhorro(a))))),
       h('button', { type: 'button', class: 'boton', onclick: () => abrir(() => editarAhorro(null, m)) }, 'Registrar movimiento'),
-      campo('Cotización del dólar en el mes', cot),
-      actual ? h('p', { class: 'chico suave' }, 'Los saldos de este mes salen de las otras pestañas. Al terminar el mes queda guardado lo último.')
-        : [campo('Pesos al cierre', p), h('div', { class: 'mitades' }, campo('Dólares líquidos', l), campo('Dólares invertidos', i))],
+      actual ? h('p', { class: 'chico suave' }, 'Los saldos y el dólar de este mes salen de las otras pestañas. Al terminar el mes queda guardado lo último.')
+        : [campo('Cotización del dólar en el mes', cot), campo('Pesos al cierre', p), h('div', { class: 'mitades' }, campo('Dólares líquidos', l), campo('Dólares invertidos', i))],
       campo('Comentario', comentario),
     ], {
       guardar: () => {
         const n = leer(cot);
         if (n != null && n <= 0) throw new Error('La cotización tiene que ser mayor que cero.');
-        const fila = { mes: m, cotizacion: n, comentario: comentario.value.trim() };
-        if (!actual) Object.assign(fila, { pesos: leer(p), liquido_usd: leer(l), invertido_usd: leer(i) });
+        const fila = { mes: m, comentario: comentario.value.trim() };
+        if (!actual) Object.assign(fila, { cotizacion: n, pesos: leer(p), liquido_usd: leer(l), invertido_usd: leer(i) });
         return guardar(() => ok(db.from('fin_cierres').upsert(fila)), 'Guardado');
       },
     });

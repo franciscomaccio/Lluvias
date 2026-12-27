@@ -193,20 +193,22 @@
       const c = cierres.get(mes) || {};
       const de = (tipo) => suma(S.ahorros.filter((a) => a.mes === mes && a.tipo === tipo).map((a) => a.monto));
       const compra = de('compra'), uso = de('uso'), inversion = de('inversion') - de('rescate');
-      const cotizacion = c.cotizacion || (enCurso && S.config.cotiz_usd) || null;
+      const cotizacion = (enCurso && S.config.cotiz_usd) || c.cotizacion || null;
       const real = enCurso ? t.liquido : c.liquido_usd;
       const estimado = real == null;
       const liquido = !estimado ? real : previa && previa.liquido != null ? previa.liquido + compra - uso : null;
       const invertido = (enCurso ? t.invertido : c.invertido_usd) ?? null;
       const total = !estimado && invertido != null ? liquido + invertido : null;
       const gastos = gastosDe(S, mes, actual);
+      const pesos = (enCurso ? t.pesos : c.pesos) ?? null;
+      const pesosUsd = pesos != null && cotizacion ? pesos / cotizacion : null; // los dólares que se podrían comprar
       const dif = (a, b) => (a != null && b != null ? a - b : null);
       const cambioInvertido = previa ? dif(invertido, previa.invertido) : null;
       const inversionUsd = inversion === 0 ? 0 : cotizacion ? inversion / cotizacion : null;
       filas.push({
         mes, enCurso, compra, uso, inversion, inversionUsd, cotizacion, liquido, estimado, invertido, total,
         gastado: gastos && suma(gastos.map((g) => g.gastado)),
-        pesos: (enCurso ? t.pesos : c.pesos) ?? null, comentario: c.comentario || '',
+        pesos, pesosUsd, conPesos: total != null && pesosUsd != null ? total + pesosUsd : null, comentario: c.comentario || '',
         cambioLiquido: estimado ? compra - uso : previa && !previa.estimado ? dif(liquido, previa.liquido) : null,
         cambioInvertido, cambioTotal: previa ? dif(total, previa.total) : null,
         resultado: dif(cambioInvertido, inversionUsd), // lo que ganó o perdió lo invertido
