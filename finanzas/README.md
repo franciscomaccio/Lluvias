@@ -36,8 +36,12 @@ de Chaparrón, solo en la suya.
 - **Saldo**: el mes actual parte del total en pesos de la primera pantalla y resta lo
   que falta pagar; cada mes siguiente suma ingresos y resta gastos. Lo marcado como
   pagado o cobrado no cuenta en el mes actual.
-- **IPC**: proyecta 12 meses con el porcentaje mensual configurado. Un mes corregido a
+- **IPC**: proyecta 24 meses con el porcentaje mensual configurado y se alarga sola al
+  empezar cada mes (`fin_config.proyectado_hasta`), salvo lo que se cortó antes. Un mes corregido a
   mano no se pisa, salvo que se pida. Al cambiar el IPC se recalcula lo proyectado.
+- **Planilla de gastos**: lo que se escribe o se pega queda fijo. Si de esa celda salía una
+  proyección por IPC, se recalcula; si se vacía, la proyección también. En pantallas
+  táctiles, tocar una celda abre la ventana del monto.
 - **Tarjetas**: suma de consumos más el costo de firma de cada tarjeta (1,5 % por defecto).
 - **Consumos sin monto**: no se muestran en los meses que no tienen monto, salvo
   "...en 1 pago", que está siempre. Siguen guardados

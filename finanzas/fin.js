@@ -109,7 +109,13 @@
       if (data.length < N) return filas;
     }
   }
+  // Lo escrito en la planilla de gastos se ve enseguida y se guarda en orden, de a uno.
+  let cola = Promise.resolve(), pendientes = 0, version = 0;
   async function cargar() {
+    let v;
+    do { await cola; v = version; await leerTodo(() => v === version); } while (v !== version);
+  }
+  async function leerTodo(vale) {
     const claves = Object.keys(TABLAS);
     const [config, ...res] = await Promise.all([
       db.from('fin_config').select('*').single().then(({ data, error }) => { if (error) throw error; return data; }),
@@ -117,7 +123,7 @@
     ]);
     const n = { config };
     claves.forEach((k, i) => { n[k] = res[i]; });
-    S = n;
+    if (vale()) S = n;
   }
   const ok = async (consulta) => {
     const { data, error } = await consulta;
@@ -126,6 +132,7 @@
   };
   // Corre los cambios y vuelve a leer: la pantalla siempre muestra lo que quedó guardado.
   async function guardar(cambios, mensaje) {
+    pila.length = 0; // deshacer solo vale para lo último hecho en la planilla
     try {
       await cambios();
       await cargar();
@@ -354,10 +361,215 @@
       type: 'button', 'aria-pressed': String(modo === v),
       onclick: () => { modo = v; localStorage.setItem('finanzas-modo', v); pintar(); },
     }, t)));
-  const mesesPlanilla = () => Array.from({ length: 15 }, (_, i) => C.masMeses(mes, i));
+  const MESES = 24; // lo que muestran las planillas y alcanza la proyección por IPC
+  const mesesPlanilla = () => Array.from({ length: MESES }, (_, i) => C.masMeses(mes, i));
   const punto = (color) => h('span', { class: 'punto c-' + color });
 
   // ---------- gastos previstos ----------
+  // Planilla como en Excel: seleccionar, escribir, copiar, pegar, borrar y deshacer.
+  const pila = [];      // para deshacer: por cada cambio, las celdas tocadas y su fila anterior
+  let planilla = null;  // lo que está en pantalla: { items, ms, celdas }
+  let sel = null;       // { ancla, foco }, cada una { id, mes }
+  let editor = null;    // la celda que se está escribiendo
+  const lugar = (p) => ({ f: planilla.items.findIndex((i) => i.id === p.id), c: planilla.ms.indexOf(p.mes) });
+  const celda = (f, c) => ({ id: planilla.items[f].id, mes: planilla.ms[c] });
+  const limitar = (n, max) => Math.max(0, Math.min(max, n));
+  function rango() {
+    if (!planilla || !sel) return null;
+    const a = lugar(sel.ancla), b = lugar(sel.foco);
+    if (Math.min(a.f, a.c, b.f, b.c) < 0) return null;
+    return { f1: Math.min(a.f, b.f), f2: Math.max(a.f, b.f), c1: Math.min(a.c, b.c), c2: Math.max(a.c, b.c), foco: b, ancla: a };
+  }
+  function marcarSeleccion(enfocar) {
+    if (!planilla) return;
+    const r = rango();
+    planilla.celdas.forEach((fila, f) => fila.forEach((b, c) => {
+      const dentro = !!r && f >= r.f1 && f <= r.f2 && c >= r.c1 && c <= r.c2;
+      b.classList.toggle('sel', dentro);
+      b.classList.toggle('ancla', !!r && f === r.ancla.f && c === r.ancla.c);
+      b.tabIndex = (r ? f === r.foco.f && c === r.foco.c : !f && !c) ? 0 : -1;
+    }));
+    planilla.detalle.disabled = !r;
+    planilla.deshacer.disabled = !pila.length;
+    if (r && enfocar) {
+      const b = planilla.celdas[r.foco.f][r.foco.c];
+      b.focus({ preventScroll: true });
+      b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }
+  function seleccionar(f, c, extender) {
+    const p = celda(limitar(f, planilla.items.length - 1), limitar(c, planilla.ms.length - 1));
+    sel = { ancla: extender && rango() ? sel.ancla : p, foco: p };
+    marcarSeleccion(true);
+  }
+
+  // Aplica en pantalla y manda a guardar. Si algo falla, se vuelve a leer lo que quedó en la base.
+  let fallo = false;
+  function aplicarMontos(filas, borrar) {
+    const clave = (x) => x.item_id + '|' + x.mes, fuera = new Set([...filas, ...borrar].map(clave));
+    S.montos = [...S.montos.filter((m) => !fuera.has(clave(m))), ...filas];
+    version++;
+    pendientes++;
+    const porMes = new Map();
+    borrar.forEach((x) => porMes.set(x.mes, [...(porMes.get(x.mes) || []), x.item_id]));
+    cola = cola.then(async () => {
+      if (filas.length) await ok(db.from('fin_montos').upsert(filas));
+      for (const [m, ids] of porMes) await ok(db.from('fin_montos').delete().eq('mes', m).in('item_id', ids));
+    }).catch((e) => { console.error(e); fallo = true; });
+    cola.then(async () => {
+      if (--pendientes || !fallo) return;
+      fallo = false;
+      pila.length = 0;
+      avisar('No se pudo guardar todo. Revisá la conexión y lo que quedó en la planilla.');
+      try { if (S) { await cargar(); pintar(); } } catch (e) { console.error(e); }
+    });
+    pintar();
+  }
+  function escribir(cambios) {
+    const { filas, borrar } = C.cambiosPlanilla(S.montos, S.config.ipc_mensual, cambios);
+    if (!filas.length && !borrar.length) return false;
+    pila.push([...filas, ...borrar].map((x) => ({ item_id: x.item_id, mes: x.mes, fila: montoDe(x.item_id, x.mes) })));
+    if (pila.length > 30) pila.shift();
+    aplicarMontos(filas, borrar);
+    return true;
+  }
+  function deshacer() {
+    const antes = pila.pop();
+    if (!antes) return;
+    aplicarMontos(antes.filter((x) => x.fila).map((x) => x.fila), antes.filter((x) => !x.fila));
+    avisar('Deshecho');
+  }
+  window.addEventListener('beforeunload', (e) => { if (pendientes) e.preventDefault(); });
+
+  function editarCelda(texto) {
+    const r = rango();
+    if (!r) return;
+    const { f, c } = r.foco, p = celda(f, c), boton = planilla.celdas[f][c], x = montoDe(p.id, p.mes);
+    sel = { ancla: p, foco: p };
+    marcarSeleccion(false);
+    const i = h('input', { type: 'text', autocomplete: 'off', class: 'celda-editor', 'aria-label': `${planilla.items[f].nombre}, ${mesLargo(p.mes)}` });
+    i.value = texto == null ? editable(x && x.monto) : texto;
+    // Devuelve false si lo escrito no es un número y hay que seguir en la celda.
+    const cerrar = (guardarlo, df, dc, insistir) => {
+      if (editor !== cerrar) return true;
+      const n = guardarlo ? C.leerNumero(i.value) : null;
+      const mal = guardarlo && (Number.isNaN(n) || Math.abs(n) >= 1e13);
+      if (mal) avisar('Ese número no se entiende. Escribilo como 1.234,56.');
+      if (mal && insistir) return false;
+      editor = null;
+      i.replaceWith(boton);
+      if (df || dc) seleccionar(f + df, c + dc); else marcarSeleccion(insistir);
+      if (guardarlo && !mal) escribir([{ item_id: p.id, mes: p.mes, monto: n == null ? null : C.r2(n) }]);
+      if (pintarDespues) pintar();
+      return true;
+    };
+    editor = cerrar;
+    i.addEventListener('blur', () => cerrar(true, 0, 0, false));
+    i.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      const mover = { Enter: [e.shiftKey ? -1 : 1, 0], Tab: [0, e.shiftKey ? -1 : 1],
+        ...(texto == null ? {} : { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }) }[e.key];
+      if (mover) { e.preventDefault(); cerrar(true, ...mover, true); }
+      else if (e.key === 'Escape') { e.preventDefault(); cerrar(false, 0, 0, true); }
+    });
+    boton.replaceWith(i);
+    i.focus();
+    if (texto == null) i.select();
+  }
+  function vaciarSeleccion() {
+    const r = rango(), cambios = [];
+    if (!r) return;
+    for (let f = r.f1; f <= r.f2; f++) for (let c = r.c1; c <= r.c2; c++) { const p = celda(f, c); cambios.push({ item_id: p.id, mes: p.mes, monto: null }); }
+    escribir(cambios);
+  }
+  function pegar(texto) {
+    const r = rango();
+    if (!r || !texto) return;
+    let datos;
+    try { datos = C.leerPegado(texto); } catch (e) { avisar(`No se pegó nada: ${e.message}. Copiá solo las celdas con montos.`); return; }
+    const alto = datos.length, ancho = Math.max(...datos.map((x) => x.length));
+    // Si lo seleccionado es un múltiplo de lo copiado, se repite hasta llenarlo.
+    const veces = (hay, trae) => (hay % trae ? trae : hay);
+    const filas = veces(r.f2 - r.f1 + 1, alto), columnas = veces(r.c2 - r.c1 + 1, ancho);
+    const cambios = [];
+    let afuera = 0;
+    for (let i = 0; i < filas; i++) for (let j = 0; j < columnas; j++) {
+      const monto = datos[i % alto][j % ancho];
+      if (monto === undefined) continue;
+      const f = r.f1 + i, c = r.c1 + j;
+      if (f >= planilla.items.length || c >= planilla.ms.length) { if (monto != null) afuera++; continue; }
+      const p = celda(f, c);
+      cambios.push({ item_id: p.id, mes: p.mes, monto });
+    }
+    sel = { ancla: celda(r.f1, r.c1), foco: celda(limitar(r.f1 + filas - 1, planilla.items.length - 1), limitar(r.c1 + columnas - 1, planilla.ms.length - 1)) };
+    if (!escribir(cambios)) marcarSeleccion(true);
+    if (afuera) avisar(`${afuera === 1 ? 'Un monto quedó' : afuera + ' montos quedaron'} afuera de la planilla y no se ${afuera === 1 ? 'pegó' : 'pegaron'}.`);
+  }
+  const enPlanilla = (e) => !!planilla && !editor && !!e && !!e.closest && !!e.closest('.planilla td');
+  const copiar = (e) => {
+    const r = enPlanilla(document.activeElement) && rango();
+    if (!r) return false;
+    const filas = [];
+    for (let f = r.f1; f <= r.f2; f++) {
+      filas.push(planilla.ms.slice(r.c1, r.c2 + 1).map((m) => { const x = montoDe(planilla.items[f].id, m); return x ? String(x.monto).replace('.', ',') : ''; }).join('\t'));
+    }
+    e.preventDefault();
+    e.clipboardData.setData('text/plain', filas.join('\n'));
+    return true;
+  };
+  document.addEventListener('copy', copiar);
+  document.addEventListener('cut', (e) => { if (copiar(e)) vaciarSeleccion(); });
+  document.addEventListener('paste', (e) => {
+    if (!enPlanilla(document.activeElement) || !rango()) return;
+    e.preventDefault();
+    pegar(e.clipboardData.getData('text/plain'));
+  });
+  function teclaPlanilla(e) {
+    if (!enPlanilla(e.target)) return;
+    if (!rango()) { const i = planilla.celdas.findIndex((x) => x.includes(e.target)); sel = { ancla: celda(i, planilla.celdas[i].indexOf(e.target)) }; sel.foco = sel.ancla; }
+    const r = rango(), { f, c } = r.foco, ctrl = e.ctrlKey || e.metaKey, F = planilla.items.length - 1, M = planilla.ms.length - 1;
+    const flecha = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+    if (flecha) { const paso = ctrl ? 1000 : 1; seleccionar(f + flecha[0] * paso, c + flecha[1] * paso, e.shiftKey); }
+    else if (e.key === 'Home') seleccionar(ctrl ? 0 : f, 0, e.shiftKey);
+    else if (e.key === 'End') seleccionar(ctrl ? F : f, M, e.shiftKey);
+    else if (e.key === 'Tab') { const n = c + (e.shiftKey ? -1 : 1); if (n < 0 || n > M) return; seleccionar(f, n); }
+    else if (e.key === 'Enter' || e.key === 'F2') editarCelda();
+    else if (e.key === 'Delete' || e.key === 'Backspace') vaciarSeleccion();
+    else if (e.key === 'Escape') seleccionar(f, c);
+    else if (e.key === ' ') { if (e.shiftKey) { sel = { ancla: celda(r.f1, 0), foco: celda(r.f2, M) }; marcarSeleccion(true); } }
+    else if (ctrl && e.key.toLowerCase() === 'z' && !e.shiftKey) deshacer();
+    else if (ctrl && e.key.toLowerCase() === 'a') { sel = { ancla: celda(0, 0), foco: celda(F, M) }; marcarSeleccion(false); }
+    else if (!ctrl && !e.altKey && /^[\d,.-]$/.test(e.key)) editarCelda(e.key);
+    else return;
+    e.preventDefault();
+  }
+  // Con el mouse se selecciona, y arrastrando se elige un rango. Con el dedo se abre la ventana del monto.
+  let punteroTactil = true;
+  const posicionDe = (e) => { const b = e && e.closest && e.closest('[data-f]'); return b && [Number(b.dataset.f), Number(b.dataset.c)]; };
+  function punteroPlanilla(e) {
+    punteroTactil = e.pointerType === 'touch';
+    const p = posicionDe(e.target);
+    if (punteroTactil || !p || e.button) return;
+    if (editor) editor(true, 0, 0, false);
+    seleccionar(...p, e.shiftKey);
+    const mover = (ev) => {
+      if (!planilla) return;
+      const marco = document.querySelector('.planilla'), m = marco.getBoundingClientRect();
+      marco.scrollBy(ev.clientX > m.right - 24 ? 24 : ev.clientX < m.left + 150 ? -24 : 0, ev.clientY > m.bottom - 24 ? 24 : ev.clientY < m.top + 40 ? -24 : 0);
+      const q = posicionDe(document.elementFromPoint(ev.clientX, ev.clientY));
+      const r = rango();
+      if (q && r && (q[0] !== r.foco.f || q[1] !== r.foco.c)) { sel = { ancla: sel.ancla, foco: celda(...q) }; marcarSeleccion(false); }
+    };
+    const soltar = () => {
+      document.removeEventListener('pointermove', mover);
+      document.removeEventListener('pointerup', soltar);
+      document.removeEventListener('pointercancel', soltar);
+    };
+    document.addEventListener('pointermove', mover);
+    document.addEventListener('pointerup', soltar);
+    document.addEventListener('pointercancel', soltar);
+  }
+
   const montoDe = (id, m) => S.montos.find((x) => x.item_id === id && x.mes === m);
   const claseMonto = (m) => (!m ? 'vacio' : m.hecho ? 'hecho' : m.base_mes ? 'proyectado' : '');
 
@@ -367,14 +579,14 @@
     const monto = inMonto(actual && actual.monto);
     const proyecta = inTilde(hijos.length > 0), pisar = inTilde(false), hecho = inTilde(actual && actual.hecho);
     const nota = h('p', { class: 'chico suave' });
-    const proximos = Array.from({ length: 12 }, (_, i) => C.masMeses(m, i + 1));
+    const proximos = Array.from({ length: MESES }, (_, i) => C.masMeses(m, i + 1));
     const manuales = proximos.filter((x) => { const r = montoDe(item.id, x); return r && !r.base_mes; });
     const filaPisar = tilde(`Reemplazar también ${manuales.length === 1 ? 'el mes cargado' : 'los ' + manuales.length + ' meses cargados'} a mano`, pisar);
     const refrescar = () => {
       filaPisar.hidden = !proyecta.checked || !manuales.length;
       const n = C.leerNumero(monto.value);
       nota.textContent = proyecta.checked && n
-        ? `${nfEdit.format(S.config.ipc_mensual)} % por mes: llega a ${pesos(C.proyectar(n, S.config.ipc_mensual, 12))} en ${mesLargo(proximos[11])}.`
+        ? `${nfEdit.format(S.config.ipc_mensual)} % por mes: llega a ${pesos(C.proyectar(n, S.config.ipc_mensual, MESES))} en ${mesLargo(proximos[MESES - 1])}.`
         : actual && actual.base_mes ? `Proyectado desde ${mesLargo(actual.base_mes)}. Si lo cambiás, queda fijo.` : '';
     };
     [monto, proyecta].forEach((x) => x.addEventListener('input', refrescar));
@@ -383,7 +595,7 @@
 
     dialogo(`${item.nombre}, ${mesLargo(m)}`, [
       campo('Monto', monto),
-      tilde('Proyectar por inflación (IPC) los próximos 12 meses', proyecta),
+      tilde(`Proyectar por inflación (IPC) los próximos ${MESES} meses`, proyecta),
       filaPisar, nota,
       m <= C.mesDe(C.hoy()) && tilde(item.tipo === 'ingreso' ? 'Ya lo cobré' : 'Ya lo pagué', hecho),
     ], {
@@ -474,11 +686,12 @@
     });
   }
 
-  const botonMonto = (item, m) => {
+  const botonMonto = (item, m, extra) => {
     const x = montoDe(item.id, m);
     return h('button', {
+      ...extra,
       type: 'button', class: 'valor ' + claseMonto(x), 'aria-label': `${item.nombre}, ${mesLargo(m)}: ${x ? num(x.monto) : 'sin monto'}`,
-      onclick: () => editarMonto(item, m),
+      onclick: () => { if (!extra || punteroTactil) editarMonto(item, m); },
     }, x ? num(x.monto) : '–');
   };
 
@@ -516,13 +729,22 @@
     const ms = mesesPlanilla();
     const F = C.flujo(S, ms, C.hoy());
     const suma = (t, fn) => h('tr', { class: 'suma' }, h('th', { scope: 'row' }, t), ms.map((m) => { const v = fn(F[m]); return h('td', {}, v == null ? '' : saldo(v)); }));
-    return [cabeza, h('div', { class: 'tabla-marco' }, h('table', {},
+    const items = [...gastos, ...ingresos];
+    const celdas = items.map((i, f) => ms.map((m, c) => botonMonto(i, m, { 'data-f': f, 'data-c': c })));
+    const filaMontos = (i) => filaTabla(i, ms, (m) => celdas[items.indexOf(i)][ms.indexOf(m)], () => editarItem(i));
+    const detalle = h('button', { type: 'button', class: 'boton', onclick: () => { const r = rango(); if (r) editarMonto(planilla.items[r.foco.f], planilla.ms[r.foco.c]); } }, 'Proyectar o marcar pagado');
+    const atras = h('button', { type: 'button', class: 'boton', onclick: deshacer }, 'Deshacer');
+    planilla = { items, ms, celdas, detalle, deshacer: atras };
+    return [cabeza, h('div', { class: 'ayuda-planilla' }, detalle, atras,
+      h('p', { class: 'chico suave' }, 'Hacé clic en una celda y escribí. Arrastrá para elegir varias; Ctrl+C copia, Ctrl+V pega y Supr vacía.')),
+    h('div', { class: 'tabla-marco planilla', onkeydown: teclaPlanilla, onpointerdown: punteroPlanilla,
+      onmousedown: (e) => { if (posicionDe(e.target)) e.preventDefault(); }, ondblclick: (e) => { if (posicionDe(e.target) && !punteroTactil) editarCelda(); } }, h('table', {},
       h('thead', {}, h('tr', {}, h('th', {}, 'Ítem'), ms.map((m) => h('th', { scope: 'col', class: m === actual ? 'actual' : '' }, mesCorto(m))))),
       h('tbody', {},
         h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Tarjetas'), ms.map((m) => h('td', {}, num(F[m].tarjetas)))),
-        gastos.map((i) => filaTabla(i, ms, (m) => botonMonto(i, m), () => editarItem(i))),
+        gastos.map(filaMontos),
         h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Total de gastos'), ms.map((m) => h('td', {}, num(F[m].gastos)))),
-        ingresos.map((i) => filaTabla(i, ms, (m) => botonMonto(i, m), () => editarItem(i))),
+        ingresos.map(filaMontos),
         suma('Disponible hoy', (f) => f.disponible),
         suma('Saldo anterior', (f) => f.anterior),
         suma('Diferencia del mes', (f) => (f.disponible != null ? null : f.neto)),
@@ -716,7 +938,7 @@
       h('div', { class: 'grafico' }, svg, detalle));
   }
   function graficoTarjetas(tarjetas) {
-    const ms = Array.from({ length: 12 }, (_, i) => C.masMeses(mes, i));
+    const ms = mesesPlanilla();
     const series = tarjetas.map((t) => ({ nombre: t.nombre, clase: 'c-' + t.color, valores: ms.map((m) => C.tarjetaMes(S, t, m).total) }))
       .filter((s) => s.valores.some(Boolean));
     if (!series.length) return null;
@@ -982,7 +1204,10 @@
     if (!S) return;
     const activo = document.activeElement;
     pintarDespues = !!activo && activo.matches('#vista input.monto') && activo.value !== activo.defaultValue;
+    if (editor) pintarDespues = true;
     if (pintarDespues) return;
+    const conPlanilla = enPlanilla(activo);
+    planilla = null;
     const marco = document.querySelector('.tabla-marco');
     const pos = marco && [marco.scrollLeft, marco.scrollTop];
     const foco = document.activeElement && document.activeElement.getAttribute('aria-label');
@@ -994,10 +1219,13 @@
     const nuevo = document.querySelector('.tabla-marco');
     if (nuevo && pos) nuevo.scrollTo(...pos);
     if (foco) { const e = [...$('vista').querySelectorAll('[aria-label]')].find((x) => x.getAttribute('aria-label') === foco); if (e) e.focus({ preventScroll: true }); }
+    marcarSeleccion(conPlanilla);
   }
 
   function mostrarIngreso(error) {
     S = null;
+    pila.length = 0;
+    sel = editor = planilla = null;
     if (D.open) D.close();
     D.replaceChildren();
     $('vista').replaceChildren();
@@ -1010,11 +1238,21 @@
     try { await db.auth.signOut({ scope: 'local' }); } catch (e) { console.error(e); }
     sessionStorage.removeItem(CLAVE_SESION);
   }
+  // Al empezar un mes, la proyección por IPC se alarga para seguir cubriendo la planilla.
+  async function extenderProyecciones() {
+    const hasta = S.config.proyectado_hasta, nuevo = C.masMeses(C.mesDe(C.hoy()), MESES - 1);
+    if (!hasta || hasta >= nuevo) return;
+    const filas = C.extender(S.montos, S.config.ipc_mensual, hasta, nuevo);
+    if (filas.length) await ok(db.from('fin_montos').upsert(filas, { ignoreDuplicates: true }));
+    await ok(db.from('fin_config').update({ proyectado_hasta: nuevo }).eq('id', true));
+    await cargar();
+  }
   async function entrar({ conClave } = {}) {
     const { data: dueno, error } = await db.rpc('fin_es_dueno');
     if (error) { console.error(error); mostrarIngreso('No se pudo conectar. Probá de nuevo.'); return; }
     if (dueno !== true) { await salir('Esta cuenta no tiene acceso.'); return; }
     try { await cargar(); } catch (e) { console.error(e); mostrarIngreso('No se pudieron leer los datos. Probá de nuevo.'); return; }
+    try { await extenderProyecciones(); } catch (e) { console.error(e); } // se reintenta al volver a entrar
     ultimoUso = Date.now();
     $('ingreso').hidden = true;
     $('app').hidden = false;

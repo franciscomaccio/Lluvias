@@ -139,6 +139,15 @@ tr.suma th, tr.suma td { padding: 7px 10px; font-weight: 600; }
 .detalle p:first-child::first-letter { text-transform: uppercase; }
 .detalle strong { font-variant-numeric: tabular-nums; }
 
+.ayuda-planilla { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.planilla td button, .planilla thead { user-select: none; }
+.planilla td button { scroll-margin: 44px 12px 12px 222px; }
+.planilla td button.sel { background: var(--marca-suave); }
+.planilla td button.ancla { box-shadow: inset 0 0 0 2px var(--marca); }
+.planilla td button:focus-visible { outline: 0; }
+.celda-editor { display: block; min-width: 84px; min-height: 32px; padding: 4px 9px; border: 2px solid var(--marca); border-radius: 0; font-size: inherit; text-align: right; font-variant-numeric: tabular-nums; }
+@media (pointer: coarse) { .ayuda-planilla { display: none; } }
+
 dialog { border: 1px solid var(--linea); border-radius: 14px; background: var(--panel); color: var(--texto); width: min(420px, calc(100vw - 24px)); padding: 20px; }
 dialog::backdrop { background: rgba(0, 0, 0, .45); }
 dialog form { display: grid; gap: 14px; }

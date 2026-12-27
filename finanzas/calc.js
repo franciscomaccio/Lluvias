@@ -186,6 +186,61 @@
     return { filas, ritmo: cambios.length ? suma(cambios) / cambios.length : null, meses: cambios.length };
   }
 
-  const api = { hoy, mesDe, masMeses, difMeses, finDeMes, dias, habiles, feriados, leerNumero, proyectar, fima, rendimientoFima, valorCuenta, totales, tarjetaMes, flujo, resumen, r2 };
+  // Texto copiado de una planilla: filas por renglón, columnas por tabulación. null es celda vacía.
+  function leerPegado(texto) {
+    return texto.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n').map((r) => r.split('\t').map((celda) => {
+      const t = celda.trim();
+      if (t === '' || t === '–' || t === '-') return null;
+      // "1,234.56" y "50,000" son de otro formato: mejor no adivinar.
+      const n = /,.*\.|,\d{3}$/.test(t) ? NaN : leerNumero(t);
+      if (n == null || !Number.isFinite(n) || Math.abs(n) >= 1e13) throw new Error(`"${t.slice(0, 30)}" no es un monto`);
+      return r2(n);
+    }));
+  }
+
+  // Qué guardar al escribir montos en la planilla de gastos. Lo escrito queda fijo; lo que
+  // estaba proyectado desde esa celda se recalcula, o se vacía si la celda se vacía.
+  function cambiosPlanilla(montos, ipc, cambios) {
+    const clave = (x) => x.item_id + '|' + x.mes;
+    const antes = new Map(montos.map((m) => [clave(m), m])), tocadas = new Map(cambios.map((x) => [clave(x), x]));
+    const cambia = (x) => { const a = antes.get(clave(x)); return x.monto == null ? !!a : !a || a.monto !== x.monto; };
+    const filas = [], borrar = [];
+    for (const x of tocadas.values()) {
+      const { item_id, mes, monto } = x, a = antes.get(clave(x));
+      if (!cambia(x)) {
+        const base = a && a.base_mes && tocadas.get(clave({ item_id, mes: a.base_mes }));
+        if (base && cambia(base)) filas.push({ item_id, mes, monto, base_mes: null, hecho: a.hecho });
+        continue;
+      }
+      if (monto == null) borrar.push({ item_id, mes });
+      else filas.push({ item_id, mes, monto, base_mes: null, hecho: !!a && a.hecho });
+      for (const h of montos) {
+        if (h.item_id !== item_id || h.base_mes !== mes || tocadas.has(clave(h))) continue;
+        if (h.hecho) { if (monto == null) filas.push({ item_id, mes: h.mes, monto: h.monto, base_mes: null, hecho: true }); }
+        else if (monto == null) borrar.push({ item_id, mes: h.mes });
+        else filas.push({ item_id, mes: h.mes, monto: proyectar(monto, ipc, difMeses(mes, h.mes)), base_mes: mes, hecho: false });
+      }
+    }
+    return { filas, borrar };
+  }
+
+  // Al avanzar el mes, sigue las proyecciones que llegaban al final (hasta) por los meses nuevos.
+  // Las que terminan antes se cortaron a propósito y quedan como están.
+  function extender(montos, ipc, hasta, nuevoHasta) {
+    const porItem = new Map(), filas = [];
+    montos.forEach((m) => porItem.set(m.item_id, [...(porItem.get(m.item_id) || []), m]));
+    porItem.forEach((suyos, item_id) => {
+      const ultimo = suyos.filter((m) => m.base_mes).sort((a, b) => (a.mes < b.mes ? 1 : -1))[0];
+      if (!ultimo || ultimo.mes < hasta) return;
+      const base = suyos.find((m) => m.mes === ultimo.base_mes) || ultimo;
+      const cargados = new Set(suyos.map((m) => m.mes));
+      for (let m = masMeses(hasta, 1); m <= nuevoHasta; m = masMeses(m, 1)) {
+        if (!cargados.has(m)) filas.push({ item_id, mes: m, monto: proyectar(base.monto, ipc, difMeses(base.mes, m)), base_mes: ultimo.base_mes, hecho: false });
+      }
+    });
+    return filas;
+  }
+
+  const api = { hoy, mesDe, masMeses, difMeses, finDeMes, dias, habiles, feriados, leerNumero, proyectar, fima, rendimientoFima, valorCuenta, totales, tarjetaMes, flujo, resumen, leerPegado, cambiosPlanilla, extender, r2 };
   if (typeof module !== 'undefined') module.exports = api; else raiz.Calc = api;
 })(typeof window === 'undefined' ? globalThis : window);
