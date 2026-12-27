@@ -309,6 +309,66 @@
     return filas;
   }
 
-  const api = { hoy, mesDe, masMeses, difMeses, finDeMes, dias, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, metaAhorro, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
+  // ---------- gastos por día trabajado ----------
+  const porDiaDe = (S, itemId) => S.porDia.find((p) => p.item_id === itemId);
+  // Valor de la hora en un mes: el último puesto a mano, más el IPC de cada mes que pasó. Para
+  // enero se usa el IPC de noviembre. Si todavía no salió, se estima con el de las proyecciones.
+  function valorHora(S, itemId, mes) {
+    const ancla = S.porDiaValores.filter((v) => v.item_id === itemId && v.mes <= mes).sort((a, b) => (a.mes < b.mes ? 1 : -1))[0];
+    if (!ancla) return null;
+    const publicados = new Map(S.ipc.map((x) => [x.mes, x.valor]));
+    let valor = ancla.valor, ultimo = null, estimados = 0;
+    for (let m = ancla.mes; m < mes;) {
+      m = masMeses(m, 1);
+      const de = masMeses(m, -2), real = publicados.get(de), ipc = real == null ? S.config.ipc_mensual : real;
+      ultimo = { previo: valor, mes: de, ipc, estimado: real == null };
+      if (real == null) estimados++;
+      valor = r2(valor * (1 + ipc / 100));
+    }
+    return { valor, ancla, ultimo, estimados };
+  }
+  function porDia(S, p, mes) {
+    const hora = valorHora(S, p.item_id, mes);
+    if (!hora) return null;
+    const suyos = S.porDiaPagos.filter((x) => x.item_id === p.item_id && mesDe(x.fecha) === mes);
+    const deDia = new Map(suyos.filter((x) => x.clase === 'dia').map((x) => [x.fecha, x]));
+    const extra = new Set(S.feriados.map((x) => x.fecha)), dias = [], sinTrabajo = [], fin = finDeMes(mes);
+    for (let f = mes; f <= fin; f = masDias(f, 1)) {
+      const x = deDia.get(f), toca = p.dias.includes(new Date(utc(f)).getUTCDay());
+      const feriado = feriados(Number(f.slice(0, 4))).has(f) || extra.has(f), comun = toca && !feriado;
+      if (toca && feriado && !x) sinTrabajo.push(f);
+      if (!comun && !x) continue;
+      const horas = x && x.horas != null ? x.horas : p.horas, pagado = x ? x.pagado : null;
+      dias.push({ fecha: f, comun, horas, pagado, monto: pagado != null ? pagado : r2(horas * hora.valor) });
+    }
+    const jornales = r2(suma(dias.map((d) => d.monto)));
+    const pagoDe = (clase) => { const x = suyos.find((y) => y.clase === clase); return x ? x.pagado : null; };
+    const ag = pagoDe('aguinaldo'), otros = pagoDe('otro') || 0;
+    const lleva = p.aguinaldo && /-(06|12)-/.test(mes);
+    const aguinaldo = lleva ? { pagado: ag, monto: ag != null ? ag : r2(jornales / 2) } : null;
+    const total = r2(jornales + (aguinaldo ? aguinaldo.monto : 0));
+    const pagado = r2(suma(dias.map((d) => d.pagado || 0)) + (aguinaldo && ag ? ag : 0) + otros);
+    return { hora, dias, sinTrabajo, jornales, aguinaldo, otros, total, pagado, queda: Math.max(0, r2(total - pagado)) };
+  }
+  // Lo que hay que corregir en los montos para que coincidan con el cálculo, en los meses dados.
+  function montosPorDia(S, meses) {
+    const filas = [];
+    S.porDia.forEach((p) => meses.forEach((mes) => {
+      const c = porDia(S, p, mes);
+      if (!c) return;
+      const m = S.montos.find((x) => x.item_id === p.item_id && x.mes === mes);
+      const fila = { item_id: p.item_id, mes, monto: c.total, base_mes: null, hecho: false, gastado: c.pagado };
+      if (!m || Object.keys(fila).some((k) => m[k] !== fila[k])) filas.push(fila);
+    }));
+    return filas;
+  }
+  // Lo publicado, revisado antes de guardarlo. El IPC sale del Indec; de los feriados solo
+  // interesan los que no están en la ley, porque los trasladables llegan con su fecha original.
+  const leerIpc = (xs) => xs.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.fecha) && x.fecha >= '2026-01-01' && Number.isFinite(x.valor) && x.valor > -10 && x.valor < 60)
+    .map((x) => ({ mes: mesDe(x.fecha), valor: r2(x.valor) }));
+  const leerFeriados = (xs) => xs.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.fecha) && x.tipo !== 'trasladable' && !feriados(Number(x.fecha.slice(0, 4))).has(x.fecha))
+    .map((x) => ({ fecha: x.fecha, nombre: String(x.nombre || '').slice(0, 80) }));
+
+  const api = { porDiaDe, valorHora, porDia, montosPorDia, leerIpc, leerFeriados, hoy, mesDe, masMeses, difMeses, finDeMes, dias, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, metaAhorro, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
   if (typeof module !== 'undefined') module.exports = api; else raiz.Calc = api;
 })(typeof window === 'undefined' ? globalThis : window);

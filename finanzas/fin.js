@@ -142,6 +142,8 @@
     tarjetas: ['fin_tarjetas', 'id'], consumos: ['fin_consumos', 'id'], consumoMontos: ['fin_consumo_montos', 'consumo_id,mes'],
     pagos: ['fin_tarjeta_pagos', 'tarjeta_id,mes'],
     ahorros: ['fin_movimientos', 'id'], gastosMes: ['fin_gastos', 'mes,clave'], cierres: ['fin_cierres', 'mes'],
+    porDia: ['fin_por_dia', 'item_id'], porDiaValores: ['fin_por_dia_valores', 'item_id,mes'], porDiaPagos: ['fin_por_dia_pagos', 'item_id,fecha,clase'],
+    ipc: ['fin_ipc', 'mes'], feriados: ['fin_feriados', 'fecha'],
   };
   async function todo(tabla, orden) {
     const filas = [], N = 1000; // la API devuelve de a 1000
@@ -159,6 +161,16 @@
   async function cargar() {
     let v;
     do { await cola; v = version; await leerTodo(() => v === version); } while (v !== version);
+    await ajustarPorDia();
+  }
+  // Los gastos por día se vuelven a calcular en cada lectura, desde el mes en curso. Los meses
+  // cerrados quedan como estaban.
+  async function ajustarPorDia() {
+    const actual = C.mesDe(C.hoy()), filas = C.montosPorDia(S, Array.from({ length: MESES }, (_, i) => C.masMeses(actual, i)));
+    if (!filas.length) return;
+    const claves = new Set(filas.map((x) => x.item_id + x.mes));
+    S.montos = [...S.montos.filter((m) => !claves.has(m.item_id + m.mes)), ...filas];
+    try { await ok(db.from('fin_montos').upsert(filas)); } catch (e) { console.error(e); } // se reintenta en la próxima lectura
   }
   async function leerTodo(vale) {
     const claves = Object.keys(TABLAS);
@@ -259,7 +271,7 @@
       h('h2', {}, titulo), campos, error, h('div', { class: 'pie' }, botones));
     D.replaceChildren(form);
     D.showModal();
-    const primero = form.querySelector('input:not([type=checkbox])');
+    const primero = !form.querySelector('.dias') && form.querySelector('input:not([type=checkbox])'); // la lista de días no abre el teclado
     if (primero) { primero.focus(); primero.select(); }
   }
   const campo = (texto, input) => h('label', {}, texto, input);
@@ -580,6 +592,10 @@
   }
   // Guarda un cambio de la planilla y lo deja listo para deshacer.
   function anotar(filas, borrar) {
+    const suelto = (x) => !C.porDiaDe(S, x.item_id), antes = filas.length + borrar.length;
+    filas = filas.filter(suelto);
+    borrar = borrar.filter(suelto);
+    if (filas.length + borrar.length < antes) avisar(`${S.items.find((i) => C.porDiaDe(S, i.id)).nombre} se calcula por día: tocá su monto para cambiarlo.`);
     if (!filas.length && !borrar.length) return false;
     pila.push([...filas, ...borrar].map((x) => ({ item_id: x.item_id, mes: x.mes, fila: montoDe(x.item_id, x.mes) })));
     if (pila.length > 30) pila.shift();
@@ -598,6 +614,7 @@
     const r = rango();
     if (!r) return;
     const { f, c } = r.foco, p = celda(f, c), boton = planilla.celdas[f][c], x = montoDe(p.id, p.mes);
+    if (C.porDiaDe(S, p.id)) { editarMonto(planilla.items[f], p.mes); return; }
     sel = { ancla: p, foco: p };
     marcarSeleccion(false);
     const i = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', class: 'celda-editor', 'aria-label': `${planilla.items[f].nombre}, ${mesLargo(p.mes)}` });
@@ -800,9 +817,143 @@
   // Lo que se ve y se suma: en los gastos que se pagan de a poco, lo que queda de este mes.
   const cuenta = (item, x) => C.queda(item, x, C.mesDe(C.hoy()));
   const vaDeAPoco = (item, m) => item.de_a_poco && m === C.mesDe(C.hoy());
-  const claseMonto = (m) => (!m ? 'vacio' : m.hecho ? 'hecho' : m.base_mes ? 'proyectado' : '');
+  const claseMonto = (m) => (!m ? 'vacio' : m.hecho ? 'hecho' : m.base_mes || (C.porDiaDe(S, m.item_id) && m.mes > C.mesDe(C.hoy())) ? 'proyectado' : '');
+
+  // ---------- gastos por día trabajado ----------
+  const nombreDia = (f) => fechaMes(f, { weekday: 'long', day: 'numeric' });
+  const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  function editarPorDia(item, m) {
+    const p = C.porDiaDe(S, item.id), c = C.porDia(S, p, m);
+    if (!c) { avisar('No hay un valor de la hora para ese mes.'); return; }
+    const leeHoras = (i) => { const n = leer(i, { vacio: 0, min: 0 }); if (n > 24) throw new Error('Las horas de un día van de 0 a 24.'); return n; };
+    const valor = inMonto(c.hora.valor), otros = inMonto(c.otros || null), resumen = h('p', { class: 'resumen-dias', role: 'status' });
+    const filas = [], lista = h('div', { class: 'dias' });
+    const pagoAg = c.aguinaldo && inTilde(c.aguinaldo.pagado != null), montoAg = h('span', { class: 'num' });
+    const agregar = (d) => {
+      const horas = inMonto(d.horas, { 'aria-label': 'Horas del ' + nombreDia(d.fecha) }), paga = inTilde(d.pagado != null), monto = h('span', { class: 'num' });
+      const f = { ...d, inHoras: horas, inPaga: paga, monto };
+      filas.push(f);
+      filas.sort((a, b) => (a.fecha < b.fecha ? -1 : 1));
+      f.fila = h('div', { class: 'dia' }, tilde(nombreDia(d.fecha), paga), horas, h('span', { class: 'suave' }, 'h'), monto);
+      lista.replaceChildren(...filas.map((x) => x.fila));
+      [horas, paga].forEach((x) => x.addEventListener('input', calcular));
+    };
+    // Lo ya pagado no cambia si después cambia el valor de la hora, salvo que se cambien sus horas.
+    const cobra = (f, hora) => { const n = leeHoras(f.inHoras); return f.pagado != null && n === f.horas ? f.pagado : C.r2(n * hora); };
+    function cuentas() {
+      const hora = leer(valor, { min: 0.01 });
+      if (hora == null) throw new Error('Falta el valor de la hora.');
+      const montos = filas.map((f) => cobra(f, hora)), jornales = C.r2(montos.reduce((a, x) => a + x, 0));
+      const ag = !c.aguinaldo ? 0 : pagoAg.checked && c.aguinaldo.pagado != null ? c.aguinaldo.pagado : C.r2(jornales / 2);
+      const sueltos = leer(otros, { vacio: 0, min: 0 });
+      const pagado = C.r2(montos.reduce((a, x, i) => a + (filas[i].inPaga.checked ? x : 0), 0) + (pagoAg && pagoAg.checked ? ag : 0) + sueltos);
+      return { hora, montos, ag, sueltos, total: C.r2(jornales + ag), pagado };
+    }
+    let tocado = false;
+    function calcular(cambio) {
+      if (cambio) tocado = true;
+      let x;
+      try { x = cuentas(); } catch (e) { return; } // a medio escribir
+      filas.forEach((f, i) => { f.monto.textContent = num(x.montos[i]); });
+      montoAg.textContent = num(x.ag);
+      resumen.replaceChildren(h('strong', {}, 'Quedan ' + pesos(Math.max(0, x.total - x.pagado))), ` de ${pesos(x.total)}. Pagado: ${pesos(x.pagado)}.`);
+    }
+    c.dias.forEach(agregar);
+    [valor, otros, pagoAg].filter(Boolean).forEach((x) => x.addEventListener('input', calcular));
+    const u = c.hora.ultimo, pc = (n) => nfEdit.format(n) + ' %';
+    const origen = !u ? 'Puesto a mano desde este mes. Los siguientes suman el IPC.'
+      : `${pesos2(u.previo)} más ${pc(u.ipc)}, ${u.estimado ? `estimado: falta publicar el IPC de ${mesLargo(u.mes)}` : `IPC de ${mesLargo(u.mes)}`}. Si lo cambiás, los meses siguientes parten de ese valor.`;
+    const nuevo = h('input', { type: 'date', min: m, max: C.finDeMes(m), 'aria-label': 'Otro día trabajado' });
+    nuevo.addEventListener('change', () => {
+      const f = nuevo.value;
+      if (!f || C.mesDe(f) !== m || filas.some((x) => x.fecha === f)) return;
+      agregar({ fecha: f, comun: false, horas: p.horas, pagado: null });
+      nuevo.value = '';
+      calcular(true);
+    });
+    calcular();
+    dialogo(`${item.nombre}, ${mesLargo(m)}`, [
+      resumen, h('p', { class: 'chico suave' }, 'Tildá los días que ya pagaste. Si un día no vino, poné 0 horas.'), lista,
+      c.sinTrabajo.length > 0 && h('p', { class: 'chico suave' }, `No cuenta por feriado: ${new Intl.ListFormat('es').format(c.sinTrabajo.map(nombreDia))}.`),
+      c.aguinaldo && h('div', { class: 'dia aguinaldo' }, tilde('Aguinaldo, 50 % del mes', pagoAg), montoAg),
+      h('div', { class: 'mitades' }, campo('Agregar otro día', nuevo), campo('Otros pagos a cuenta', otros)),
+      campo('Valor de la hora', valor), h('p', { class: 'chico suave' }, origen),
+      h('button', { type: 'button', class: 'boton', onclick: () => {
+        if (tocado) { avisar('Primero guardá los cambios de este mes.'); return; }
+        D.close();
+        editarReglaPorDia(item, () => editarPorDia(item, m));
+      } }, 'Días y horas de siempre'),
+    ], {
+      guardar: () => {
+        const x = cuentas(), poner = [], sacar = [];
+        const fila = (fecha, clase, horas, pagado) => ({ item_id: item.id, fecha, clase, horas, pagado });
+        filas.forEach((f, i) => {
+          const n = leeHoras(f.inHoras), propias = f.comun && n === p.horas ? null : n, pagado = f.inPaga.checked ? x.montos[i] : null;
+          if (propias == null && pagado == null || (!f.comun && n === 0)) sacar.push([f.fecha, 'dia']); else poner.push(fila(f.fecha, 'dia', propias, pagado));
+        });
+        if (c.aguinaldo) { if (pagoAg.checked) poner.push(fila(m, 'aguinaldo', null, x.ag)); else sacar.push([m, 'aguinaldo']); }
+        if (x.sueltos) poner.push(fila(m, 'otro', null, x.sueltos)); else sacar.push([m, 'otro']);
+        const clave = (y) => y.fecha + y.clase, fuera = new Set([...poner.map(clave), ...sacar.map((y) => y.join(''))]);
+        const habia = new Set(S.porDiaPagos.filter((y) => y.item_id === item.id).map(clave));
+        const ancla = { item_id: item.id, mes: m, valor: x.hora }, cambiaHora = x.hora !== c.hora.valor;
+        // Un mes cerrado no se vuelve a calcular solo: se corrige acá, junto con su detalle de gastos.
+        const cerrado = m < C.mesDe(C.hoy()) ? C.montosPorDia({ ...S, porDia: [p],
+          porDiaPagos: [...S.porDiaPagos.filter((y) => y.item_id !== item.id || !fuera.has(clave(y))), ...poner],
+          porDiaValores: cambiaHora ? [...S.porDiaValores.filter((v) => v.item_id !== item.id || v.mes !== m), ancla] : S.porDiaValores }, [m]) : [];
+        const registrado = cerrado.length && S.gastosMes.some((g) => g.mes === m && g.clave === 'i' + item.id);
+        return guardar(async () => {
+          if (cambiaHora) await ok(db.from('fin_por_dia_valores').upsert(ancla));
+          if (poner.length) await ok(db.from('fin_por_dia_pagos').upsert(poner));
+          for (const [fecha, clase] of sacar) if (habia.has(fecha + clase)) await ok(db.from('fin_por_dia_pagos').delete().eq('item_id', item.id).eq('fecha', fecha).eq('clase', clase));
+          if (cerrado.length) await ok(db.from('fin_montos').upsert(cerrado));
+          if (registrado) await ok(db.from('fin_gastos').update({ previsto: cerrado[0].monto, gastado: cerrado[0].gastado }).eq('mes', m).eq('clave', 'i' + item.id));
+        }, 'Guardado');
+      },
+    });
+  }
+  function editarReglaPorDia(item, volver) {
+    const p = C.porDiaDe(S, item.id), horas = inMonto(p.horas), aguinaldo = inTilde(p.aguinaldo);
+    const dias = [1, 2, 3, 4, 5, 6, 0].map((d) => [d, inTilde(p.dias.includes(d))]);
+    dialogo(item.nombre + ', días y horas', [
+      h('div', { class: 'mitades' }, dias.map(([d, t]) => tilde(DIAS[d][0].toUpperCase() + DIAS[d].slice(1), t))),
+      campo('Horas por día', horas), tilde('Aguinaldo en junio y diciembre', aguinaldo),
+      h('p', { class: 'chico suave' }, 'Los feriados no se cuentan. Cambia desde el mes en curso en adelante.'),
+    ], {
+      guardar: () => {
+        const n = leer(horas), elegidos = dias.filter(([, t]) => t.checked).map(([d]) => d);
+        if (!(n > 0 && n <= 24)) throw new Error('Las horas por día van de 1 a 24.');
+        if (!elegidos.length) throw new Error('Elegí al menos un día.');
+        return guardar(() => ok(db.from('fin_por_dia').update({ dias: elegidos, horas: n, aguinaldo: aguinaldo.checked }).eq('item_id', item.id)), 'Guardado');
+      },
+    });
+    alCerrar = volver;
+  }
+  // El IPC del Indec y los feriados especiales, publicados por argentinadatos.com. Quedan
+  // guardados: si no responde, se sigue con lo último.
+  async function traerIndices() {
+    if (!S || !S.porDia.length) return;
+    try {
+      const traer = async (que) => {
+        const r = await fetch('https://api.argentinadatos.com/v1/' + que, { credentials: 'omit' });
+        if (r.status === 404) return []; // el año que viene puede no estar todavía
+        if (!r.ok) throw new Error(que + ' HTTP ' + r.status);
+        return r.json();
+      };
+      const anio = Number(C.hoy().slice(0, 4));
+      const [ipc, ...feriados] = await Promise.all([traer('finanzas/indices/inflacion'), traer('feriados/' + anio), traer('feriados/' + (anio + 1))]);
+      if (!S) return;
+      const tengo = new Map(S.ipc.map((x) => [x.mes, x.valor])), dias = new Set(S.feriados.map((x) => x.fecha));
+      const ipcs = C.leerIpc(ipc).filter((x) => tengo.get(x.mes) !== x.valor), nuevos = C.leerFeriados(feriados.flat()).filter((x) => !dias.has(x.fecha));
+      if (!ipcs.length && !nuevos.length) return;
+      await guardar(async () => {
+        if (ipcs.length) await ok(db.from('fin_ipc').upsert(ipcs));
+        if (nuevos.length) await ok(db.from('fin_feriados').upsert(nuevos));
+      });
+    } catch (e) { console.error(e); }
+  }
 
   function editarMonto(item, m) {
+    if (C.porDiaDe(S, item.id)) { editarPorDia(item, m); return; }
     const actual = montoDe(item.id, m);
     const hijos = S.montos.filter((x) => x.item_id === item.id && x.base_mes === m);
     const monto = inMonto(actual && actual.monto);
@@ -884,13 +1035,16 @@
     const color = inColor(item ? item.color : 'gris'), poco = inTilde(item && item.de_a_poco);
     const filaPoco = tilde('Lo voy pagando de a poco durante el mes', poco);
     const vence = inDia(item && item.vence_dia), filaVence = campo('Día en que vence, para avisarte', vence);
-    const verFilas = () => { filaPoco.hidden = tipo.value !== 'gasto'; filaVence.hidden = tipo.value !== 'gasto' || poco.checked; vence.disabled = filaVence.hidden; };
+    const regla = item && C.porDiaDe(S, item.id);
+    tipo.disabled = !!regla;
+    const verFilas = () => { filaPoco.hidden = tipo.value !== 'gasto' || !!regla; filaVence.hidden = tipo.value !== 'gasto' || poco.checked; vence.disabled = filaVence.hidden; };
     tipo.addEventListener('change', verFilas);
     poco.addEventListener('change', verFilas);
     verFilas();
     dialogo(item ? 'Editar ' + item.nombre : 'Agregar ítem', [
       campo('Nombre', nombre), h('div', { class: 'mitades' }, campo('Tipo', tipo), campo('Color', color)),
       filaPoco, filaVence,
+      regla && h('button', { type: 'button', class: 'boton', onclick: () => { D.close(); editarReglaPorDia(item, () => editarItem(item)); } }, 'Días y horas de siempre'),
       item && botonesOrden('fin_items', item, S.items.filter((x) => x.tipo === item.tipo)),
     ], {
       guardar: () => {
@@ -976,9 +1130,10 @@
       const fila = (i) => {
         const x = montoDe(i.id, mes), poco = x && vaDeAPoco(i, mes), pasado = poco && (x.gastado || 0) - x.monto;
         const accion = i.tipo === 'ingreso' ? 'cobrado' : 'pagado';
-        const marcar = x && x.monto ? () => { if (anotar([{ ...x, hecho: !x.hecho }], [])) avisar(x.hecho ? 'Desmarcado' : `Marcado como ${accion}`); } : null;
+        const listo = x && x.monto && poco && C.porDiaDe(S, i.id) && x.gastado >= x.monto;
+        const marcar = x && C.porDiaDe(S, i.id) ? () => editarMonto(i, mes) : x && x.monto ? () => { if (anotar([{ ...x, hecho: !x.hecho }], [])) avisar(x.hecho ? 'Desmarcado' : `Marcado como ${accion}`); } : null;
         const nota = poco && !x.hecho ? (pasado > 0 ? `Te pasaste por ${num(pasado)}` : `Quedan ${num(cuenta(i, x))}`) : vence(i);
-        return h('div', { class: 'fila' }, marca(i, x && x.hecho, accion, marcar),
+        return h('div', { class: 'fila' }, marca(i, x && (x.hecho || listo), accion, marcar),
           h('button', { type: 'button', class: 'nombre', onclick: () => editarItem(i) }, i.nombre, nota && h('small', {}, nota)),
           h('button', { type: 'button', class: 'valor ' + claseMonto(x), 'aria-label': `${i.nombre}, ${mesLargo(mes)}: ${x ? num(x.monto) : 'sin monto'}`, onclick: () => editarMonto(i, mes) }, x ? num(x.monto) : '–'),
           poco && !x.hecho && barra((x.gastado || 0) / (x.monto || 1)));
@@ -1514,7 +1669,8 @@
       ['Cuentas', ...TABLAS.cuentas], ['Items de gastos', ...TABLAS.items], ['Gastos por mes', ...TABLAS.montos],
       ['Tarjetas', ...TABLAS.tarjetas], ['Consumos', ...TABLAS.consumos], ['Consumos por mes', ...TABLAS.consumoMontos],
       ['Tarjetas pagadas', ...TABLAS.pagos], ['Resumen cierres', ...TABLAS.cierres], ['Resumen movimientos', ...TABLAS.ahorros],
-      ['Resumen gastos', ...TABLAS.gastosMes], ['Configuracion', 'fin_config', 'id'],
+      ['Resumen gastos', ...TABLAS.gastosMes],
+      ['Por dia', ...TABLAS.porDia], ['Valor de la hora', ...TABLAS.porDiaValores], ['Dias pagados', ...TABLAS.porDiaPagos], ['IPC', ...TABLAS.ipc], ['Feriados especiales', ...TABLAS.feriados], ['Configuracion', 'fin_config', 'id'],
       ['FIMA anterior', 'fin_fima', 'mes'], ['FIMA retiros', 'fin_fima_movs', 'id'],
     ];
     await cola;
@@ -1752,7 +1908,7 @@
     $('app').hidden = false;
     $('form-clave').reset();
     pintar();
-    traerCotizacion().then(traerTasas);
+    traerCotizacion().then(traerTasas).then(traerIndices);
     if (conClave && window.PublicKeyCredential) {
       dialogo('Activar la huella', [h('p', {}, 'Así la próxima vez entrás en este dispositivo sin escribir la contraseña.')],
         { textoGuardar: 'Activar', guardar: activarHuella });

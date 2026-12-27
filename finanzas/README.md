@@ -68,6 +68,12 @@ de Chaparrón, solo en la suya.
   de los gastos de a poco y los resúmenes de tarjeta pagados. El detalle se guarda en
   `fin_gastos`; el de un mes cerrado no cambia con la planilla y se corrige desde Resumen.
   En la planilla, vaciar un gasto del mes en curso lo marca como pagado.
+- **Gastos por día trabajado** (`fin_por_dia`, hoy Gastos casa): días hábiles que tocan × horas ×
+  valor de la hora, más aguinaldo en junio y diciembre (50 % de lo del mes). La hora de cada mes
+  suma el IPC de dos meses antes: enero usa el de noviembre; si no salió, se estima con el IPC de
+  las proyecciones. IPC y feriados puente se leen de argentinadatos.com al entrar. El resultado se
+  escribe en `fin_montos` desde el mes en curso, así que un cambio hecho ahí a mano (también desde
+  el diseño anterior) se pisa. Lo pagado de cada día queda fijo en `fin_por_dia_pagos`.
 - **Tarjetas**: suma de consumos más el costo de firma de cada tarjeta (1,5 % por defecto).
 - **Consumos sin monto**: no se muestran en los meses que no tienen monto, salvo
   "...en 1 pago", que está siempre y al final. Siguen guardados

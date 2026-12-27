@@ -154,6 +154,15 @@ button.valor:hover { color: var(--marca); }
 .meta-ahorro h3 + .renglones > .fuerte { text-align: right; }
 .renglones .entero { grid-column: 1 / -1; margin-bottom: 8px; }
 .cierre { padding: 14px 0 6px; }
+.resumen-dias strong { display: block; font-size: 1.25rem; }
+.dias { display: grid; }
+.dia { display: grid; grid-template-columns: minmax(0, 1fr) 58px 12px 76px; gap: 6px; align-items: center; min-height: 44px; border-bottom: 1px solid var(--linea); }
+.dia.aguinaldo { grid-template-columns: minmax(0, 1fr) auto; }
+.dia label.tilde { align-items: center; min-height: 40px; }
+.dia label.tilde span::first-letter { text-transform: uppercase; }
+.dia > .num { grid-column: 4; text-align: right; }
+.dia.aguinaldo > .num { grid-column: 2; }
+.dia > input { padding: 6px 8px; min-height: 0; }
 .mitades { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .cotizacion { display: grid; gap: 12px; padding: 16px 18px; border-radius: 20px; background: var(--marca-suave); }
 .cotizacion .num { text-align: left; font-weight: 600; font-size: 1.05rem; }
