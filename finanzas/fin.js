@@ -264,7 +264,7 @@
   }
   const campo = (texto, input) => h('label', {}, texto, input);
   const tilde = (texto, input) => h('label', { class: 'tilde' }, input, h('span', {}, texto));
-  const inMonto = (v, extra) => h('input', { type: 'text', inputmode: 'text', autocomplete: 'off', class: 'monto', value: editable(v), ...extra });
+  const inMonto = (v, extra) => h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', class: 'monto', value: editable(v), ...extra });
   const inTexto = (v, extra) => h('input', { type: 'text', autocomplete: 'off', value: v || '', maxlength: '80', ...extra });
   const inTilde = (v, extra) => h('input', { type: 'checkbox', checked: !!v, ...extra });
   const inOpciones = (ops, v) => {
@@ -600,7 +600,7 @@
     const { f, c } = r.foco, p = celda(f, c), boton = planilla.celdas[f][c], x = montoDe(p.id, p.mes);
     sel = { ancla: p, foco: p };
     marcarSeleccion(false);
-    const i = h('input', { type: 'text', autocomplete: 'off', class: 'celda-editor', 'aria-label': `${planilla.items[f].nombre}, ${mesLargo(p.mes)}` });
+    const i = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', class: 'celda-editor', 'aria-label': `${planilla.items[f].nombre}, ${mesLargo(p.mes)}` });
     i.value = texto == null ? editable(x && cuenta(planilla.items[f], x)) : texto;
     // Devuelve false si lo escrito no es un número y hay que seguir en la celda.
     const cerrar = (guardarlo, df, dc, insistir) => {
