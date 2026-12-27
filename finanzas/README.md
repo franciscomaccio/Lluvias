@@ -30,7 +30,8 @@ misma base, sesión y huellas, así que lo que se carga en uno se ve en el otro.
 
 Las tablas `fin_*` solo responden al usuario anotado en `fin_dueno`. Es la
 misma cuenta que el dueño usa en Chaparrón; las demás cuentas no ven nada. La sesión sigue abierta al cerrar
-la app y se pide de nuevo después de una hora sin uso (`sesion.js`). La página no funciona dentro de `/finanzas/` en la dirección
+la app y se pide de nuevo después de una hora sin uso (`sesion.js`). En un dispositivo donde ya se usó, la huella
+se pide sola al abrir (`huella.js`). La página no funciona dentro de `/finanzas/` en la dirección
 de Chaparrón, solo en la suya.
 
 ## Puesta en marcha (una sola vez)

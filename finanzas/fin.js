@@ -1604,10 +1604,10 @@
 
   // ---------- ajustes: huellas ----------
   async function activarHuella() {
-    const { error } = await db.auth.registerPasskey();
+    const { error } = await Huella.activar(db);
     if (error) {
       console.error(error);
-      avisar(error.code === 'webauthn_credential_exists' || error.code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED'
+      avisar(error.code === 'webauthn_credential_exists' || error.name === 'InvalidStateError'
         ? 'Este dispositivo ya tiene la huella activada.' : 'No se pudo activar la huella. Probá de nuevo.');
       return false;
     }
@@ -1728,24 +1728,38 @@
     }
   }
 
-  $('huella').addEventListener('click', async () => {
+  // La huella se pide sola al abrir, si en este dispositivo ya se usó. El botón queda por si se cancela.
+  // Pedir la clave guardada, y no cualquiera, evita que el sistema pregunte con cuál entrar.
+  let pedido, directa = true;
+  async function entrarConHuella({ sola } = {}) {
+    if (pedido) pedido.abort();
+    const este = pedido = new AbortController();
+    const id = directa && Huella.leer();
     $('ingreso-error').textContent = '';
-    $('huella').disabled = true;
-    const { error } = await db.auth.signInWithPasskey();
-    if (!error) await entrar();
-    else {
-      console.error(error);
-      $('ingreso-error').textContent = error.code === 'passkey_disabled'
-        ? 'Falta habilitar el ingreso con huella en Supabase.'
-        : 'No se pudo entrar con la huella. Si es la primera vez en este dispositivo, entrá con contraseña y activala.';
-    }
-    $('huella').disabled = false;
-  });
+    const { error, sistema } = await Huella.pedir(db, id, este.signal);
+    if (pedido !== este) return; // se empezó otro intento o se entró con contraseña
+    pedido = null;
+    if (!error) { directa = true; await entrar(); return; }
+    console.warn(error);
+    if (id) directa = false; // el próximo intento deja elegir cualquier clave
+    if (id && !sistema && error.status >= 400 && error.status < 500) Huella.borrar(); // la clave ya no existe
+    if (sola && sistema) return;
+    $('ingreso-error').textContent = error.code === 'passkey_disabled'
+      ? 'Falta habilitar el ingreso con huella en Supabase.'
+      : 'No se pudo entrar con la huella. Si es la primera vez en este dispositivo, entrá con contraseña y activala.';
+  }
+  function huellaSola() {
+    if (S || pedido || !Huella.leer()) return;
+    if (document.visibilityState === 'visible') entrarConHuella({ sola: true });
+    else document.addEventListener('visibilitychange', huellaSola, { once: true });
+  }
+  $('huella').addEventListener('click', () => entrarConHuella());
   $('form-clave').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = new FormData(e.target), b = e.target.querySelector('button');
     $('ingreso-error').textContent = '';
     b.disabled = true;
+    if (pedido) { pedido.abort(); pedido = null; }
     const { error } = await db.auth.signInWithPassword({ email: f.get('email').trim(), password: f.get('clave') });
     if (error) {
       $('ingreso-error').textContent = error.code === 'invalid_credentials' ? 'El email o la contraseña no coinciden.' : 'No se pudo entrar. Probá de nuevo.';
@@ -1767,7 +1781,7 @@
   let ultimaLectura = Date.now();
   const vencida = () => S && Sesion.vencida();
   ['pointerdown', 'keydown', 'scroll'].forEach((ev) => addEventListener(ev, () => { if (S && !vencida()) Sesion.usar(); }, { passive: true, capture: true }));
-  const revisar = () => { if (vencida()) salir('Se cerró por falta de uso.'); };
+  const revisar = async () => { if (vencida()) { await salir('Se cerró por falta de uso.'); huellaSola(); } };
   setInterval(revisar, 15000);
   // Si se cerró desde otra pestaña, se cierra también acá.
   db.auth.onAuthStateChange((evento) => { if (evento === 'SIGNED_OUT' && S) mostrarIngreso(); });
@@ -1783,6 +1797,6 @@
 
   (async () => {
     const { data: { session } } = await db.auth.getSession();
-    if (session) await entrar(); else mostrarIngreso();
+    if (session) await entrar(); else { mostrarIngreso(); huellaSola(); }
   })();
 })();
