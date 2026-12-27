@@ -323,6 +323,8 @@ dialog.cfg-dlg { width: min(440px, calc(100vw - 24px)); max-height: calc(100vh -
   border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; }
 .cfg-form input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
 .cfg-form .tbtn { align-self: flex-start; padding: 9px 18px; }
+.cfg-form .cfg-hint { margin: 0; }
+.cfg-botones { display: flex; gap: 8px; }
 .cfg-pw { position: relative; display: block; }
 .cfg-pw input { padding-right: 44px !important; }
 .cfg-eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border: 0; background: none;

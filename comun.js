@@ -3,8 +3,8 @@
 (() => {
   'use strict';
 
-  const VERSION = '3.2';
-  const VERSION_DATE = '24 de diciembre de 2026';
+  const VERSION = '3.3';
+  const VERSION_DATE = '27 de diciembre de 2026';
 
   const ALL_PAGES = [
     { id: 'station', href: './', name: 'Estación' },
