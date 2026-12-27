@@ -39,6 +39,9 @@ de Chaparrón, solo en la suya.
 - **IPC**: proyecta 12 meses con el porcentaje mensual configurado. Un mes corregido a
   mano no se pisa, salvo que se pida. Al cambiar el IPC se recalcula lo proyectado.
 - **Tarjetas**: suma de consumos más el costo de firma de cada tarjeta (1,5 % por defecto).
+- **Consumos sin monto**: no se muestran en los meses que no tienen monto, salvo
+  "...en 1 pago", que está siempre. Siguen guardados
+  y se vuelven a traer desde "Agregar consumo".
 - **FIMA**: TNA / 365 por día hábil en cada tramo entre retiros (sin sábados, domingos
   ni feriados nacionales; los días puente por decreto no se descuentan); el rendimiento se suma al
   saldo al final del tramo. A "Rendimiento esperado" va lo que falta hasta fin de mes

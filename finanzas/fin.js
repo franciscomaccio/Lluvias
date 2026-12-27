@@ -193,20 +193,20 @@
     if (!t) throw new Error('Falta el nombre.');
     return t;
   }
-  // Subir o bajar una fila dentro de su grupo
-  function botonesOrden(tabla, fila, hermanos) {
+  // Subir o bajar una fila dentro de su grupo, salteando las que no se ven
+  function botonesOrden(tabla, fila, hermanos, seVe = () => true) {
     const lista = [...hermanos].sort(porOrden);
-    const i = lista.findIndex((x) => x.id === fila.id);
+    const visibles = lista.filter((x) => x.id === fila.id || seVe(x));
+    const i = visibles.findIndex((x) => x.id === fila.id);
     const mover = async (d) => {
-      const nueva = [...lista];
-      nueva.splice(i, 1);
-      nueva.splice(i + d, 0, fila);
+      const nueva = lista.filter((x) => x.id !== fila.id);
+      nueva.splice(nueva.indexOf(visibles[i + d]) + (d > 0 ? 1 : 0), 0, fila);
       const cambian = nueva.map((x, k) => [x, k + 1]).filter(([x, k]) => x.orden !== k);
       if (await guardar(() => Promise.all(cambian.map(([x, k]) => ok(db.from(tabla).update({ orden: k }).eq('id', x.id)))))) D.close();
     };
     return h('div', { class: 'acciones' },
       h('button', { type: 'button', class: 'boton', disabled: i <= 0, onclick: () => mover(-1) }, 'Subir'),
-      h('button', { type: 'button', class: 'boton', disabled: i >= lista.length - 1, onclick: () => mover(1) }, 'Bajar'));
+      h('button', { type: 'button', class: 'boton', disabled: i >= visibles.length - 1, onclick: () => mover(1) }, 'Bajar'));
   }
 
   // ---------- pesos y dólares ----------
@@ -518,6 +518,14 @@
 
   // ---------- tarjetas ----------
   const consumoEn = (id, m) => S.consumoMontos.find((x) => x.consumo_id === id && x.mes === m);
+  // Solo se muestran los consumos con monto en el mes, o en alguno de los meses de la planilla.
+  // "...en 1 pago" junta los gastos sueltos de cada tarjeta, así que está siempre.
+  const consumoVisible = (c) => {
+    if (/en 1 pago$/i.test(c.nombre.trim())) return true;
+    const ms = modo === 'mes' ? [mes] : mesesPlanilla();
+    return S.consumoMontos.some((x) => x.consumo_id === c.id && x.monto && ms.includes(x.mes));
+  };
+  const ultimoMonto = (id) => S.consumoMontos.filter((x) => x.consumo_id === id && x.monto).sort((a, b) => (a.mes < b.mes ? 1 : -1))[0];
   const filasCuotas = (id, m, n, monto) => Array.from({ length: n }, (_, i) => ({ consumo_id: id, mes: C.masMeses(m, i), monto }));
   const inCuotas = (v) => h('input', { type: 'number', min: '1', max: '60', step: '1', inputmode: 'numeric', value: String(v) });
   function leerCuotas(input) {
@@ -547,26 +555,59 @@
       },
     });
   }
-  function editarConsumo(consumo, tarjeta) {
-    const nombre = inTexto(consumo && consumo.nombre), monto = inMonto(null), cuotas = inCuotas(1);
-    const primera = h('input', { type: 'month', value: mes.slice(0, 7) });
-    dialogo(consumo ? 'Editar ' + consumo.nombre : 'Agregar a ' + tarjeta.nombre, [
-      campo('Nombre', nombre),
-      !consumo && [campo('Monto de cada cuota', monto), h('div', { class: 'mitades' }, campo('Primera cuota', primera), campo('Cuotas', cuotas))],
-      consumo && botonesOrden('fin_consumos', consumo, S.consumos.filter((x) => x.tarjeta_id === consumo.tarjeta_id)),
-    ].flat(), {
+  // Alta de un consumo: uno nuevo, o uno que ya estuvo y vuelve a tener monto.
+  function agregarConsumo(tarjeta, previo, desde = mes) {
+    const nombre = inTexto(), monto = inMonto(null), cuotas = inCuotas(1);
+    const primera = h('input', { type: 'month', value: desde.slice(0, 7) });
+    const anteriores = S.consumos.filter((c) => c.tarjeta_id === tarjeta.id && (c === previo || !consumoVisible(c)))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    const cual = inOpciones([['', 'Uno nuevo'], ...anteriores.map((c) => [String(c.id), c.nombre])], previo ? String(previo.id) : '');
+    const elegido = () => anteriores.find((c) => String(c.id) === cual.value);
+    const completar = () => {
+      const c = elegido(), u = c && ultimoMonto(c.id);
+      nombre.value = c ? c.nombre : '';
+      nombre.disabled = !!c;
+      monto.value = editable(u ? u.monto : null);
+    };
+    cual.addEventListener('change', completar);
+    completar();
+    dialogo('Agregar a ' + tarjeta.nombre, [
+      anteriores.length > 0 && campo('Consumo', cual),
+      campo('Nombre', nombre), campo('Monto de cada cuota', monto),
+      h('div', { class: 'mitades' }, campo('Primera cuota', primera), campo('Cuotas', cuotas)),
+    ], {
       guardar: () => {
-        const nom = leerNombre(nombre);
-        if (consumo) return guardar(() => ok(db.from('fin_consumos').update({ nombre: nom }).eq('id', consumo.id)));
-        const n = leer(monto), k = leerCuotas(cuotas);
+        const nom = leerNombre(nombre), n = leer(monto), k = leerCuotas(cuotas), c = elegido();
+        if (!n) throw new Error('Falta el monto.');
         if (!/^\d{4}-\d{2}$/.test(primera.value)) throw new Error('Falta el mes de la primera cuota.');
+        const m0 = primera.value + '-01';
+        const ocupado = c && filasCuotas(c.id, m0, k, n).find((f) => (consumoEn(c.id, f.mes) || {}).monto);
+        if (ocupado) throw new Error(`${c.nombre} ya tiene un monto en ${mesLargo(ocupado.mes)}.`);
         return guardar(async () => {
-          const orden = proximoOrden(S.consumos.filter((x) => x.tarjeta_id === tarjeta.id));
-          const nuevo = await ok(db.from('fin_consumos').insert({ tarjeta_id: tarjeta.id, nombre: nom, orden }).select().single());
-          if (n != null) await ok(db.from('fin_consumo_montos').insert(filasCuotas(nuevo.id, primera.value + '-01', k, n)));
+          let id = c && c.id;
+          if (!c) {
+            const orden = proximoOrden(S.consumos.filter((x) => x.tarjeta_id === tarjeta.id));
+            id = (await ok(db.from('fin_consumos').insert({ tarjeta_id: tarjeta.id, nombre: nom, orden }).select().single())).id;
+          }
+          await ok(db.from('fin_consumo_montos').upsert(filasCuotas(id, m0, k, n)));
         }, 'Guardado');
       },
-      borrar: consumo && { confirmar: 'Borrar con todos sus meses', hacer: () => guardar(() => ok(db.from('fin_consumos').delete().eq('id', consumo.id))) },
+    });
+  }
+  function editarConsumo(consumo, tarjeta) {
+    const actual = C.mesDe(C.hoy());
+    const nombre = inTexto(consumo.nombre);
+    const enActual = consumoEn(consumo.id, actual);
+    dialogo('Editar ' + consumo.nombre, [
+      campo('Nombre', nombre),
+      !(enActual && enActual.monto) && h('button', { type: 'button', class: 'boton', onclick: () => { D.close(); agregarConsumo(tarjeta, consumo, actual); } }, 'Copiar a ' + mesLargo(actual).toLowerCase()),
+      botonesOrden('fin_consumos', consumo, S.consumos.filter((x) => x.tarjeta_id === consumo.tarjeta_id), consumoVisible),
+    ], {
+      guardar: () => {
+        const nom = leerNombre(nombre);
+        return guardar(() => ok(db.from('fin_consumos').update({ nombre: nom }).eq('id', consumo.id)));
+      },
+      borrar: { confirmar: 'Borrar con todos sus meses', hacer: () => guardar(() => ok(db.from('fin_consumos').delete().eq('id', consumo.id))) },
     });
   }
   function editarTarjeta(t) {
@@ -590,7 +631,7 @@
   function vistaTarjetas() {
     const actual = C.mesDe(C.hoy());
     const tarjetas = [...S.tarjetas].sort(porOrden);
-    const consumos = (t) => S.consumos.filter((c) => c.tarjeta_id === t.id).sort(porOrden);
+    const consumos = (t) => S.consumos.filter((c) => c.tarjeta_id === t.id && consumoVisible(c)).sort(porOrden);
     const boton = (c, m) => {
       const x = consumoEn(c.id, m);
       return h('button', {
@@ -610,7 +651,8 @@
           const r = C.tarjetaMes(S, t, mes);
           return h('div', { class: 'panel' },
             h('div', { class: 'fila' }, punto(t.color), h('button', { type: 'button', class: 'nombre', onclick: () => editarTarjeta(t) }, h('strong', {}, t.nombre)),
-              h('button', { type: 'button', class: 'boton liso', onclick: () => editarConsumo(null, t) }, 'Agregar')),
+              h('button', { type: 'button', class: 'boton liso', onclick: () => agregarConsumo(t) }, 'Agregar')),
+            !consumos(t).length && h('p', { class: 'chico suave' }, 'Sin consumos este mes.'),
             consumos(t).map((c) => h('div', { class: 'fila' }, h('span'),
               h('button', { type: 'button', class: 'nombre', onclick: () => editarConsumo(c, t) }, c.nombre), boton(c, mes))),
             h('div', { class: 'resumen' }, h('span', {}, 'Suma'), h('span', {}, pesos(r.sub)),
@@ -625,7 +667,7 @@
       h('tbody', {}, tarjetas.map((t) => [
         h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, t.nombre), h('td', { colSpan: ms.length })),
         consumos(t).map((c) => filaTabla({ nombre: c.nombre, color: t.color }, ms, (m) => boton(c, m), () => editarConsumo(c, t))),
-        h('tr', {}, h('th', { scope: 'row' }, h('button', { type: 'button', class: 'suave', onclick: () => editarConsumo(null, t) }, 'Agregar consumo')), h('td', { colSpan: ms.length })),
+        h('tr', {}, h('th', { scope: 'row' }, h('button', { type: 'button', class: 'suave', onclick: () => agregarConsumo(t) }, 'Agregar consumo')), h('td', { colSpan: ms.length })),
         h('tr', { class: 'suma' }, h('th', { scope: 'row' }, 'Suma'), ms.map((m) => h('td', {}, num(C.tarjetaMes(S, t, m).sub)))),
         h('tr', { class: 'suma' }, h('th', { scope: 'row' }, `Con ${pct(t)} de firma`), ms.map((m) => h('td', {}, num(C.tarjetaMes(S, t, m).total)))),
       ]),
