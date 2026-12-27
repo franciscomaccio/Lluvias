@@ -19,7 +19,8 @@ const HORA = 3600e3, DIA = 24 * HORA;
 // ---------- Fechas ----------
 const ms = (t) => (t.date || t).valueOf();
 const dia = (t) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(ms(t)));
-const hm = (t) => new Date(ms(t)).toLocaleTimeString('es-AR', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+// Al minuto más cercano (20:25:58 es 20:26).
+const hm = (t) => new Date(Math.round(ms(t) / 60e3) * 60e3).toLocaleTimeString('es-AR', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const a = (d, hora) => new Date(d + 'T' + hora + ':00' + OFF);
 const masDias = (d, n) => dia(new Date(a(d, '12:00').valueOf() + n * DIA));
 const iso = (t) => new Date(ms(t)).toISOString().slice(0, 16) + 'Z';
@@ -67,6 +68,39 @@ for (let y = DESDE; y <= HASTA; y++) {
     (l, h) => 'Es a las ' + h + '. El día y la noche duran casi lo mismo: hoy hay ' + l.dura + ' de sol.');
   estacion('solsticio-verano', s.dec_solstice, 'Hoy es el día más largo del año', 'Solsticio',
     (l, h) => 'Solsticio de verano a las ' + h + '. Hay ' + l.dura + ' de sol; desde mañana los días se acortan.');
+
+  // ---------- Amaneceres y atardeceres extremos ----------
+  // No caen en los solsticios, y entre un día y el otro hay segundos de diferencia.
+  const extremo = (sentido, desde, hasta, signo) => {
+    let mejor = null;
+    for (let d = y + desde; d <= y + hasta; d = masDias(d, 1)) {
+      const hora = signo * (ms(A.SearchRiseSet('Sun', OBS, sentido, a(d, '00:00'), 1)) - a(d, '00:00'));
+      if (!mejor || hora > mejor.hora) mejor = { d, hora };
+    }
+    return mejor.d;
+  };
+  for (const [tipo, d, titulo, texto] of [
+    ['atardecer-tarde', extremo(-1, '-01-01', '-01-20', 1), 'Hoy es el atardecer más tarde del año',
+      (l) => 'El sol se pone a las ' + l.pone + '. Desde mañana empieza a esconderse cada vez más temprano.'],
+    ['atardecer-temprano', extremo(-1, '-06-01', '-06-20', -1), 'Hoy es el atardecer más temprano del año',
+      (l) => 'El sol se pone a las ' + l.pone + '. Desde mañana empieza a esconderse cada vez más tarde.'],
+  ]) {
+    const l = sol(d);
+    // Aviso a la tarde, antes de que se ponga; en junio se pone a las 18:21.
+    sumar(tipo, 'cielo', d, titulo, [[a(d, tipo === 'atardecer-tarde' ? '19:00' : '17:00'), titulo, texto(l)]],
+      a(d, '00:00'), a(masDias(d, 1), '00:00'), [['Se pone', l.pone + ' h'], ['Horas de sol', l.dura]]);
+  }
+  for (const [tipo, d, cual, despues] of [
+    ['amanecer-tarde', extremo(1, '-06-20', '-07-12', 1), 'más tarde', 'más temprano'],
+    ['amanecer-temprano', extremo(1, '-11-22', '-12-15', -1), 'más temprano', 'más tarde'],
+  ]) {
+    // Se avisa la tarde anterior, para poder verlo.
+    const l = sol(d), dm = Number(d.slice(8)) + ' de ' + (d.slice(5, 7) === '12' ? 'diciembre' : d.slice(5, 7) === '07' ? 'julio' : 'junio');
+    sumar(tipo, 'cielo', d, 'El amanecer ' + cual + ' del año',
+      [[a(masDias(d, -1), '19:00'), 'Mañana: el amanecer ' + cual + ' del año',
+        'El ' + dm + ' el sol sale a las ' + l.sale + '. Después empieza a asomar cada vez ' + despues + '.']],
+      a(masDias(d, -1), '12:00'), a(masDias(d, 1), '00:00'), [['Sale', l.sale + ' h'], ['Horas de sol', l.dura]]);
+  }
 
   // ---------- Perihelio y afelio ----------
   let ap = A.SearchPlanetApsis('Earth', a(y + '-01-01', '00:00'));
