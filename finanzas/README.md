@@ -39,7 +39,17 @@ de Chaparrón, solo en la suya.
 - **IPC**: proyecta 12 meses con el porcentaje mensual configurado. Un mes corregido a
   mano no se pisa, salvo que se pida. Al cambiar el IPC se recalcula lo proyectado.
 - **Tarjetas**: suma de consumos más el costo de firma de cada tarjeta (1,5 % por defecto).
-- **FIMA**: TNA / 365 por día en cada tramo entre retiros; el rendimiento se suma al
+- **Consumos sin monto**: no se muestran en los meses que no tienen monto, salvo
+  "...en 1 pago", que está siempre. Siguen guardados
+  y se vuelven a traer desde "Agregar consumo".
+- **FIMA**: TNA / 365 por día hábil en cada tramo entre retiros (sin sábados, domingos
+  ni feriados nacionales; los días puente por decreto no se descuentan); el rendimiento se suma al
   saldo al final del tramo. A "Rendimiento esperado" va lo que falta hasta fin de mes
   o el mes completo, según se elija.
+- **Cotizaciones**: venta de billetes del Banco Nación. Se consultan al entrar con la
+  función `../supabase/functions/fin-cotizacion`; si falla, quedan las últimas guardadas.
+- **Resumen**: el mes en curso toma los saldos del día y los guarda en `fin_cierres` cada vez
+  que se entra o se cambia algo; al empezar otro mes, lo último guardado queda como cierre.
+  Resultado de las inversiones = cambio de lo invertido − pesos invertidos / cotización.
+  La proyección repite el cambio promedio del total en los últimos 12 meses cerrados.
 - **Total teórico**: dólares más los pesos de las cuentas marcadas para eso.
