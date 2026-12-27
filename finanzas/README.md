@@ -20,7 +20,7 @@ En Ajustes, cada dispositivo elige el diseño Nuevo o el Anterior (`tema.js`). L
 misma base, sesión y huellas, así que lo que se carga en uno se ve en el otro.
 
 - `anterior/` es una copia congelada de `fin.js`, `fin.css`, `calc.js` y `excel.js`, a propósito:
-  un error en el diseño nuevo no lo afecta. Comparte `config.js`, `tema.js`, `sw.js` y `vendor/`.
+  un error en el diseño nuevo no lo afecta. Comparte `config.js`, `tema.js`, `sesion.js`, `sw.js` y `vendor/`.
 - Lo nuevo se agrega solo al diseño nuevo. Si cambia una tabla `fin_*` o una cuenta de `calc.js`
   que se guarda en la base, hay que llevar ese cambio también a `anterior/`.
 - `https://4h0rr05.pages.dev/anterior/` abre siempre el anterior, aunque el nuevo falle.
@@ -29,8 +29,8 @@ misma base, sesión y huellas, así que lo que se carga en uno se ve en el otro.
 ## Quién puede entrar
 
 Las tablas `fin_*` solo responden al usuario anotado en `fin_dueno`. Es la
-misma cuenta que el dueño usa en Chaparrón; las demás cuentas no ven nada. La sesión se pierde al cerrar la pestaña y después de
-10 minutos sin uso. La página no funciona dentro de `/finanzas/` en la dirección
+misma cuenta que el dueño usa en Chaparrón; las demás cuentas no ven nada. La sesión sigue abierta al cerrar
+la app y se pide de nuevo después de una hora sin uso (`sesion.js`). La página no funciona dentro de `/finanzas/` en la dirección
 de Chaparrón, solo en la suya.
 
 ## Puesta en marcha (una sola vez)

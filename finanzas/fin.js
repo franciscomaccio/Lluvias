@@ -3,8 +3,6 @@
   if (window.Diseno.saliendo) return; // se eligió el diseño anterior
   const C = window.Calc;
   const $ = (id) => document.getElementById(id);
-  const MINUTOS_SIN_USO = 10;
-  const CLAVE_SESION = 'finanzas-sesion';
   const COLORES = ['azul', 'amarillo', 'naranja', 'violeta', 'verde', 'gris'];
 
   // Solo funciona en su propia dirección: así no comparte almacenamiento con Chaparrón,
@@ -15,9 +13,9 @@
     return;
   }
 
-  // La sesión vive en sessionStorage: al cerrar la pestaña o la app se vuelve a pedir la huella.
+  // La sesión sigue al cerrar la app, hasta una hora sin uso (ver sesion.js).
   const db = window.supabase.createClient(window.FIN_SUPABASE_URL, window.FIN_SUPABASE_KEY, {
-    auth: { storage: window.sessionStorage, storageKey: CLAVE_SESION, detectSessionInUrl: false, experimental: { passkey: true } },
+    auth: { storage: window.localStorage, storageKey: Sesion.CLAVE, detectSessionInUrl: false, experimental: { passkey: true } },
   });
 
   let S = null;              // todos los datos, como están en la base
@@ -266,7 +264,7 @@
   }
   const campo = (texto, input) => h('label', {}, texto, input);
   const tilde = (texto, input) => h('label', { class: 'tilde' }, input, h('span', {}, texto));
-  const inMonto = (v, extra) => h('input', { type: 'text', inputmode: 'text', autocomplete: 'off', class: 'monto', value: editable(v), ...extra });
+  const inMonto = (v, extra) => h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', class: 'monto', value: editable(v), ...extra });
   const inTexto = (v, extra) => h('input', { type: 'text', autocomplete: 'off', value: v || '', maxlength: '80', ...extra });
   const inTilde = (v, extra) => h('input', { type: 'checkbox', checked: !!v, ...extra });
   const inOpciones = (ops, v) => {
@@ -602,7 +600,7 @@
     const { f, c } = r.foco, p = celda(f, c), boton = planilla.celdas[f][c], x = montoDe(p.id, p.mes);
     sel = { ancla: p, foco: p };
     marcarSeleccion(false);
-    const i = h('input', { type: 'text', autocomplete: 'off', class: 'celda-editor', 'aria-label': `${planilla.items[f].nombre}, ${mesLargo(p.mes)}` });
+    const i = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', class: 'celda-editor', 'aria-label': `${planilla.items[f].nombre}, ${mesLargo(p.mes)}` });
     i.value = texto == null ? editable(x && cuenta(planilla.items[f], x)) : texto;
     // Devuelve false si lo escrito no es un número y hay que seguir en la celda.
     const cerrar = (guardarlo, df, dc, insistir) => {
@@ -1297,7 +1295,9 @@
               h('span', {}, `Costo de firma, ${pct(t)}`), h('span', {}, pesos(r.total - r.sub)),
               h('strong', {}, 'Total'), h('strong', {}, pesos(r.total))),
             mes <= actual && tilde('Resumen pagado', inTilde(r.paga, { onchange: (e) => marcarPaga(t, mes, e.target.checked) })));
-        })), graficoTarjetas(tarjetas)];
+        })),
+        tarjetas.length > 0 && h('section', { class: 'saldo-fijo' }, h('span', {}, 'Total de tarjetas'), h('strong', { class: 'num' }, ocultos.has('tarjetas') ? '••••••' : pesos(total))),
+        graficoTarjetas(tarjetas)];
     }
     const ms = mesesPlanilla();
     return [portada({ mes: true, acciones }), h('div', { class: 'tabla-marco' }, h('table', {},
@@ -1308,8 +1308,8 @@
         h('tr', {}, h('th', { scope: 'row' }, h('button', { type: 'button', class: 'suave', onclick: () => agregarConsumo(t) }, 'Agregar consumo')), h('td', { colSpan: ms.length })),
         h('tr', { class: 'suma' }, h('th', { scope: 'row' }, 'Suma'), ms.map((m) => h('td', {}, num(C.tarjetaMes(S, t, m).sub)))),
         h('tr', { class: 'suma' }, h('th', { scope: 'row' }, `Con ${pct(t)} de firma`), ms.map((m) => h('td', {}, num(C.tarjetaMes(S, t, m).total)))),
-      ]),
-      h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Total'), ms.map((m) => h('td', {}, num(tarjetas.reduce((a, t) => a + C.tarjetaMes(S, t, m).total, 0)))))))), graficoTarjetas(tarjetas)];
+      ])),
+      h('tfoot', {}, h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Total'), ms.map((m) => h('td', {}, num(tarjetas.reduce((a, t) => a + C.tarjetaMes(S, t, m).total, 0)))))))), graficoTarjetas(tarjetas)];
   }
 
   // ---------- resumen ----------
@@ -1639,15 +1639,15 @@
       h('h3', {}, 'Huellas activadas'),
       error ? h('p', {}, 'No se pudo leer la lista de dispositivos.') : lista.length ? lista : h('p', {}, 'Todavía no activaste ninguna.'),
       h('button', { type: 'button', class: 'boton', onclick: async () => { if (await activarHuella()) { D.close(); abrirAjustes(); } } }, 'Activar en este dispositivo'),
-      h('p', { class: 'chico suave' }, `Después de ${MINUTOS_SIN_USO} minutos sin uso, la página se cierra sola.`),
+      h('p', { class: 'chico suave' }, 'La sesión queda abierta hasta 1 hora después del último uso, aunque cierres la app. Para cerrarla antes, tocá Salir.'),
     ].flat(), {});
   }
 
   // ---------- pintado e ingreso ----------
   const SOLAPAS = { pesos: ['Pesos', vistaPesos], dolares: ['Dólares', vistaDolares], gastos: ['Gastos', vistaGastos], tarjetas: ['Tarjetas', vistaTarjetas], resumen: ['Resumen', vistaResumen] };
-  // La planilla de gastos ocupa justo lo que queda de pantalla, así su última fila, el saldo, se ve siempre.
+  // Las planillas de gastos y tarjetas ocupan justo lo que queda de pantalla, así su última fila se ve siempre.
   function ajustarPlanilla() {
-    const marco = document.querySelector('.tabla-marco.planilla');
+    const marco = document.querySelector('.tabla-marco:has(tfoot)');
     if (!marco) return;
     const barra = $('solapas'), abajo = getComputedStyle(barra).position === 'fixed' ? barra.offsetHeight : 0;
     marco.style.maxHeight = Math.max(280, window.innerHeight - abajo - 12 - marco.getBoundingClientRect().top - window.scrollY) + 'px';
@@ -1697,7 +1697,7 @@
   async function salir(motivo) {
     mostrarIngreso(motivo);
     try { await db.auth.signOut({ scope: 'local' }); } catch (e) { console.error(e); }
-    sessionStorage.removeItem(CLAVE_SESION);
+    Sesion.borrar();
   }
   // Al empezar un mes, la proyección por IPC se alarga para seguir cubriendo la planilla.
   async function extenderProyecciones() {
@@ -1714,7 +1714,7 @@
     if (dueno !== true) { await salir('Esta cuenta no tiene acceso.'); return; }
     try { await cargar(); } catch (e) { console.error(e); mostrarIngreso('No se pudieron leer los datos. Probá de nuevo.'); return; }
     try { await extenderProyecciones(); } catch (e) { console.error(e); } // se reintenta al volver a entrar
-    ultimoUso = Date.now();
+    Sesion.usar();
     $('ingreso').hidden = true;
     $('app').hidden = false;
     $('form-clave').reset();
@@ -1762,11 +1762,13 @@
   ['bajar', 'ajustes', 'salir'].forEach((id) => $(id).prepend(icono(id)));
 
   // Cierre por falta de uso. Se mira también al volver, porque en segundo plano los relojes se frenan.
-  let ultimoUso = Date.now(), ultimaLectura = Date.now();
-  const vencida = () => S && Date.now() - ultimoUso > MINUTOS_SIN_USO * 60000;
-  ['pointerdown', 'keydown', 'scroll'].forEach((ev) => addEventListener(ev, () => { if (!vencida()) ultimoUso = Date.now(); }, { passive: true, capture: true }));
+  let ultimaLectura = Date.now();
+  const vencida = () => S && Sesion.vencida();
+  ['pointerdown', 'keydown', 'scroll'].forEach((ev) => addEventListener(ev, () => { if (S && !vencida()) Sesion.usar(); }, { passive: true, capture: true }));
   const revisar = () => { if (vencida()) salir('Se cerró por falta de uso.'); };
   setInterval(revisar, 15000);
+  // Si se cerró desde otra pestaña, se cierra también acá.
+  db.auth.onAuthStateChange((evento) => { if (evento === 'SIGNED_OUT' && S) mostrarIngreso(); });
   document.addEventListener('visibilitychange', async () => {
     if (document.visibilityState !== 'visible') return;
     revisar();
