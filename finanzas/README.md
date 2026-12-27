@@ -1,7 +1,7 @@
 # 4h0rr05: finanzas
 
 Sitio privado de un solo usuario: pesos, dólares, gastos previstos, tarjetas y
-rendimiento de FIMA. Comparte el repositorio y el proyecto de Supabase con
+rendimiento de las cuentas. Comparte el repositorio y el proyecto de Supabase con
 Chaparrón, pero tiene su propia dirección, su propio ingreso y sus propias tablas
 (`fin_*`). **El repo es público: acá no van montos, emails ni contraseñas.**
 
@@ -46,14 +46,18 @@ de Chaparrón, solo en la suya.
 - **Gastos de a poco** (tilde en cada ítem): en el mes en curso se ve y se suma lo que queda.
   Bajar el número es haber gastado, y no cambia el monto del mes ni su proyección; escribir
   más que ese monto sí lo cambia.
+- **Gastos del mes** (en Resumen, desde enero de 2027): lo marcado como pagado, lo ya gastado
+  de los gastos de a poco y los resúmenes de tarjeta pagados. El detalle se guarda en
+  `fin_gastos`; el de un mes cerrado no cambia con la planilla y se corrige desde Resumen.
+  En la planilla, vaciar un gasto del mes en curso lo marca como pagado.
 - **Tarjetas**: suma de consumos más el costo de firma de cada tarjeta (1,5 % por defecto).
 - **Consumos sin monto**: no se muestran en los meses que no tienen monto, salvo
   "...en 1 pago", que está siempre. Siguen guardados
   y se vuelven a traer desde "Agregar consumo".
-- **FIMA**: TNA / 365 por día hábil en cada tramo entre retiros (sin sábados, domingos
-  ni feriados nacionales; los días puente por decreto no se descuentan); el rendimiento se suma al
-  saldo al final del tramo. A "Rendimiento esperado" va lo que falta hasta fin de mes
-  o el mes completo, según se elija.
+- **Rendimiento esperado**: por cada cuenta que rinde, saldo × TNA / 365 × lo que falta del
+  mes. Cuenta días hábiles, o corridos si se tilda. La TNA sale del valor de cuotaparte de
+  Fima Premium A, Mercado Fondo A y Delta Pesos X (Cámara de Fondos, por argentinadatos.com),
+  o se escribe a mano; si no responde queda la última. `fin_fima` y `fin_fima_movs` ya no se usan.
 - **Cotizaciones**: venta de billetes del Banco Nación. Se consultan al entrar con la
   función `../supabase/functions/fin-cotizacion`; si falla, quedan las últimas guardadas.
 - **Resumen**: el mes en curso toma los saldos del día y los guarda en `fin_cierres` cada vez

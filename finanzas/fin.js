@@ -95,8 +95,8 @@
   const TABLAS = {
     cuentas: ['fin_cuentas', 'id'], items: ['fin_items', 'id'], montos: ['fin_montos', 'item_id,mes'],
     tarjetas: ['fin_tarjetas', 'id'], consumos: ['fin_consumos', 'id'], consumoMontos: ['fin_consumo_montos', 'consumo_id,mes'],
-    pagos: ['fin_tarjeta_pagos', 'tarjeta_id,mes'], fima: ['fin_fima', 'mes'], movs: ['fin_fima_movs', 'id'],
-    ahorros: ['fin_movimientos', 'id'], cierres: ['fin_cierres', 'mes'],
+    pagos: ['fin_tarjeta_pagos', 'tarjeta_id,mes'],
+    ahorros: ['fin_movimientos', 'id'], gastosMes: ['fin_gastos', 'mes,clave'], cierres: ['fin_cierres', 'mes'],
   };
   async function todo(tabla, orden) {
     const filas = [], N = 1000; // la API devuelve de a 1000
@@ -150,6 +150,7 @@
   // Guarda cómo está el mes en curso. Al empezar otro mes, lo último guardado queda como cierre.
   async function registrarCierre() {
     if (!S) return;
+    registrarGastos();
     const t = C.totales(S, C.hoy()), m = C.mesDe(C.hoy());
     const previo = S.cierres.find((c) => c.mes === m);
     const fila = { mes: m, pesos: C.r2(t.pesos), liquido_usd: C.r2(t.liquido), invertido_usd: C.r2(t.invertido),
@@ -161,10 +162,33 @@
       if (previo) Object.assign(previo, fila); else S.cierres.push({ comentario: '', ...fila });
     } catch (e) { console.error(e); }
   }
+  // Guarda el detalle de gastos del mes en curso, y el de un mes cerrado si no se había guardado.
+  let registro = Promise.resolve();
+  function registrarGastos() {
+    registro = registro.then(async () => {
+      if (!S) return;
+      const actual = C.mesDe(C.hoy()), subir = [], sobran = [];
+      for (let m = C.DESDE_GASTOS; m <= actual; m = C.masMeses(m, 1)) {
+        const previos = new Map(S.gastosMes.filter((g) => g.mes === m).map((g) => [g.clave, g]));
+        if (m < actual && previos.size) continue;
+        const filas = C.gastosMes(S, m);
+        subir.push(...filas.filter((f) => { const p = previos.get(f.clave); return !p || Object.keys(f).some((k) => p[k] !== f[k]); }));
+        const claves = new Set(filas.map((f) => f.clave));
+        if (m === actual) sobran.push(...[...previos.keys()].filter((k) => !claves.has(k)));
+      }
+      if (subir.length) await ok(db.from('fin_gastos').upsert(subir));
+      if (sobran.length) await ok(db.from('fin_gastos').delete().eq('mes', actual).in('clave', sobran));
+      if (!S) return;
+      const cambiada = new Set([...subir.map((f) => f.mes + f.clave), ...sobran.map((k) => actual + k)]);
+      S.gastosMes = [...S.gastosMes.filter((g) => !cambiada.has(g.mes + g.clave)), ...subir];
+    }).catch((e) => { console.error(e); });
+  }
   const proximoOrden = (xs) => Math.max(0, ...xs.map((x) => x.orden)) + 1;
 
   // ---------- diálogos ----------
   const D = $('dialogo');
+  let alCerrar = null; // para volver a la ventana anterior
+  D.addEventListener('close', () => { if (D.open || !alCerrar) return; const f = alCerrar; alCerrar = null; if (S) f(); });
   function dialogo(titulo, campos, { guardar: alGuardar, borrar, textoGuardar = 'Guardar' }) {
     const error = h('p', { class: 'error', role: 'alert' });
     const botones = [];
@@ -184,7 +208,7 @@
       });
       botones.push(b);
     }
-    botones.push(h('button', { type: 'button', class: 'boton', onclick: () => D.close() }, 'Cancelar'));
+    botones.push(h('button', { type: 'button', class: 'boton', onclick: () => D.close() }, alGuardar ? 'Cancelar' : 'Cerrar'));
     if (alGuardar) botones.push(h('button', { type: 'submit', class: 'boton principal' }, textoGuardar));
     const form = h('form', { onsubmit: (e) => { e.preventDefault(); if (alGuardar) correr(alGuardar); } },
       h('h2', {}, titulo), campos, error, h('div', { class: 'pie' }, botones));
@@ -247,44 +271,101 @@
   }
   const cambiarCuenta = (c, cambio) => guardar(() => ok(db.from('fin_cuentas').update(cambio).eq('id', c.id)), 'Guardado');
 
+  // Fondos donde cada cuenta pone la plata, con el nombre que usa la Cámara de Fondos.
+  const FONDOS = [['Fima Premium - Clase A', 'FIMA Premium, de Galicia'], ['Mercado Fondo - Clase A', 'Mercado Fondo, de Mercado Pago'], ['Delta Pesos - Clase X', 'Delta Pesos, de Personal Pay']];
+  const TNA_ESTIMADA = 18;
+  const pctTna = (n) => nf2.format(n) + ' %';
   function editarCuenta(c, seccion) {
     const nombre = inTexto(c && c.nombre);
     const enPesos = seccion === 'pesos';
     const otros = c && c.suma_fima ? inMonto(c.monto) : null;
     const resta = inTilde(c && c.resta), teorico = inTilde(c ? c.en_teorico : true), sumaFima = inTilde(c && c.suma_fima);
+    const rinde = inOpciones([['', 'No rinde'], ...FONDOS.map(([f, t]) => [f, 'Tasa de ' + t]), ['mano', 'Tasa que escribo yo']], !c || c.tna == null ? '' : c.fondo || 'mano');
+    const tna = inMonto(c && c.tna != null ? c.tna : TNA_ESTIMADA), campoTna = campo('TNA, en %', tna);
+    const verTna = () => { campoTna.hidden = rinde.value !== 'mano'; };
+    rinde.addEventListener('change', verTna);
+    verTna();
     dialogo(c ? 'Editar ' + c.nombre : 'Agregar', [
       campo('Nombre', nombre),
-      otros && campo('Otros rendimientos, además de FIMA', otros),
+      otros && campo('Otros rendimientos, además de los calculados', otros),
       enPesos && tilde('Es una deuda: resta del total', resta),
       enPesos && tilde('Cuenta en el total teórico en dólares', teorico),
-      enPesos && tilde('Sumarle el rendimiento planificado de FIMA', sumaFima),
+      enPesos && !(c && c.suma_fima) && [campo('Rendimiento', rinde), campoTna],
+      enPesos && tilde('Sumarle el rendimiento esperado de las otras cuentas', sumaFima),
       c && botonesOrden('fin_cuentas', c, S.cuentas.filter((x) => x.seccion === seccion)),
     ], {
       guardar: () => {
         const fila = { nombre: leerNombre(nombre) };
-        if (enPesos) Object.assign(fila, { resta: resta.checked, en_teorico: teorico.checked, suma_fima: sumaFima.checked });
+        if (enPesos) Object.assign(fila, { resta: resta.checked, en_teorico: teorico.checked, suma_fima: sumaFima.checked,
+          tna: !rinde.value ? null : rinde.value === 'mano' ? leer(tna, { vacio: 0, min: 0 }) : (c && c.tna) ?? TNA_ESTIMADA,
+          fondo: rinde.value && rinde.value !== 'mano' ? rinde.value : null });
+        if (fila.tna > 1000) throw new Error('Esa tasa es demasiado alta.');
         if (otros) fila.monto = leer(otros, { vacio: 0 });
+        const cambiaFondo = fila.fondo && fila.fondo !== (c && c.fondo);
         return guardar(() => ok(c ? db.from('fin_cuentas').update(fila).eq('id', c.id)
-          : db.from('fin_cuentas').insert({ ...fila, seccion, orden: proximoOrden(S.cuentas.filter((x) => x.seccion === seccion)) })));
+          : db.from('fin_cuentas').insert({ ...fila, seccion, orden: proximoOrden(S.cuentas.filter((x) => x.seccion === seccion)) })))
+          .then((bien) => { if (bien && cambiaFondo) traerTasas(); return bien; });
       },
       borrar: c && { confirmar: 'Confirmar borrado', hacer: () => guardar(() => ok(db.from('fin_cuentas').delete().eq('id', c.id))) },
     });
   }
 
-  const irAFima = () => { mes = C.mesDe(C.hoy()); solapa = 'fima'; pintar(); window.scrollTo(0, 0); };
+  // La tasa de cada fondo sale del valor de cuotaparte que publica la Cámara de Fondos. Se
+  // consulta al entrar y queda guardada: si no responde, se usa la última.
+  let tasas = null; // null: consultando; false: falló; si no, la fecha del dato de cada fondo
+  async function traerTasas() {
+    if (!S || !S.cuentas.some((c) => c.fondo)) return;
+    try {
+      const traer = async (cual) => {
+        const r = await fetch('https://api.argentinadatos.com/v1/finanzas/fci/mercadoDinero/' + cual, { credentials: 'omit' });
+        if (!r.ok) throw new Error('tasas HTTP ' + r.status);
+        return r.json();
+      };
+      const [ultimos, previos] = await Promise.all([traer('ultimo'), traer('penultimo')]);
+      if (!S) return;
+      const leidas = new Map(FONDOS.map(([f]) => [f, C.tasaFondo(ultimos, previos, f, C.hoy())]).filter(([, t]) => t));
+      tasas = new Map([...leidas].map(([f, t]) => [f, t.fecha]));
+      const cambian = S.cuentas.filter((c) => c.fondo && leidas.has(c.fondo) && leidas.get(c.fondo).tna !== c.tna);
+      if (cambian.length) {
+        await guardar(async () => { for (const c of cambian) await ok(db.from('fin_cuentas').update({ tna: leidas.get(c.fondo).tna }).eq('id', c.id).eq('fondo', c.fondo)); });
+        return;
+      }
+    } catch (e) { console.error(e); tasas = false; }
+    pintar();
+  }
+  function verRendimientos(suma) {
+    const filas = C.rendimientos(S, C.hoy()), n = C.diasPorRendir(C.hoy(), S.config.dias_corridos);
+    const corridos = inTilde(S.config.dias_corridos, { onchange: async () => {
+      if (await guardar(() => ok(db.from('fin_config').update({ dias_corridos: corridos.checked }).eq('id', true)))) verRendimientos(suma);
+    } });
+    const abrir = (c) => { D.close(); editarCuenta(c, 'pesos'); alCerrar = () => verRendimientos(suma); };
+    const origen = (c) => (!c.fondo ? 'a mano' : tasas && tasas.has(c.fondo) ? 'dato del ' + dia(tasas.get(c.fondo)) : 'última guardada');
+    if (D.open) D.close();
+    dialogo('Rendimiento esperado', [
+      h('p', {}, h('strong', {}, pesos2(C.rendimientoEsperado(S, C.hoy()))), h('span', { class: 'suave' }, ` hasta fin de mes, por ${n} ${S.config.dias_corridos ? 'días' : n === 1 ? 'día hábil' : 'días hábiles'}`)),
+      h('table', { class: 'detalle-gastos' },
+        h('thead', {}, h('tr', {}, ['Cuenta', 'TNA', 'Rinde'].map((t) => h('th', { scope: 'col' }, t)))),
+        h('tbody', {}, filas.map((f) => h('tr', {},
+          h('th', { scope: 'row' }, h('button', { type: 'button', onclick: () => abrir(f.cuenta) }, h('span', {}, f.cuenta.nombre, h('br'), h('span', { class: 'chico suave' }, origen(f.cuenta))))),
+          h('td', {}, pctTna(f.cuenta.tna)), h('td', {}, pesos2(f.monto)))))),
+      tilde('Contar también lo que rinden sábados, domingos y feriados', corridos),
+      h('p', { class: 'chico suave' }, 'La tasa sale del último valor publicado de cada fondo. Tocá una cuenta para cambiarla o escribirla vos.'),
+      h('button', { type: 'button', class: 'boton liso', onclick: () => abrir(suma) }, 'Editar esta fila'),
+    ], {});
+  }
   function listaCuentas(seccion) {
     const conEuros = seccion === 'usd_liquido';
     const filas = S.cuentas.filter((c) => c.seccion === seccion).sort(porOrden).map((c) => {
-      const f = c.suma_fima ? C.rendimientoFima(S, C.mesDe(C.hoy()), C.hoy()) : 0;
+      const f = c.suma_fima ? C.rendimientoEsperado(S, C.hoy()) : 0;
       return h('div', { class: 'cuenta' + (conEuros ? ' dos' : '') },
         h('button', { type: 'button', class: 'nombre', onclick: () => editarCuenta(c, seccion) }, c.nombre),
-        // Con FIMA sumado, el monto se calcula solo y al tocarlo se va al plan del mes.
+        // El rendimiento se calcula solo, y al tocarlo se ve de qué cuentas sale.
         c.suma_fima
-          ? h('button', { type: 'button', class: 'calculado num', 'aria-label': `${c.nombre}: ${pesos(c.monto + f)}. Ver FIMA`, onclick: irAFima }, num(c.monto + f))
+          ? h('button', { type: 'button', class: 'calculado num', 'aria-label': `${c.nombre}: ${pesos(c.monto + f)}. Ver detalle`, onclick: () => verRendimientos(c) }, num(c.monto + f))
           : entradaDirecta(c.monto, c.nombre, (n) => cambiarCuenta(c, { monto: n })),
         conEuros && entradaDirecta(c.monto_eur, c.nombre + ' en euros', (n) => cambiarCuenta(c, { monto_eur: n })),
         c.suma_fima && h('p', { class: 'nota chico suave' },
-          `FIMA, ${S.config.fima_modo === 'mes' ? 'mes completo' : 'lo que falta del mes'}${c.monto ? `: ${pesos(f)}, más ${pesos(c.monto)} de otros` : ''}`));
+          `Lo que falta del mes${c.monto ? `: ${pesos(f)}, más ${pesos(c.monto)} de otros` : ''}`));
     });
     return [
       conEuros && h('div', { class: 'cuenta dos titulos' }, h('span'), h('span', {}, 'US$'), h('span', {}, 'Euros')),
@@ -417,7 +498,8 @@
       for (const [m, ids] of porMes) await ok(db.from('fin_montos').delete().eq('mes', m).in('item_id', ids));
     }).catch((e) => { console.error(e); fallo = true; });
     cola.then(async () => {
-      if (--pendientes || !fallo) return;
+      if (--pendientes) return;
+      if (!fallo) { registrarGastos(); return; }
       fallo = false;
       pila.length = 0;
       avisar('No se pudo guardar todo. Revisá la conexión y lo que quedó en la planilla.');
@@ -428,6 +510,19 @@
   function escribir(cambios) {
     const { filas, borrar } = C.cambiosPlanilla(S.montos, S.config.ipc_mensual, cambios, S.items, C.mesDe(C.hoy()));
     return anotar(filas, borrar);
+  }
+  // Vaciar un gasto del mes en curso es haberlo pagado: sale del saldo, queda registrado como
+  // gasto del mes y lo proyectado no cambia. Para borrar el monto está el clic derecho.
+  function vaciarCeldas(cambios) {
+    const actual = C.mesDe(C.hoy()), pagos = [], resto = [];
+    cambios.forEach((x) => {
+      const m = montoDe(x.item_id, x.mes), i = S.items.find((y) => y.id === x.item_id);
+      if (m && m.monto && x.mes === actual && i.tipo === 'gasto' && !i.de_a_poco) pagos.push({ ...m, hecho: true }); else resto.push(x);
+    });
+    const { filas, borrar } = C.cambiosPlanilla(S.montos, S.config.ipc_mensual, resto, S.items, actual);
+    if (anotar([...filas, ...pagos.filter((x) => !montoDe(x.item_id, x.mes).hecho)], borrar) && pagos.length) {
+      avisar('Marcado como pagado. Si querías borrar el monto, usá el clic derecho.');
+    }
   }
   // Guarda un cambio de la planilla y lo deja listo para deshacer.
   function anotar(filas, borrar) {
@@ -463,7 +558,11 @@
       editor = null;
       i.replaceWith(boton);
       if (df || dc) seleccionar(f + df, c + dc); else marcarSeleccion(insistir);
-      if (guardarlo && !mal) escribir([{ item_id: p.id, mes: p.mes, monto: n == null ? null : C.r2(n) }]);
+      if (guardarlo && !mal) {
+        if (n) escribir([{ item_id: p.id, mes: p.mes, monto: C.r2(n) }]);
+        else if (n == null || (x && x.monto && p.mes === C.mesDe(C.hoy()))) vaciarCeldas([{ item_id: p.id, mes: p.mes, monto: null }]);
+        else escribir([{ item_id: p.id, mes: p.mes, monto: 0 }]);
+      }
       if (pintarDespues) pintar();
       return true;
     };
@@ -480,11 +579,13 @@
     i.focus();
     if (texto == null) i.select();
   }
-  function vaciarSeleccion() {
+  function vaciarSeleccion(borrarlos) {
     const r = rango(), cambios = [];
     if (!r) return;
     for (let f = r.f1; f <= r.f2; f++) for (let c = r.c1; c <= r.c2; c++) { const p = celda(f, c); cambios.push({ item_id: p.id, mes: p.mes, monto: null }); }
-    escribir(cambios);
+    if (!borrarlos) { vaciarCeldas(cambios); return; }
+    const { filas, borrar } = C.cambiosPlanilla(S.montos, S.config.ipc_mensual, cambios);
+    anotar(filas, borrar);
   }
   function pegar(texto) {
     const r = rango();
@@ -548,7 +649,7 @@
       opcion(`Proyectar por IPC (${nfEdit.format(S.config.ipc_mensual)} %) a ${MESES} meses`, proyectarElegidas, bases.length > 0),
       bases.some((b) => hijosDe(b).length) && opcion('Quitar la proyección', quitarProyeccion),
       pagables.length > 0 && opcion(pagados ? 'Desmarcar como hecho' : 'Marcar como pagado o cobrado', () => anotar(pagables.map((b) => ({ ...b, hecho: !pagados })), [])),
-      opcion('Vaciar', vaciarSeleccion, bases.length > 0),
+      opcion('Borrar el monto', () => vaciarSeleccion(true), bases.length > 0),
       opcion(vaDeAPoco(item, foco.mes) ? 'Anotar un gasto…' : 'Más opciones…', () => editarMonto(item, foco.mes)));
     const afuera = (ev) => { if (!menu.contains(ev.target)) cerrarMenu(); };
     cerrarMenu = () => {
@@ -589,7 +690,7 @@
     return true;
   };
   document.addEventListener('copy', copiar);
-  document.addEventListener('cut', (e) => { if (copiar(e)) vaciarSeleccion(); });
+  document.addEventListener('cut', (e) => { if (copiar(e)) vaciarSeleccion(true); });
   document.addEventListener('paste', (e) => {
     if (!enPlanilla(document.activeElement) || !rango()) return;
     e.preventDefault();
@@ -690,10 +791,10 @@
         if (n == null) throw new Error('Falta el monto.');
         let gastado = (actual && actual.gastado) || 0;
         if (parcial) {
-          leer(gasto, { min: 0 }); // avisa si no es un número; ya está restado en lo que queda
+          const g = leer(gasto, { min: 0 });
           const q = leer(resto, { vacio: 0, min: 0 });
           if (q > n) throw new Error('Lo que queda no puede ser más que el monto de todo el mes.');
-          gastado = C.r2(n - q);
+          gastado = g ? C.r2(gastado + g) : q === Math.max(0, C.r2(n - gastado)) ? gastado : C.r2(n - q); // se puede gastar más que lo previsto
         }
         const igual = actual && actual.monto === n;
         // Un proyectado que solo se marca como pagado sigue siendo proyectado.
@@ -836,7 +937,7 @@
     const atras = h('button', { type: 'button', class: 'boton', onclick: deshacer }, 'Deshacer');
     planilla = { items, ms, celdas, detalle, deshacer: atras };
     return [cabeza, h('div', { class: 'ayuda-planilla' }, detalle, atras,
-      h('p', { class: 'chico suave' }, 'Hacé clic en una celda y escribí. Arrastrá para elegir varias; Ctrl+C copia, Ctrl+V pega y Supr vacía. Clic derecho: proyectar por IPC.')),
+      h('p', { class: 'chico suave' }, 'Hacé clic en una celda y escribí. Arrastrá para elegir varias; Ctrl+C copia, Ctrl+V pega y Supr vacía, o marca como pagado en el mes en curso. Clic derecho: proyectar por IPC.')),
     h('div', { class: 'tabla-marco planilla', onkeydown: teclaPlanilla, oncontextmenu: menuPlanilla, onpointerdown: punteroPlanilla,
       onmousedown: (e) => { if (posicionDe(e.target)) e.preventDefault(); }, ondblclick: (e) => { if (posicionDe(e.target) && !punteroTactil) editarCelda(); } }, h('table', {},
       h('thead', {}, h('tr', {}, h('th', {}, 'Ítem'), ms.map((m) => h('th', { scope: 'col', class: m === actual ? 'actual' : '' }, mesCorto(m))))),
@@ -1098,78 +1199,6 @@
       h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Total'), ms.map((m) => h('td', {}, num(tarjetas.reduce((a, t) => a + C.tarjetaMes(S, t, m).total, 0)))))))), graficoTarjetas(tarjetas)];
   }
 
-  // ---------- FIMA ----------
-  const inFecha = (v, min, max) => h('input', { type: 'date', value: v, min, max, required: true });
-  function editarPlan(plan) {
-    const previo = S.fima.filter((p) => p.mes < mes).sort((a, b) => (a.mes < b.mes ? 1 : -1))[0];
-    const finalPrevio = previo && C.fima(previo, S.movs.filter((m) => m.mes === previo.mes), C.hoy()).final;
-    const seguido = previo && previo.mes === C.masMeses(mes, -1);
-    const p = plan || {
-      desde: seguido ? previo.hasta : mes, hasta: C.finDeMes(mes),
-      monto_inicial: seguido ? C.r2(finalPrevio) : null, tna: previo ? previo.tna : null,
-    };
-    const inicial = inMonto(p.monto_inicial), tna = inMonto(p.tna);
-    const desde = inFecha(p.desde, C.masMeses(mes, -1), C.finDeMes(mes)), hasta = inFecha(p.hasta, mes, C.finDeMes(mes));
-    dialogo('FIMA, ' + mesLargo(mes), [
-      campo('Monto invertido inicial', inicial), campo('TNA del fondo, en %', tna),
-      h('div', { class: 'mitades' }, campo('Desde', desde), campo('Hasta', hasta)),
-      !plan && seguido && h('p', { class: 'chico suave' }, 'El monto inicial es el saldo con el que termina el mes anterior.'),
-    ], {
-      guardar: () => {
-        if (hasta.value < desde.value) throw new Error('La fecha final es anterior a la inicial.');
-        const fila = { mes, monto_inicial: leer(inicial, { vacio: 0, min: 0 }), tna: leer(tna, { vacio: 0, min: 0 }), desde: desde.value, hasta: hasta.value };
-        const fuera = S.movs.some((m) => m.mes === mes && (m.fecha < fila.desde || m.fecha > fila.hasta));
-        if (fuera) throw new Error('Hay retiros fuera de esas fechas. Cambialos primero.');
-        return guardar(() => ok(db.from('fin_fima').upsert(fila)), 'Guardado');
-      },
-      borrar: plan && { confirmar: 'Borrar el plan y sus retiros', hacer: () => guardar(() => ok(db.from('fin_fima').delete().eq('mes', mes))) },
-    });
-  }
-  function editarMov(plan, mov) {
-    const h0 = C.hoy();
-    const fecha = inFecha(mov ? mov.fecha : (h0 >= plan.desde && h0 <= plan.hasta ? h0 : plan.desde), plan.desde, plan.hasta);
-    const tipo = inOpciones([['1', 'Retiro'], ['-1', 'Aporte']], mov && mov.retiro < 0 ? '-1' : '1');
-    const monto = inMonto(mov && Math.abs(mov.retiro));
-    dialogo(mov ? 'Editar movimiento' : 'Agregar movimiento', [
-      campo('Monto', monto), h('div', { class: 'mitades' }, campo('Tipo', tipo), campo('Fecha', fecha)),
-    ], {
-      guardar: () => {
-        const n = leer(monto, { min: 0 });
-        if (!n) throw new Error('Falta el monto.');
-        const fila = { mes: plan.mes, fecha: fecha.value, retiro: n * Number(tipo.value) };
-        return guardar(() => ok(mov ? db.from('fin_fima_movs').update(fila).eq('id', mov.id) : db.from('fin_fima_movs').insert(fila)), 'Guardado');
-      },
-      borrar: mov && { hacer: () => guardar(() => ok(db.from('fin_fima_movs').delete().eq('id', mov.id))) },
-    });
-  }
-  function vistaFima() {
-    const plan = S.fima.find((p) => p.mes === mes);
-    const actual = C.mesDe(C.hoy());
-    const cabeza = h('section', { class: 'cabeza' }, selectorMes(), plan && h('div', { class: 'acciones' },
-      h('button', { type: 'button', class: 'boton', onclick: () => editarPlan(plan) }, 'Editar plan'),
-      h('button', { type: 'button', class: 'boton principal', onclick: () => editarMov(plan, null) }, 'Agregar retiro')));
-    if (!plan) {
-      return [cabeza, h('section', { class: 'panel angosto' }, h('p', {}, 'Todavía no hay un plan para este mes.'), h('br'),
-        h('button', { type: 'button', class: 'boton principal', onclick: () => editarPlan(null) }, 'Planificar el mes'))];
-    }
-    const f = C.fima(plan, S.movs.filter((m) => m.mes === mes), C.hoy());
-    const modoRend = inOpciones([['restante', 'Lo que falta hasta fin de mes'], ['mes', 'El mes completo']], S.config.fima_modo);
-    modoRend.addEventListener('change', () => guardar(() => ok(db.from('fin_config').update({ fima_modo: modoRend.value }).eq('id', true)), 'Guardado'));
-    const pct = (n) => nf2.format(n * 100) + ' %';
-    return [cabeza,
-      h('section', {}, totalGrande('fima', 'Rendimiento del mes', pesos2(f.total),
-        `TNA ${nf2.format(plan.tna)} %, ${pct(plan.tna / 36500)} por día hábil. Termina con ${pesos(f.final)}.`)),
-      h('div', { class: 'tabla-marco' }, h('table', { class: 'tabla-simple' },
-        h('thead', {}, h('tr', {}, ['Desde', 'Hasta', 'Días hábiles', 'Monto', 'Porcentaje', 'Rendimiento', 'Retiro'].map((t) => h('th', {}, t)))),
-        h('tbody', {}, f.filas.map((x) => h('tr', {}, h('th', {}, dia(x.desde)), h('td', {}, dia(x.hasta)), h('td', {}, String(x.dias)),
-          h('td', {}, pesos(x.inicial)), h('td', {}, pct(x.pct)), h('td', {}, pesos2(x.rend)),
-          h('td', {}, x.mov ? h('button', { type: 'button', onclick: () => editarMov(plan, x.mov) }, pesos(x.retiro)) : '')))))),
-      mes === actual && h('section', { class: 'panel angosto' },
-        campo('Qué se suma a Rendimiento esperado, en Pesos', modoRend),
-        h('p', { class: 'chico suave' }, `Hoy suma ${pesos2(C.rendimientoFima(S, mes, C.hoy()))}. Lo que el fondo ya acreditó está dentro del saldo de FIMA.`)),
-    ];
-  }
-
   // ---------- resumen ----------
   const TIPOS = [['compra', 'Compré dólares'], ['uso', 'Usé o vendí dólares'], ['inversion', 'Invertí pesos'], ['rescate', 'Retiré de inversiones, en pesos']];
   const enDolares = (tipo) => tipo === 'compra' || tipo === 'uso';
@@ -1223,6 +1252,43 @@
     });
   }
 
+  // Detalle de lo gastado en un mes. Los meses cerrados se corrigen acá mismo.
+  function verGastos(m) {
+    const actual = C.mesDe(C.hoy()), cerrado = m < actual, filas = C.gastosDe(S, m, actual);
+    const suma = (k) => filas.reduce((a, f) => a + f[k], 0);
+    const sinMarcar = filas.filter((f) => !f.de_a_poco && !f.gastado);
+    const abrir = (f) => {
+      D.close();
+      const id = Number(f.clave.slice(1));
+      if (cerrado) corregirGasto(f);
+      else if (f.clave[0] === 't') pagarTarjeta(S.tarjetas.find((t) => t.id === id), m);
+      else editarMonto(S.items.find((i) => i.id === id), m);
+      alCerrar = () => verGastos(m);
+    };
+    dialogo('Gastos de ' + mesLargo(m).toLowerCase(), [
+      h('p', {}, h('strong', {}, pesos(suma('gastado'))), h('span', { class: 'suave' }, ` gastados de ${pesos(suma('previsto'))} previstos`)),
+      filas.length ? h('table', { class: 'detalle-gastos' },
+        h('thead', {}, h('tr', {}, ['Ítem', 'Gastado', 'Previsto'].map((t) => h('th', { scope: 'col' }, t)))),
+        h('tbody', {}, filas.map((f) => h('tr', {},
+          h('th', { scope: 'row' }, h('button', { type: 'button', onclick: () => abrir(f) }, punto(f.color), h('span', {}, f.nombre))),
+          h('td', {}, f.gastado ? num(f.gastado) : '–'), h('td', { class: 'suave' }, num(f.previsto)))))) : h('p', { class: 'suave' }, 'Sin gastos cargados.'),
+      sinMarcar.length > 0 && h('p', { class: 'chico suave' }, `${sinMarcar.length === 1 ? 'Hay un gasto sin marcar como pagado' : `Hay ${sinMarcar.length} gastos sin marcar como pagados`}, por ${pesos(sinMarcar.reduce((a, f) => a + f.previsto, 0))}. No ${sinMarcar.length === 1 ? 'está sumado' : 'están sumados'}. Tocá el nombre para ${cerrado ? 'corregirlo' : 'marcarlo'}.`),
+    ], {});
+  }
+  function pagarTarjeta(t, m) {
+    const paga = inTilde(C.tarjetaMes(S, t, m).paga);
+    dialogo(`${t.nombre}, ${mesLargo(m)}`, [h('p', {}, pesos(C.tarjetaMes(S, t, m).total)), tilde('Resumen pagado', paga)], { guardar: () => marcarPaga(t, m, paga.checked) });
+  }
+  function corregirGasto(f) {
+    const gastado = inMonto(f.gastado || f.previsto);
+    dialogo(`${f.nombre}, ${mesLargo(f.mes)}`, [campo('Gastado en el mes', gastado), h('p', { class: 'chico suave' }, `Previsto: ${pesos(f.previsto)}`)], {
+      guardar: () => {
+        const n = leer(gastado, { vacio: 0, min: 0 });
+        return guardar(() => ok(db.from('fin_gastos').upsert({ ...f, gastado: n })), 'Guardado');
+      },
+    });
+  }
+
   function vistaResumen() {
     const { filas, ritmo, meses } = C.resumen(S, C.hoy());
     const hoy = filas[filas.length - 1], oculto = ocultos.has('resumen');
@@ -1236,7 +1302,7 @@
     const cifra = (n, formato = num) => (n == null ? '–' : formato(n));
     const cambio = (n) => h('td', { class: n < -0.5 ? 'negativo' : '' }, n == null ? '–' : (n > 0.5 ? '+' : n < -0.5 ? '−' : '') + num(Math.abs(n)));
     const total = (de) => filas.reduce((a, f) => a + (de(f) || 0), 0);
-    const columnas = ['Mes', 'Pesos al cierre', 'Compré u$s', 'Usé u$s', 'Líquido u$s', 'Cambio', 'Invertí $', 'Invertido u$s', 'Cambio', 'Resultado u$s', 'Total u$s', 'Cambio', 'Dólar', 'Comentario'];
+    const columnas = ['Mes', 'Pesos al cierre', 'Gasté $', 'Compré u$s', 'Usé u$s', 'Líquido u$s', 'Cambio', 'Invertí $', 'Invertido u$s', 'Cambio', 'Resultado u$s', 'Total u$s', 'Cambio', 'Dólar', 'Comentario'];
     return [
       h('section', { class: 'cabeza' }, totalGrande('resumen', 'Ahorro total', usd(hoy.total), `${usd(hoy.liquido)} líquidos y ${usd(hoy.invertido)} invertidos`),
         h('button', { type: 'button', class: 'boton principal', onclick: () => editarAhorro(null, hoy.mes) }, 'Registrar movimiento')),
@@ -1244,13 +1310,15 @@
         h('thead', {}, h('tr', {}, columnas.map((t) => h('th', { scope: 'col' }, t)))),
         h('tbody', {}, [...filas].reverse().map((f) => h('tr', {},
           h('th', { scope: 'row' }, h('button', { type: 'button', onclick: () => editarCierre(f.mes) }, mesCorto(f.mes) + (f.enCurso ? ', en curso' : ''))),
-          h('td', {}, cifra(f.pesos)), h('td', {}, cifra(f.compra || null)), h('td', {}, cifra(f.uso || null)),
+          h('td', {}, cifra(f.pesos)),
+          h('td', {}, f.gastado == null ? '–' : h('button', { type: 'button', class: 'valor enlace', 'aria-label': `Gastos de ${mesLargo(f.mes)}: ${num(f.gastado)}. Ver detalle`, onclick: () => verGastos(f.mes) }, num(f.gastado))),
+          h('td', {}, cifra(f.compra || null)), h('td', {}, cifra(f.uso || null)),
           h('td', { class: f.estimado ? 'proyectado' : '' }, cifra(f.liquido)), cambio(f.cambioLiquido),
           h('td', {}, cifra(f.inversion || null)), h('td', {}, cifra(f.invertido)), cambio(f.cambioInvertido), cambio(f.resultado),
           h('td', { class: 'fuerte' }, cifra(f.total)), cambio(f.cambioTotal), h('td', {}, cifra(f.cotizacion)), h('td', { class: 'comentario' }, f.comentario))),
-        h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Suma'), h('td'), h('td', {}, num(total((f) => f.compra))), h('td', {}, num(total((f) => f.uso))), h('td'), h('td'),
+        h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Suma'), h('td'), h('td', {}, num(total((f) => f.gastado))), h('td', {}, num(total((f) => f.compra))), h('td', {}, num(total((f) => f.uso))), h('td'), h('td'),
           h('td', {}, num(total((f) => f.inversion))), h('td'), h('td'), cambio(total((f) => f.resultado)), h('td'), h('td'), h('td'), h('td'))))),
-      h('p', { class: 'chico suave' }, 'Resultado: lo que cambió lo invertido, menos los pesos que pusiste ese mes pasados a dólares. En cursiva, el líquido estimado con tus compras y usos, en los meses sin cierre. Tocá un mes para editarlo.'),
+      h('p', { class: 'chico suave' }, 'Resultado: lo que cambió lo invertido, menos los pesos que pusiste ese mes pasados a dólares. En cursiva, el líquido estimado con tus compras y usos, en los meses sin cierre. Tocá un mes para editarlo, o lo gastado para ver el detalle. Los gastos se registran desde enero de 2027.'),
       ms.length > 1 && graficoLineas({
         titulo: 'Progreso, en dólares', ms, series, formato: usd, oculto, etiqueta: 'Ahorro en dólares por mes y su proyección.',
         controles: ritmo != null && h('div', { class: 'modo', role: 'group', 'aria-label': 'Plazo de la proyección' }, PLAZOS.map(([n, t]) => h('button', {
@@ -1296,7 +1364,7 @@
   }
 
   // ---------- pintado e ingreso ----------
-  const SOLAPAS = { pesos: ['Pesos', vistaPesos], dolares: ['Dólares', vistaDolares], gastos: ['Gastos', vistaGastos], tarjetas: ['Tarjetas', vistaTarjetas], fima: ['FIMA', vistaFima], resumen: ['Resumen', vistaResumen] };
+  const SOLAPAS = { pesos: ['Pesos', vistaPesos], dolares: ['Dólares', vistaDolares], gastos: ['Gastos', vistaGastos], tarjetas: ['Tarjetas', vistaTarjetas], resumen: ['Resumen', vistaResumen] };
   // Si se está escribiendo en un monto, se espera a que termine para no pisarlo.
   let pintarDespues = false;
   $('vista').addEventListener('focusout', () => { if (pintarDespues) setTimeout(pintar); });
@@ -1324,6 +1392,7 @@
 
   function mostrarIngreso(error) {
     cerrarMenu();
+    alCerrar = null;
     S = null;
     pila.length = 0;
     sel = editor = planilla = null;
@@ -1359,7 +1428,7 @@
     $('app').hidden = false;
     $('form-clave').reset();
     pintar();
-    traerCotizacion();
+    traerCotizacion().then(traerTasas);
     if (conClave && window.PublicKeyCredential) {
       dialogo('Activar la huella', [h('p', {}, 'Así la próxima vez entrás en este dispositivo sin escribir la contraseña.')],
         { textoGuardar: 'Activar', guardar: activarHuella });
