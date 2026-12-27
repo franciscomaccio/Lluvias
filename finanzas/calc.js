@@ -7,6 +7,36 @@
   const utc = (f) => Date.parse(f + 'T00:00:00Z');
   const dias = (a, b) => Math.round((utc(b) - utc(a)) / DIA);
 
+  // Feriados nacionales por ley. Los días puente, que se fijan por decreto cada año, no están.
+  const feriadosDe = new Map();
+  function feriados(anio) {
+    if (feriadosDe.has(anio)) return feriadosDe.get(anio);
+    const a = anio % 19, b = Math.floor(anio / 100), c = anio % 100;
+    const d = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+    const e = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - d - (c % 4)) % 7;
+    const m = Math.floor((a + 11 * d + 22 * e) / 451), n = d + e - 7 * m + 114;
+    const pascua = Date.UTC(anio, Math.floor(n / 31) - 1, (n % 31) + 1);
+    const texto = (t) => new Date(t).toISOString().slice(0, 10);
+    const dias = new Set(['01-01', '03-24', '04-02', '05-01', '05-25', '06-20', '07-09', '12-08', '12-25'].map((x) => `${anio}-${x}`));
+    [-48, -47, -2].forEach((x) => dias.add(texto(pascua + x * DIA))); // carnaval y Viernes Santo
+    // Trasladables: martes y miércoles pasan al lunes anterior; jueves y viernes, al siguiente.
+    ['06-17', '08-17', '10-12', '11-20'].forEach((x) => {
+      const t = utc(`${anio}-${x}`), s = new Date(t).getUTCDay();
+      dias.add(texto(t + ({ 2: -1, 3: -2, 4: 4, 5: 3 }[s] || 0) * DIA));
+    });
+    feriadosDe.set(anio, dias);
+    return dias;
+  }
+  // Días hábiles desde a, incluido, hasta b, sin incluir.
+  function habiles(a, b) {
+    let n = 0;
+    for (let t = utc(a); t < utc(b); t += DIA) {
+      const f = new Date(t), s = f.getUTCDay();
+      if (s && s < 6 && !feriados(f.getUTCFullYear()).has(f.toISOString().slice(0, 10))) n++;
+    }
+    return n;
+  }
+
   const hoy = () => new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Argentina/Cordoba', year: 'numeric', month: '2-digit', day: '2-digit',
   }).format(new Date());
@@ -32,7 +62,7 @@
 
   const proyectar = (monto, ipc, n) => r2(monto * Math.pow(1 + ipc / 100, n));
 
-  // Plan de FIMA: interés simple TNA/365 por tramo; al final de cada tramo se suma el
+  // Plan de FIMA: interés simple TNA/365 por día hábil de cada tramo; al final de cada tramo se suma el
   // rendimiento y se resta el retiro. "restante" es lo que falta acreditar desde hoy.
   function fima(plan, movs, hoyF) {
     const orden = movs.filter((m) => m.fecha >= plan.desde && m.fecha <= plan.hasta)
@@ -40,8 +70,8 @@
     let saldo = plan.monto_inicial, desde = plan.desde, total = 0, restante = 0;
     const filas = [];
     const tramo = (hasta, mov) => {
-      const d = dias(desde, hasta), pct = plan.tna / 100 / 365 * d, rend = saldo * pct;
-      const faltan = d === 0 ? 0 : Math.max(0, dias(hoyF > desde ? hoyF : desde, hasta));
+      const d = habiles(desde, hasta), pct = plan.tna / 100 / 365 * d, rend = saldo * pct;
+      const faltan = d === 0 ? 0 : habiles(hoyF > desde ? hoyF : desde, hasta);
       const fila = { inicial: saldo, desde, hasta, dias: d, pct, rend, retiro: mov ? mov.retiro : 0, mov };
       total += rend;
       if (d) restante += rend * Math.min(faltan, d) / d;
@@ -121,6 +151,6 @@
     return out;
   }
 
-  const api = { hoy, mesDe, masMeses, difMeses, finDeMes, dias, leerNumero, proyectar, fima, rendimientoFima, valorCuenta, totales, tarjetaMes, flujo, r2 };
+  const api = { hoy, mesDe, masMeses, difMeses, finDeMes, dias, habiles, feriados, leerNumero, proyectar, fima, rendimientoFima, valorCuenta, totales, tarjetaMes, flujo, r2 };
   if (typeof module !== 'undefined') module.exports = api; else raiz.Calc = api;
 })(typeof window === 'undefined' ? globalThis : window);

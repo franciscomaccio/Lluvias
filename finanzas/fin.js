@@ -673,9 +673,9 @@
     const pct = (n) => nf2.format(n * 100) + ' %';
     return [cabeza,
       h('section', {}, totalGrande('fima', 'Rendimiento del mes', pesos2(f.total),
-        `TNA ${nf2.format(plan.tna)} %, ${pct(plan.tna / 36500)} por día, ${pct(plan.tna / 36500 * 30)} en 30 días. Termina con ${pesos(f.final)}.`)),
+        `TNA ${nf2.format(plan.tna)} %, ${pct(plan.tna / 36500)} por día hábil. Termina con ${pesos(f.final)}.`)),
       h('div', { class: 'tabla-marco' }, h('table', { class: 'tabla-simple' },
-        h('thead', {}, h('tr', {}, ['Desde', 'Hasta', 'Días', 'Monto', 'Porcentaje', 'Rendimiento', 'Retiro'].map((t) => h('th', {}, t)))),
+        h('thead', {}, h('tr', {}, ['Desde', 'Hasta', 'Días hábiles', 'Monto', 'Porcentaje', 'Rendimiento', 'Retiro'].map((t) => h('th', {}, t)))),
         h('tbody', {}, f.filas.map((x) => h('tr', {}, h('th', {}, dia(x.desde)), h('td', {}, dia(x.hasta)), h('td', {}, String(x.dias)),
           h('td', {}, pesos(x.inicial)), h('td', {}, pct(x.pct)), h('td', {}, pesos2(x.rend)),
           h('td', {}, x.mov ? h('button', { type: 'button', onclick: () => editarMov(plan, x.mov) }, pesos(x.retiro)) : '')))))),
