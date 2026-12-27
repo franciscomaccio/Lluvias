@@ -146,6 +146,7 @@
     ahorros: ['fin_movimientos', 'id'], gastosMes: ['fin_gastos', 'mes,clave'], cierres: ['fin_cierres', 'mes'],
     porDia: ['fin_por_dia', 'item_id'], porDiaValores: ['fin_por_dia_valores', 'item_id,mes'], porDiaPagos: ['fin_por_dia_pagos', 'item_id,fecha,clase'],
     ipc: ['fin_ipc', 'mes'], feriados: ['fin_feriados', 'fecha'],
+    alquileres: ['fin_alquileres', 'id'], alquilerValores: ['fin_alquiler_valores', 'alquiler_id,mes'],
   };
   async function todo(tabla, orden) {
     const filas = [], N = 1000; // la API devuelve de a 1000
@@ -165,11 +166,12 @@
     do { await cola; v = version; await leerTodo(() => v === version); } while (v !== version);
     await ajustarMontos();
   }
-  // Los gastos por día y los ingresos en dólares se vuelven a calcular en cada lectura, desde el mes en curso. Los meses
-  // cerrados quedan como estaban.
+  // Los gastos por día, los alquileres y los ingresos en dólares se vuelven a calcular en cada
+  // lectura, desde el mes en curso. Los meses cerrados quedan como estaban.
   async function ajustarMontos() {
     const actual = C.mesDe(C.hoy());
-    const filas = [...C.montosPorDia(S, Array.from({ length: MESES }, (_, i) => C.masMeses(actual, i))), ...C.montosEnDolares(S, actual)];
+    const ms = Array.from({ length: MESES }, (_, i) => C.masMeses(actual, i));
+    const filas = [...C.montosPorDia(S, ms), ...C.montosEnDolares(S, actual).filter((m) => !C.alquilerMes(S, m.item_id, m.mes)), ...C.montosAlquiler(S, ms, actual)];
     if (!filas.length) return;
     const claves = new Set(filas.map((x) => x.item_id + x.mes));
     S.montos = [...S.montos.filter((m) => !claves.has(m.item_id + m.mes)), ...filas];
@@ -599,6 +601,13 @@
     filas = filas.filter(suelto);
     borrar = borrar.filter(suelto);
     if (filas.length + borrar.length < antes) avisar(`${S.items.find((i) => C.porDiaDe(S, i.id)).nombre} se calcula por día: tocá su monto para cambiarlo.`);
+    // El monto de un alquiler sale del contrato; marcarlo como cobrado sí se puede.
+    const delContrato = (x) => { const m = montoDe(x.item_id, x.mes); return C.alquilerMes(S, x.item_id, x.mes) && (!m || x.monto !== m.monto || x.base_mes !== m.base_mes); };
+    if ([...filas, ...borrar].some(delContrato)) {
+      filas = filas.filter((x) => !delContrato(x));
+      borrar = borrar.filter((x) => !delContrato(x));
+      avisar('El alquiler sale del contrato: tocá su monto para cambiarlo.');
+    }
     if (!filas.length && !borrar.length) return false;
     pila.push([...filas, ...borrar].map((x) => ({ item_id: x.item_id, mes: x.mes, fila: montoDe(x.item_id, x.mes) })));
     if (pila.length > 30) pila.shift();
@@ -617,7 +626,7 @@
     const r = rango();
     if (!r) return;
     const { f, c } = r.foco, p = celda(f, c), boton = planilla.celdas[f][c], x = montoDe(p.id, p.mes);
-    if (C.porDiaDe(S, p.id) || (x && x.monto_usd != null)) { editarMonto(planilla.items[f], p.mes); return; }
+    if (C.porDiaDe(S, p.id) || C.alquilerMes(S, p.id, p.mes) || (x && x.monto_usd != null)) { editarMonto(planilla.items[f], p.mes); return; }
     sel = { ancla: p, foco: p };
     marcarSeleccion(false);
     const i = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', class: 'celda-editor', 'aria-label': `${planilla.items[f].nombre}, ${mesLargo(p.mes)}` });
@@ -820,7 +829,7 @@
   // Lo que se ve y se suma: en los gastos que se pagan de a poco, lo que queda de este mes.
   const cuenta = (item, x) => C.queda(item, x, C.mesDe(C.hoy()));
   const vaDeAPoco = (item, m) => item.de_a_poco && m === C.mesDe(C.hoy());
-  const claseMonto = (m) => (!m ? 'vacio' : m.hecho ? 'hecho' : m.base_mes || (C.porDiaDe(S, m.item_id) && m.mes > C.mesDe(C.hoy())) ? 'proyectado' : '');
+  const claseMonto = (m) => (!m ? 'vacio' : m.hecho ? 'hecho' : m.base_mes || (C.porDiaDe(S, m.item_id) && m.mes > C.mesDe(C.hoy())) || (C.alquilerMes(S, m.item_id, m.mes) || {}).estimado ? 'proyectado' : '');
 
   // ---------- gastos por día trabajado ----------
   const nombreDia = (f) => fechaMes(f, { weekday: 'long', day: 'numeric' });
@@ -934,7 +943,7 @@
   // El IPC del Indec y los feriados especiales, publicados por argentinadatos.com. Quedan
   // guardados: si no responde, se sigue con lo último.
   async function traerIndices() {
-    if (!S || !S.porDia.length) return;
+    if (!S || !(S.porDia.length || S.alquileres.length)) return;
     try {
       const traer = async (que) => {
         const r = await fetch('https://api.argentinadatos.com/v1/' + que, { credentials: 'omit' });
@@ -957,6 +966,7 @@
 
   function editarMonto(item, m) {
     if (C.porDiaDe(S, item.id)) { editarPorDia(item, m); return; }
+    if (C.alquilerMes(S, item.id, m)) { verAlquilerMes(item, m); return; }
     const actual = montoDe(item.id, m);
     const hijos = S.montos.filter((x) => x.item_id === item.id && x.base_mes === m);
     const enUsd = !!actual && actual.monto_usd != null, cotiz = C.cotizIngreso(S.config);
@@ -1688,6 +1698,107 @@
     ];
   }
 
+  // ---------- alquileres ----------
+  const pcAlquiler = (n) => nf(2).format(n) + ' %';
+  const cambiarA = (abrir) => { D.close(); abrir(); };
+  const plazo = ({ desde, hasta }) => { // "sept a nov 26", o "dic 26 a feb 27" si cambia el año
+    if (hasta === desde) return mesCorto(desde);
+    return `${desde.slice(0, 4) === hasta.slice(0, 4) ? fechaMes(desde, { month: 'short' }) : mesCorto(desde)} a ${mesCorto(hasta)}`;
+  };
+  function seccionAlquileres() {
+    const actual = C.mesDe(C.hoy());
+    return [
+      S.alquileres.map((a) => {
+        const t = C.tramosAlquiler(S, a).find((x) => actual >= x.desde && actual <= x.hasta);
+        return h('button', { type: 'button', class: 'boton fila-alquiler', onclick: () => cambiarA(() => verAlquiler(a)) },
+          h('span', {}, a.nombre), h('span', { class: 'chico suave' }, t ? `Neto ${pesos(t.neto)}` : actual < a.inicio ? `Empieza en ${mesLargo(a.inicio)}` : 'Terminado'));
+      }),
+      h('button', { type: 'button', class: 'boton', onclick: () => cambiarA(() => editarAlquiler(null)) }, 'Agregar alquiler'),
+    ].flat();
+  }
+  function verAlquiler(a) {
+    const tramos = C.tramosAlquiler(S, a), actual = C.mesDe(C.hoy()), t = tramos.find((x) => actual >= x.desde && actual <= x.hasta), proximo = tramos.find((x) => x.desde > actual);
+    const volver = () => { const x = S.alquileres.find((y) => y.id === a.id); if (x) verAlquiler(x); };
+    dialogo(a.nombre, [
+      t && h('p', { class: 'resumen-dias' }, h('strong', {}, pesos2(t.neto)), `Neto de este mes: ${pesos2(t.bruto)}${a.comision ? ` menos ${pesos2(t.comision)} de comisión (${pcAlquiler(a.comision)})` : ''}.`),
+      h('p', { class: 'chico suave' }, `Contrato de ${a.meses} meses, de ${mesLargo(a.inicio)} a ${mesLargo(tramos[tramos.length - 1].hasta)}.${proximo && proximo.suba != null ? ` Próximo ajuste: ${mesLargo(proximo.desde)}.` : ''}`),
+      h('table', { class: 'detalle-gastos alquiler' },
+        h('thead', {}, h('tr', {}, ['Meses', 'Ajuste', 'Alquiler', 'Neto'].map((x) => h('th', { scope: 'col' }, x)))),
+        h('tbody', {}, tramos.map((x) => h('tr', { class: (x === t ? 'vigente' : '') + (x.estimado ? ' estimado' : '') },
+          h('th', { scope: 'row' }, x.suba == null ? h('span', { class: 'sin-ajuste' }, plazo(x)) : h('button', { type: 'button', onclick: () => cambiarA(() => { editarAjuste(a, x); alCerrar = volver; }) }, plazo(x))),
+          h('td', {}, x.suba == null ? '–' : pcAlquiler(x.suba)), h('td', {}, num(x.bruto)), h('td', {}, num(x.neto)))))),
+      h('div', { class: 'renglones' }, h('span', {}, 'Neto de todo el contrato'), h('strong', {}, pesos(tramos.reduce((s, x) => s + x.neto * x.meses, 0)))),
+      h('p', { class: 'chico suave' }, `En cursiva, lo estimado con tu IPC de ${nfEdit.format(S.config.ipc_mensual)} % hasta que se publique. Tocá un ajuste para ver su cuenta o cargar el monto real.`),
+      h('button', { type: 'button', class: 'boton', onclick: () => cambiarA(() => { editarAlquiler(a); alCerrar = volver; }) }, 'Editar contrato'),
+    ].filter(Boolean), {});
+  }
+  function editarAjuste(a, t) {
+    const real = inMonto(t.real), factor = (t.ipcs.reduce((f, x) => f * (1 + x.valor / 100), 1) - 1) * 100;
+    dialogo(`Ajuste de ${mesLargo(t.desde)}`, [
+      h('div', { class: 'renglones' }, t.ipcs.map((x) => [h('span', {}, `IPC de ${mesLargo(x.mes)}${x.estimado ? ', estimado' : ''}`), h('span', {}, pcAlquiler(x.valor))]),
+        h('strong', {}, 'Acumulado'), h('strong', {}, pcAlquiler(factor)), h('span', {}, 'Alquiler calculado'), h('span', {}, pesos2(t.calculado))),
+      campo('Monto real de la inmobiliaria, si es otro', real),
+      h('p', { class: 'chico suave' }, 'Es el alquiler antes de la comisión. Los ajustes siguientes parten de ese monto. Dejalo vacío para usar el calculado.'),
+    ], {
+      guardar: () => {
+        const n = leer(real, { min: 0.01 }), tabla = db.from('fin_alquiler_valores');
+        return guardar(() => ok(n == null ? tabla.delete().eq('alquiler_id', a.id).eq('mes', t.desde) : tabla.upsert({ alquiler_id: a.id, mes: t.desde, monto: n })), 'Guardado');
+      },
+    });
+  }
+  function editarAlquiler(a) {
+    const nombre = inTexto(a ? a.nombre : ''), inicio = h('input', { type: 'month', value: (a ? a.inicio : C.mesDe(C.hoy())).slice(0, 7), required: true });
+    const entero = (v, min, max) => h('input', { type: 'number', inputmode: 'numeric', min, max, step: '1', required: true, value: v });
+    const meses = entero(a ? a.meses : 24, 1, 120), cada = entero(a ? a.ajuste_cada : 3, 0, 24);
+    const monto = inMonto(a && a.monto), comision = inMonto(a ? a.comision : null);
+    const ingresos = S.items.filter((i) => i.tipo === 'ingreso').sort(porOrden), sugerido = ingresos.find((i) => /alquiler/i.test(i.nombre));
+    const destino = inOpciones([['', 'No sumarlo a Gastos'], ...ingresos.map((i) => [String(i.id), i.nombre])], String((a ? a.item_id : sugerido && sugerido.id) || ''));
+    // Los meses futuros que dejan de estar en el contrato salen de Gastos. Lo cobrado queda.
+    const limpiar = async (despues) => {
+      if (!a || a.item_id == null) return;
+      const S2 = { ...S, alquileres: S.alquileres.filter((x) => x.id !== a.id).concat(despues || []) }, actual = C.mesDe(C.hoy());
+      const sobran = S.montos.filter((m) => m.item_id === a.item_id && m.mes >= actual && !m.hecho && C.alquilerMes(S, a.item_id, m.mes) && !C.alquilerMes(S2, a.item_id, m.mes)).map((m) => m.mes);
+      if (sobran.length) await ok(db.from('fin_montos').delete().eq('item_id', a.item_id).in('mes', sobran));
+    };
+    dialogo(a ? 'Editar contrato' : 'Agregar alquiler', [
+      campo('Nombre', nombre),
+      h('div', { class: 'mitades' }, campo('Primer mes', inicio), campo('Duración, en meses', meses)),
+      h('div', { class: 'mitades' }, campo('Alquiler inicial', monto), campo('Comisión, %', comision)),
+      campo('Ajuste por IPC cada cuántos meses (0: sin ajuste)', cada),
+      campo('Sumar el neto en Gastos como', destino),
+      h('p', { class: 'chico suave' }, 'El neto reemplaza lo cargado en ese ingreso durante el contrato, desde el mes que viene.'),
+    ], {
+      guardar: () => {
+        if (!inicio.value) throw new Error('Falta el primer mes.');
+        const n = leer(monto, { min: 0.01 }), pc = leer(comision, { vacio: 0, min: 0 });
+        if (n == null) throw new Error('Falta el alquiler inicial.');
+        if (pc >= 100) throw new Error('La comisión va de 0 a 100 %.');
+        const fila = { nombre: leerNombre(nombre), inicio: inicio.value + '-01', meses: Number(meses.value), monto: n, ajuste_cada: Number(cada.value), comision: pc, item_id: destino.value ? Number(destino.value) : null };
+        return guardar(async () => {
+          if (!a) { await ok(db.from('fin_alquileres').insert(fila)); return; }
+          await ok(db.from('fin_alquileres').update(fila).eq('id', a.id));
+          await limpiar({ ...a, ...fila });
+        }, 'Guardado');
+      },
+      borrar: a && { confirmar: 'Borrar también lo previsto en Gastos', hacer: () => guardar(async () => { await limpiar(null); await ok(db.from('fin_alquileres').delete().eq('id', a.id)); }, 'Borrado') },
+    });
+  }
+  // Al tocar el monto en Gastos: de qué contratos sale, y si ya se cobró.
+  function verAlquilerMes(item, m) {
+    const x = C.alquilerMes(S, item.id, m), fila = montoDe(item.id, m), llegado = m <= C.mesDe(C.hoy());
+    const hecho = inTilde(fila && fila.hecho), monto = fila ? fila.monto : x.neto;
+    dialogo(`${item.nombre}, ${mesLargo(m)}`, [
+      h('div', { class: 'renglones' }, x.partes.map(({ alquiler, tramo }) => [
+        h('span', {}, x.partes.length > 1 ? alquiler.nombre : 'Alquiler'), h('span', {}, pesos2(tramo.bruto)),
+        tramo.comision > 0 && [h('span', {}, `Comisión, ${pcAlquiler(alquiler.comision)}`), h('span', {}, '−' + pesos2(tramo.comision))]]),
+      h('strong', {}, 'Neto'), h('strong', {}, pesos2(monto))),
+      x.estimado && h('p', { class: 'chico suave' }, 'Estimado: falta publicar parte del IPC del ajuste.'),
+      !fila && h('p', { class: 'chico suave' }, 'No está sumado en este mes, porque ya había empezado cuando cargaste el contrato.'),
+      llegado && fila && tilde('Ya lo cobré', hecho),
+      x.partes.map(({ alquiler }) => h('button', { type: 'button', class: 'boton', onclick: () => cambiarA(() => verAlquiler(alquiler)) }, x.partes.length > 1 ? 'Ver ' + alquiler.nombre : 'Ver contrato')),
+    ].flat().filter(Boolean), llegado && fila ? { guardar: () => guardar(() => ok(db.from('fin_montos').update({ hecho: hecho.checked }).eq('item_id', item.id).eq('mes', m)), 'Guardado') } : {});
+  }
+
   // ---------- ajustes: copia en Excel ----------
   // Una hoja por tabla, con todas sus columnas, para poder volver a cargar los datos. Las que
   // empiezan con "ver:" solo ayudan a leer.
@@ -1697,13 +1808,14 @@
       ['Tarjetas', ...TABLAS.tarjetas], ['Consumos', ...TABLAS.consumos], ['Consumos por mes', ...TABLAS.consumoMontos],
       ['Tarjetas pagadas', ...TABLAS.pagos], ['Resumen cierres', ...TABLAS.cierres], ['Resumen movimientos', ...TABLAS.ahorros],
       ['Resumen gastos', ...TABLAS.gastosMes],
-      ['Por dia', ...TABLAS.porDia], ['Valor de la hora', ...TABLAS.porDiaValores], ['Dias pagados', ...TABLAS.porDiaPagos], ['IPC', ...TABLAS.ipc], ['Feriados especiales', ...TABLAS.feriados], ['Configuracion', 'fin_config', 'id'],
+      ['Por dia', ...TABLAS.porDia], ['Valor de la hora', ...TABLAS.porDiaValores], ['Dias pagados', ...TABLAS.porDiaPagos], ['IPC', ...TABLAS.ipc], ['Feriados especiales', ...TABLAS.feriados],
+      ['Alquileres', ...TABLAS.alquileres], ['Alquileres montos reales', ...TABLAS.alquilerValores], ['Configuracion', 'fin_config', 'id'],
       ['FIMA anterior', 'fin_fima', 'mes'], ['FIMA retiros', 'fin_fima_movs', 'id'],
     ];
     await cola;
     const datos = await Promise.all(HOJAS.map(([, tabla, orden]) => todo(tabla, orden)));
     const por = (tabla) => new Map(datos[HOJAS.findIndex((x) => x[1] === tabla)].map((f) => [f.id, f.nombre]));
-    const VER = { item_id: ['ver: item', por('fin_items')], tarjeta_id: ['ver: tarjeta', por('fin_tarjetas')], consumo_id: ['ver: consumo', por('fin_consumos')] };
+    const VER = { item_id: ['ver: item', por('fin_items')], tarjeta_id: ['ver: tarjeta', por('fin_tarjetas')], consumo_id: ['ver: consumo', por('fin_consumos')], alquiler_id: ['ver: alquiler', por('fin_alquileres')] };
     const hojas = HOJAS.map(([nombre], i) => {
       const columnas = Object.keys(datos[i][0] || {}), ver = columnas.filter((c) => VER[c]);
       return { nombre, filas: [
@@ -1817,6 +1929,7 @@
     dialogo('Ajustes', [
       campo('Diseño, en este dispositivo', diseno),
       campo('Modo claro u oscuro, en este dispositivo', tema),
+      h('h3', {}, 'Alquileres'), seccionAlquileres(),
       h('h3', {}, 'Avisos en este dispositivo'), seccionAvisos(),
       h('h3', {}, 'Copia de tus datos'),
       h('p', { class: 'chico suave' }, 'Baja un Excel con todo lo que cargaste. Tiene tus montos: guardalo en un lugar privado.'),

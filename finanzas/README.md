@@ -77,6 +77,10 @@ de Chaparrón, solo en la suya.
 - **Color de cada mes en la planilla de Gastos**: rojo si los gastos superan los ingresos y amarillo
   si sobra menos del 10 % de los ingresos. Cuenta todo el mes, también lo pagado; sin ingresos
   cargados no se marca.
+- **Alquileres** (Ajustes): cada contrato va en tramos; un ajuste acumula el IPC de tantos meses
+  como dura el tramo, hasta dos meses antes (septiembre usa mayo, junio y julio). El monto real de
+  la inmobiliaria, si se carga, reemplaza al calculado. El neto se escribe en el ingreso elegido
+  de Gastos, menos en lo ya cobrado.
 - **Ingresos en dólares**: `fin_montos.monto_usd` guarda los dólares y `monto` los pesos, con la
   cotización más cara del BNA (venta), a diferencia de los saldos, que usan la de compra. Se
   actualiza al entrar hasta que se marca como cobrado o termina el mes.

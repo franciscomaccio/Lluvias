@@ -256,6 +256,13 @@ h3 { margin: 14px 0 6px; font-size: .95rem; font-weight: 600; }
 .detalle-gastos th:first-child { padding-left: 0; text-align: left; }
 .detalle-gastos thead th { padding-bottom: 6px; color: var(--suave); font-size: .85rem; }
 .rendimientos th, .rendimientos td { padding-left: 8px; font-size: .9rem; }
+.alquiler th, .alquiler td { height: 40px; }
+.alquiler th:first-child { border-right: 0; }
+.alquiler tbody { font-size: .92em; }
+.alquiler .estimado { font-style: italic; color: var(--suave); }
+.alquiler .vigente { font-weight: 650; }
+.alquiler .vigente th, .alquiler .vigente td { font-weight: inherit; background: var(--marca-suave); }
+.boton.fila-alquiler { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; }
 .detalle-gastos button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .menu { position: fixed; z-index: 30; display: grid; min-width: 220px; padding: 6px; border: 1px solid var(--linea); border-radius: 10px; background: var(--panel); box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
 .menu button { padding: 9px 12px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }

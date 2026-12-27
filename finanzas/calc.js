@@ -383,13 +383,60 @@
     }));
     return filas;
   }
+  // ---------- alquileres ----------
+  // Un contrato en tramos de monto fijo. Cada ajuste acumula el IPC de tantos meses como dura el
+  // tramo, hasta dos meses antes: el de septiembre usa mayo, junio y julio. Lo que no se publicó
+  // se estima con el IPC de las proyecciones. Un monto real cargado reemplaza al calculado.
+  function tramosAlquiler(S, a) {
+    const publicados = new Map(S.ipc.map((x) => [x.mes, x.valor])), cada = a.ajuste_cada || a.meses, tramos = [];
+    for (let k = 0; k < a.meses; k += cada) {
+      const desde = masMeses(a.inicio, k), hasta = masMeses(a.inicio, Math.min(k + cada, a.meses) - 1), previo = tramos[tramos.length - 1];
+      const t = { desde, hasta, meses: difMeses(desde, hasta) + 1, ipcs: [], calculado: a.monto, real: null, estimado: false };
+      if (previo) {
+        let factor = 1;
+        for (let i = cada + 1; i >= 2; i--) {
+          const mes = masMeses(desde, -i), valor = publicados.get(mes);
+          t.ipcs.push({ mes, valor: valor == null ? S.config.ipc_mensual : valor, estimado: valor == null });
+          factor *= 1 + t.ipcs[t.ipcs.length - 1].valor / 100;
+        }
+        t.calculado = r2(previo.bruto * factor);
+        const v = S.alquilerValores.find((x) => x.alquiler_id === a.id && x.mes === desde);
+        t.real = v ? v.monto : null;
+        t.estimado = t.real == null && (previo.estimado || t.ipcs.some((x) => x.estimado));
+      }
+      t.bruto = t.real == null ? t.calculado : t.real;
+      t.suba = previo ? (t.bruto / previo.bruto - 1) * 100 : null;
+      t.comision = r2(t.bruto * a.comision / 100);
+      t.neto = r2(t.bruto - t.comision);
+      tramos.push(t);
+    }
+    return tramos;
+  }
+  // Los contratos que forman un ingreso en un mes, y su neto. null si ninguno está vigente.
+  function alquilerMes(S, itemId, mes) {
+    const partes = S.alquileres.filter((a) => a.item_id === itemId)
+      .map((a) => ({ alquiler: a, tramo: tramosAlquiler(S, a).find((t) => mes >= t.desde && mes <= t.hasta) })).filter((x) => x.tramo);
+    return partes.length ? { partes, neto: r2(suma(partes.map((x) => x.tramo.neto))), estimado: partes.some((x) => x.tramo.estimado) } : null;
+  }
+  // Lo que hay que corregir en Gastos. Lo cobrado no cambia, y el mes en curso solo se actualiza
+  // si ya estaba en la planilla: si no, es que se cobró y está en los pesos de hoy.
+  function montosAlquiler(S, meses, actual) {
+    const filas = [];
+    new Set(S.alquileres.filter((a) => a.item_id != null).map((a) => a.item_id)).forEach((item_id) => meses.forEach((mes) => {
+      const x = alquilerMes(S, item_id, mes), m = S.montos.find((y) => y.item_id === item_id && y.mes === mes);
+      if (!x || (m ? m.hecho : mes <= actual)) return;
+      if (!m || m.monto !== x.neto || m.base_mes || m.monto_usd != null) filas.push({ item_id, mes, monto: x.neto, monto_usd: null, base_mes: null, hecho: false, gastado: 0 });
+    }));
+    return filas;
+  }
+
   // Lo publicado, revisado antes de guardarlo. El IPC sale del Indec; de los feriados solo
   // interesan los que no están en la ley, porque los trasladables llegan con su fecha original.
-  const leerIpc = (xs) => xs.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.fecha) && x.fecha >= '2026-01-01' && Number.isFinite(x.valor) && x.valor > -10 && x.valor < 60)
+  const leerIpc = (xs) => xs.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.fecha) && x.fecha >= '2023-01-01' && Number.isFinite(x.valor) && x.valor > -10 && x.valor < 60)
     .map((x) => ({ mes: mesDe(x.fecha), valor: r2(x.valor) }));
   const leerFeriados = (xs) => xs.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.fecha) && x.tipo !== 'trasladable' && !feriados(Number(x.fecha.slice(0, 4))).has(x.fecha))
     .map((x) => ({ fecha: x.fecha, nombre: String(x.nombre || '').slice(0, 80) }));
 
-  const api = { alertaMes, cotizIngreso, montosEnDolares, porDiaDe, valorHora, porDia, montosPorDia, leerIpc, leerFeriados, hoy, mesDe, masMeses, difMeses, finDeMes, dias, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, metaAhorro, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
+  const api = { tramosAlquiler, alquilerMes, montosAlquiler, alertaMes, cotizIngreso, montosEnDolares, porDiaDe, valorHora, porDia, montosPorDia, leerIpc, leerFeriados, hoy, mesDe, masMeses, difMeses, finDeMes, dias, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, metaAhorro, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
   if (typeof module !== 'undefined') module.exports = api; else raiz.Calc = api;
 })(typeof window === 'undefined' ? globalThis : window);
