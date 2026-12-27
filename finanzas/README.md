@@ -77,6 +77,11 @@ de Chaparrón, solo en la suya.
 - **Color de cada mes en la planilla de Gastos**: rojo si los gastos superan los ingresos y amarillo
   si sobra menos del 10 % de los ingresos. Cuenta todo el mes, también lo pagado; sin ingresos
   cargados no se marca.
+- **Sueldo** (Ajustes): los aumentos reales se cargan por mes de cobro y los que faltan se estiman
+  con el IPC acumulado desde el anterior. Los aportes respetan el tope de ANSES. Ganancias se calcula
+  sobre lo acumulado del año, con las tablas de ARCA de julio a diciembre de 2026 (`GANANCIAS` y
+  `TOPE_APORTES` en `calc.js`) actualizadas por IPC en enero y julio. Es una estimación: no
+  reemplaza al recibo. Si cambia la ley o la escala, hay que cargar los valores nuevos ahí.
 - **Alquileres** (Ajustes): cada contrato va en tramos; un ajuste acumula el IPC de tantos meses
   como dura el tramo, hasta dos meses antes (septiembre usa mayo, junio y julio). El monto real de
   la inmobiliaria, si se carga, reemplaza al calculado. El neto se escribe en el ingreso elegido
