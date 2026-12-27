@@ -1,4 +1,4 @@
-// Cotización del dólar y el euro del Banco Nación (billetes, venta) para el sitio de
+// Cotización del dólar y el euro del Banco Nación (billetes, compra y venta) para el sitio de
 // finanzas. El navegador no puede leer bna.com.ar directamente, por eso pasa por acá.
 // No lee ni escribe la base: solo devuelve valores públicos.
 import { type Cotizacion, leerBna } from "./bna.ts";

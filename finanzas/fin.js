@@ -378,20 +378,21 @@
     ];
   }
 
-  // Cotización del BNA (billetes, venta). Se consulta al entrar y queda guardada: si el
+  // Cotización del BNA (billetes, compra y venta). Se consulta al entrar y queda guardada: si el
   // banco no responde se usa la última, y ahí se puede corregir a mano.
-  let bna = null; // null: consultando; false: falló; si no, { usd, eur, fecha, hora }
+  let bna = null; // null: consultando; false: falló; si no, { usd, eur, usdCompra, eurCompra, fecha, hora }
   async function traerCotizacion() {
     bna = null;
     try {
       const { data, error } = await db.functions.invoke('fin-cotizacion');
       if (error) throw error;
-      if (!(data.usd > 0 && data.eur > 0)) throw new Error('cotización inválida');
+      if (![data.usd, data.eur, data.usdCompra, data.eurCompra].every((n) => n > 0)) throw new Error('cotización inválida');
       bna = data;
     } catch (e) { console.error(e); bna = false; }
     if (!S) return;
-    if (bna && (S.config.cotiz_usd !== bna.usd || S.config.cotiz_eur !== bna.eur)) {
-      await guardar(() => ok(db.from('fin_config').update({ cotiz_usd: bna.usd, cotiz_eur: bna.eur }).eq('id', true)));
+    const nueva = bna && { cotiz_usd: bna.usd, cotiz_eur: bna.eur, cotiz_usd_compra: bna.usdCompra, cotiz_eur_compra: bna.eurCompra };
+    if (nueva && Object.keys(nueva).some((k) => S.config[k] !== nueva[k])) {
+      await guardar(() => ok(db.from('fin_config').update(nueva).eq('id', true)));
     } else { pintar(); registrarCierre(); }
   }
 
@@ -410,14 +411,15 @@
         h('div', { class: 'panel' }, h('h2', {}, 'Líquido'), listaCuentas('usd_liquido')),
         h('div', { class: 'panel' }, h('h2', {}, 'Invertido'), listaCuentas('usd_invertido')),
         h('div', { class: 'panel' }, h('h2', {}, 'Resumen'),
-          h('div', { class: 'mitades' }, cot('cotiz_usd', 'Dólar, venta'), cot('cotiz_eur', 'Euro, venta')),
+          h('div', { class: 'mitades' }, cot('cotiz_usd_compra', 'Dólar, compra'), cot('cotiz_usd', 'Dólar, venta'), cot('cotiz_eur_compra', 'Euro, compra'), cot('cotiz_eur', 'Euro, venta')),
           h('p', { class: 'chico suave' }, bna ? `BNA, billetes, ${dia(bna.fecha)}${bna.hora ? ' a las ' + bna.hora : ''}.`
-            : bna === false ? 'No se pudo consultar el BNA. Son los últimos valores guardados; podés corregirlos.' : 'Consultando el BNA…'),
+            : bna === false ? 'No se pudo consultar el BNA. Son los últimos valores guardados; podés corregirlos.' : 'Consultando el BNA…',
+            ' De dólares a pesos se usa compra; de pesos a dólares, venta.'),
           h('br'),
           h('div', { class: 'renglones' },
             par('Líquido en dólares', usd(t.liquidoUsd)),
             t.euros ? par('Líquido con euros', usd(t.liquido)) : [],
-            par('Líquido en pesos', pesos(t.liquido * S.config.cotiz_usd)),
+            par('Líquido en pesos', pesos(t.liquidoPesos)),
             par('Invertido', usd(t.invertido)),
             par('Parte invertida', nf2.format(t.pctInvertido * 100) + ' %'),
             par('Total', usd(t.total), true),

@@ -90,7 +90,10 @@
     (c.resta ? -1 : 1) * (c.monto + (c.suma_fima ? rendimientoEsperado(S, hoyF) : 0));
 
   function totales(S, hoyF) {
+    // De dólares o euros a pesos se cambia al valor de compra del banco; de pesos a dólares, al de
+    // venta. Si todavía no hay valor de compra, se usa el de venta.
     const { cotiz_usd: usd, cotiz_eur: eur } = S.config;
+    const usdCompra = S.config.cotiz_usd_compra || usd, eurCompra = S.config.cotiz_eur_compra || eur;
     const de = (s) => S.cuentas.filter((c) => c.seccion === s);
     const pesos = suma(de('pesos').map((c) => valorCuenta(S, c, hoyF)));
     const pesosTeorico = suma(de('pesos').filter((c) => c.en_teorico).map((c) => valorCuenta(S, c, hoyF)));
@@ -98,13 +101,15 @@
     const euros = suma(de('usd_liquido').map((c) => c.monto_eur));
     const invertido = suma(de('usd_invertido').map((c) => c.monto));
     const enUsd = (p) => (usd > 0 ? p / usd : 0);
-    const liquido = liquidoUsd + enUsd(euros * eur);
+    const eurosPesos = euros * eurCompra;
+    const liquido = liquidoUsd + enUsd(eurosPesos), liquidoPesos = liquidoUsd * usdCompra + eurosPesos;
     const total = liquido + invertido;
+    const totalPesos = liquidoPesos + invertido * usdCompra;
     const poder = enUsd(pesosTeorico);
     return {
-      pesos, pesosTeorico, liquidoUsd, euros, liquido, invertido, total, poder,
-      totalPesos: total * usd, teorico: total + poder,
-      teoricoPesos: total * usd + pesosTeorico,
+      pesos, pesosTeorico, liquidoUsd, euros, liquido, liquidoPesos, invertido, total, poder,
+      totalPesos, teorico: total + poder,
+      teoricoPesos: totalPesos + pesosTeorico,
       pctInvertido: total ? invertido / total : 0,
     };
   }

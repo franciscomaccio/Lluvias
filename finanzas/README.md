@@ -60,7 +60,8 @@ de Chaparrón, solo en la suya.
   en el último hábil. No conoce los días puente, que se fijan por decreto. La TNA sale del valor de cuotaparte de
   Fima Premium A, Mercado Fondo A y Delta Pesos X (Cámara de Fondos, por argentinadatos.com),
   o se escribe a mano; si no responde queda la última. `fin_fima` y `fin_fima_movs` ya no se usan.
-- **Cotizaciones**: venta de billetes del Banco Nación. Se consultan al entrar con la
+- **Cotizaciones**: billetes del Banco Nación. De dólares o euros a pesos se usa compra; de
+  pesos a dólares, venta. Se consultan al entrar con la
   función `../supabase/functions/fin-cotizacion`; si falla, quedan las últimas guardadas.
 - **Resumen**: el mes en curso toma los saldos del día y los guarda en `fin_cierres` cada vez
   que se entra o se cambia algo; al empezar otro mes, lo último guardado queda como cierre.
