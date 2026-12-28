@@ -241,6 +241,24 @@
     return { filas, ritmo: cambios.length ? suma(cambios) / cambios.length : null, meses: cambios.length };
   }
 
+  // Cómo seguiría el ahorro si lo que queda cada mes en Gastos se pasara a dólares. Lo del mes en
+  // curso va al dólar de hoy; lo de los siguientes, a un dólar que sube como el IPC de las
+  // proyecciones, igual que los montos. Llega hasta el último mes con ingresos y gastos cargados.
+  function proyeccionGastos(S, hoyF, n) {
+    const actual = mesDe(hoyF), { cotiz_usd: dolar, ipc_mensual: ipc } = S.config, filas = [];
+    if (!(dolar > 0)) return filas;
+    const F = flujo(S, [masMeses(actual, n)], hoyF);
+    let total = totales(S, hoyF).total + F[actual].saldo / dolar;
+    for (let i = 1; i <= n; i++) {
+      const mes = masMeses(actual, i), f = F[mes];
+      if (!f.ingresosTotal || !f.gastosTotal) break;
+      const queda = f.neto / (dolar * Math.pow(1 + ipc / 100, i));
+      total += queda;
+      filas.push({ mes, pesos: f.neto, queda, total });
+    }
+    return filas;
+  }
+
   // Cuándo se llega a la meta con este ritmo, y cuánto por mes haría falta para llegar en otros
   // meses: el elegido o, si no hay, un año y medio año antes.
   function metaAhorro({ meta, metaMes, total, ritmo, actual }) {
@@ -601,6 +619,6 @@
   const leerFeriados = (xs) => xs.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.fecha) && x.tipo !== 'trasladable' && !feriados(Number(x.fecha.slice(0, 4))).has(x.fecha))
     .map((x) => ({ fecha: x.fecha, nombre: String(x.nombre || '').slice(0, 80) }));
 
-  const api = { calendarioPagos, masDias, habilDesde, vencimiento, habilAnterior, diasVacaciones, aumentoSueldo, brutoSueldo, sueldosAnio, sueldoMes, sueldoItem, montosSueldo, sueldoVsIpc, tramosAlquiler, alquilerMes, montosAlquiler, alertaMes, cotizIngreso, montosEnDolares, porDiaDe, valorHora, porDia, montosPorDia, leerIpc, leerFeriados, hoy, mesDe, masMeses, difMeses, finDeMes, dias, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, metaAhorro, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
+  const api = { proyeccionGastos, calendarioPagos, masDias, habilDesde, vencimiento, habilAnterior, diasVacaciones, aumentoSueldo, brutoSueldo, sueldosAnio, sueldoMes, sueldoItem, montosSueldo, sueldoVsIpc, tramosAlquiler, alquilerMes, montosAlquiler, alertaMes, cotizIngreso, montosEnDolares, porDiaDe, valorHora, porDia, montosPorDia, leerIpc, leerFeriados, hoy, mesDe, masMeses, difMeses, finDeMes, dias, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, metaAhorro, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
   if (typeof module !== 'undefined') module.exports = api; else raiz.Calc = api;
 })(typeof window === 'undefined' ? globalThis : window);
