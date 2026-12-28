@@ -67,7 +67,7 @@
     ajustes: 'M4 8h9M19 8h1M4 16h1M11 16h9M16 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM8 13.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
     salir: 'M14 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8M10 12h11M17 8l4 4-4 4',
     bajar: 'M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14',
-    mas: 'M12 5v14M5 12h14', ok: 'M5 12.5l4.5 4.5L19 7.5', der: 'M9 5l7 7-7 7', izq: 'M15 5l-7 7 7 7', abajo: 'M5 9l7 7 7-7',
+    mas: 'M12 5v14M5 12h14', cerrar: 'M6 6l12 12M18 6L6 18', ok: 'M5 12.5l4.5 4.5L19 7.5', der: 'M9 5l7 7-7 7', izq: 'M15 5l-7 7 7 7', abajo: 'M5 9l7 7 7-7',
     compartir: 'M12 15V4M8 7.5l4-4 4 4M5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7',
   };
   function icono(cual) {
@@ -256,17 +256,27 @@
 
   // ---------- diálogos ----------
   const D = $('dialogo');
+  // El teclado del celular tapa la página sin achicarla: la ventana se acomoda en lo que queda a la vista.
+  const vista = window.visualViewport;
+  function acomodar() {
+    const teclado = D.open && vista.scale < 1.05 && window.innerHeight - vista.height > 120;
+    D.style.margin = teclado ? `${vista.offsetTop + 8}px auto auto` : '';
+    D.style.maxHeight = teclado ? `${vista.height - 16}px` : '';
+    if (teclado && D.contains(document.activeElement)) document.activeElement.scrollIntoView({ block: 'nearest' });
+  }
+  if (vista) ['resize', 'scroll'].forEach((t) => vista.addEventListener(t, acomodar));
   let alCerrar = null; // para volver a la ventana anterior
   D.addEventListener('close', () => { if (D.open || !alCerrar) return; const f = alCerrar; alCerrar = null; if (S) f(); });
   function dialogo(titulo, campos, { guardar: alGuardar, borrar, textoGuardar = 'Guardar' }) {
     const error = h('p', { class: 'error', role: 'alert' });
-    const botones = [];
+    const botones = [], equis = h('button', { type: 'button', class: 'equis', 'aria-label': 'Cerrar', onclick: () => D.close() }, icono('cerrar'));
+    const trabar = (si) => [equis, ...botones].forEach((b) => { b.disabled = si; });
     const correr = async (fn) => {
       error.textContent = '';
-      botones.forEach((b) => { b.disabled = true; });
+      trabar(true);
       try { if (await fn() !== false) D.close(); }
       catch (e) { error.textContent = e.message; }
-      finally { botones.forEach((b) => { b.disabled = false; }); }
+      finally { trabar(false); }
     };
     if (borrar) {
       let seguro = !borrar.confirmar;
@@ -280,7 +290,7 @@
     botones.push(h('button', { type: 'button', class: 'boton', onclick: () => D.close() }, alGuardar ? 'Cancelar' : 'Cerrar'));
     if (alGuardar) botones.push(h('button', { type: 'submit', class: 'boton principal' }, textoGuardar));
     const form = h('form', { onsubmit: (e) => { e.preventDefault(); if (alGuardar) correr(alGuardar); } },
-      h('h2', {}, titulo), campos, error, h('div', { class: 'pie' }, botones));
+      h('div', { class: 'encabezado' }, h('h2', {}, titulo), equis), campos, error, h('div', { class: 'pie' }, botones));
     D.replaceChildren(form);
     D.showModal();
     const primero = !form.querySelector('.dias') && form.querySelector('input:not([type=checkbox])'); // la lista de días no abre el teclado
