@@ -1760,7 +1760,7 @@
           ultimo && h('section', {}, titulo2('Con el saldo de Gastos'),
             h('div', { class: 'renglones lineas' }, [saldos[11], ultimo].filter((x, i, xs) => x && xs.indexOf(x) === i).map((x) => [
               h('span', {}, x === ultimo ? `En ${mesLargo(x.mes)}` : 'En 12 meses'), h('span', { class: 'fuerte' }, tapar(usd(x.total)))])),
-            h('p', { class: 'chico suave' }, `Parte de tus dólares y tus pesos de hoy, y suma lo que te queda cada mes en Gastos, pasado a dólares. Supone que el dólar sube ${nfEdit.format(S.config.ipc_mensual)} % por mes, como el IPC de tus proyecciones. Llega hasta ${mesLargo(ultimo.mes)}, el último mes seguido con ingresos y gastos cargados.`)))),
+            h('p', { class: 'chico suave' }, `Parte de tus dólares y tus pesos de hoy, y suma lo que te queda cada mes en Gastos, pasado a dólares. Lo que compres o inviertas sale de ese saldo, así que no se suma aparte. Supone que el dólar sube ${nfEdit.format(S.config.ipc_mensual)} % por mes, como el IPC de tus proyecciones. Llega hasta ${mesLargo(ultimo.mes)}, el último mes seguido con ingresos y gastos cargados.`)))),
       h('section', { class: 'mes-a-mes' }, titulo2('Mes a mes', h('button', { type: 'button', class: 'sumar solo-celular', 'aria-expanded': String(verTabla), onclick: () => { verTabla = !verTabla; pintar(); } }, verTabla ? 'Ver menos' : 'Ver todo')),
         // En el celular, lo principal de los últimos meses; la tabla completa se abre con "Ver todo".
         !verTabla && h('div', { class: 'solo-celular' }, [...filas].reverse().slice(0, 4).map((f) => h('div', { class: 'fila corta' },
