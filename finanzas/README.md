@@ -111,7 +111,7 @@ de Chaparrón, solo en la suya.
   y la meta no los cuentan, porque parte se va en los gastos. El dólar del mes en curso es el del día.
   La proyección repite el cambio promedio del total en los últimos 12 meses cerrados.
   Aparte, `proyeccionGastos` suma al ahorro con los pesos lo que queda cada mes en Gastos, a un
-  dólar que sube como el IPC de las proyecciones. No se suma a la otra: contaría dos veces los pesos.
+  dólar que sube como el IPC de las proyecciones. Después de lo cargado repite el último año, en dólares. No se suma a la otra: contaría dos veces los pesos.
 - **Modo claro u oscuro**: sigue al dispositivo, salvo que se elija otro en Ajustes. Se guarda en
   cada dispositivo (`tema.js`).
 - **Calendario de pagos** (`calendarioPagos` en `calc.js`): los vencimientos ya corridos al día hábil y

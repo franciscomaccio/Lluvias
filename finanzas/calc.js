@@ -243,7 +243,9 @@
 
   // Cómo seguiría el ahorro si lo que queda cada mes en Gastos se pasara a dólares. Lo del mes en
   // curso va al dólar de hoy; lo de los siguientes, a un dólar que sube como el IPC de las
-  // proyecciones, igual que los montos. Llega hasta el último mes con ingresos y gastos cargados.
+  // proyecciones, igual que los montos. Después del último mes seguido con ingresos y gastos
+  // cargados se estima: cada mes repite, en dólares, lo que quedó en el mismo mes del último año
+  // cargado, así vuelven los aguinaldos y el bono. El alquiler se saca si su contrato ya terminó.
   function proyeccionGastos(S, hoyF, n) {
     const actual = mesDe(hoyF), { cotiz_usd: dolar, ipc_mensual: ipc } = S.config, filas = [];
     if (!(dolar > 0)) return filas;
@@ -254,7 +256,17 @@
       if (!f.ingresosTotal || !f.gastosTotal) break;
       const queda = f.neto / (dolar * Math.pow(1 + ipc / 100, i));
       total += queda;
-      filas.push({ mes, pesos: f.neto, queda, total });
+      filas.push({ mes, queda, total, estimado: false });
+    }
+    const cargados = filas.length, alquilados = [...new Set(S.alquileres.map((a) => a.item_id).filter((id) => id != null))];
+    if (cargados < 12) return filas;
+    for (let i = cargados + 1; i <= n; i++) {
+      const mes = masMeses(actual, i), k = cargados - 11 + ((i - cargados - 1) % 12), modelo = masMeses(actual, k); // el mismo mes del último año
+      const terminados = alquilados.filter((id) => alquilerMes(S, id, modelo) && !alquilerMes(S, id, mes));
+      const alquiler = suma(S.montos.filter((m) => m.mes === modelo && terminados.includes(m.item_id)).map((m) => m.monto));
+      const queda = filas[k - 1].queda - alquiler / (dolar * Math.pow(1 + ipc / 100, k));
+      total += queda;
+      filas.push({ mes, queda, total, estimado: true });
     }
     return filas;
   }

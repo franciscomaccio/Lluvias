@@ -1479,11 +1479,11 @@
     const ver = (i) => {
       sel = i;
       cursor.setAttribute('visibility', i < 0 ? 'hidden' : 'visible');
-      puntos.forEach((p, k) => p.setAttribute('visibility', i < 0 || series[k].sinPunto || series[k].valores[i] == null ? 'hidden' : 'visible'));
+      puntos.forEach((p, k) => p.setAttribute('visibility', i < 0 || series[k].sinPunto || series[k].union === i || series[k].valores[i] == null ? 'hidden' : 'visible'));
       detalle.hidden = i < 0;
       if (i < 0) return;
       cursor.setAttribute('x1', x(i)); cursor.setAttribute('x2', x(i));
-      const con = series.filter((s) => s.valores[i] != null);
+      const con = series.filter((s) => s.valores[i] != null && s.union !== i); // union: donde una serie empieza sobre otra
       series.forEach((s, k) => { if (s.valores[i] != null) { puntos[k].setAttribute('cx', x(i)); puntos[k].setAttribute('cy', y(s.valores[i])); } });
       detalle.replaceChildren(h('p', { class: 'suave' }, mesLargo(ms[i])),
         ...con.map((s) => h('p', {}, clave(s), h('strong', {}, oculto ? '••••••' : formato(s.valores[i])), h('span', { class: 'suave' }, s.nombre))));
@@ -1717,7 +1717,7 @@
     const { filas, ritmo, meses } = C.resumen(S, C.hoy());
     const hoy = filas[filas.length - 1], oculto = ocultos.has('resumen');
     const tapar = (t) => (oculto ? '••••••' : t);
-    const saldos = hoy.conPesos == null ? [] : C.proyeccionGastos(S, C.hoy(), 120), ultimo = saldos[saldos.length - 1];
+    const saldos = hoy.conPesos == null ? [] : C.proyeccionGastos(S, C.hoy(), 120), ultimo = saldos.filter((x) => !x.estimado).at(-1);
     const futuro = ritmo == null && !ultimo ? 0 : horizonte;
     const ms = [...filas.map((f) => f.mes), ...Array.from({ length: futuro }, (_, i) => C.masMeses(hoy.mes, i + 1))];
     const serie = (nombre, clase, de) => ({ nombre, clase, valores: ms.map((_, i) => (filas[i] ? de(filas[i]) : null)) });
@@ -1727,7 +1727,9 @@
     if (ritmo != null) series.push({ nombre: 'Proyección del ahorro', clase: 'total punteada', valores: ms.map((_, i) => (i < filas.length - 1 ? null : hoy.total + ritmo * (i - filas.length + 1))) });
     if (ultimo) {
       const futuros = (de, hoyMismo) => ms.map((_, i) => { const n = i - filas.length; return n === -1 ? hoyMismo : n >= 0 && saldos[n] ? de(saldos[n]) : null; });
-      series.push({ nombre: 'Con el saldo de Gastos', clase: 'c-azul punteada', valores: futuros((x) => x.total, hoy.conPesos) },
+      const corte = filas.length + saldos.indexOf(ultimo); // el último mes cargado
+      series.push({ nombre: 'Con el saldo de Gastos', clase: 'c-azul punteada', valores: futuros((x) => (x.estimado ? null : x.total), hoy.conPesos) },
+        ...(ms.length - 1 > corte && saldos.length > saldos.indexOf(ultimo) + 1 ? [{ nombre: 'Con Gastos, estimado', clase: 'c-azul punteada estimada', union: corte, valores: futuros((x) => (x.estimado || x === ultimo ? x.total : null), null) }] : []),
         { nombre: 'Saldo del mes en Gastos', clase: 'c-azul', valores: futuros((x) => x.queda, null), soloDetalle: true, sinPunto: true });
     }
     const PLAZOS = [[12, '12 meses'], [24, '2 años'], [60, '5 años'], [120, '10 años']];
@@ -1758,9 +1760,10 @@
             h('div', { class: 'renglones lineas' }, PLAZOS.map(([n, t]) => [h('span', {}, `En ${t}`), h('span', { class: 'fuerte' }, tapar(usd(hoy.total + ritmo * n)))])),
             h('p', { class: 'chico suave' }, `Usa el promedio de los últimos ${meses === 1 ? 'mes cerrado' : meses + ' meses cerrados'}: ${tapar(usd(ritmo))} por mes, con el resultado de las inversiones incluido. Es una estimación${meses < 12 ? ' y con tan pocos meses puede cambiar mucho' : ''}.`)),
           ultimo && h('section', {}, titulo2('Con el saldo de Gastos'),
-            h('div', { class: 'renglones lineas' }, [saldos[11], ultimo].filter((x, i, xs) => x && xs.indexOf(x) === i).map((x) => [
-              h('span', {}, x === ultimo ? `En ${mesLargo(x.mes)}` : 'En 12 meses'), h('span', { class: 'fuerte' }, tapar(usd(x.total)))])),
-            h('p', { class: 'chico suave' }, `Parte de tus dólares y tus pesos de hoy, y suma lo que te queda cada mes en Gastos, pasado a dólares. Lo que compres o inviertas sale de ese saldo, así que no se suma aparte. Supone que el dólar sube ${nfEdit.format(S.config.ipc_mensual)} % por mes, como el IPC de tus proyecciones. Llega hasta ${mesLargo(ultimo.mes)}, el último mes seguido con ingresos y gastos cargados.`)))),
+            h('div', { class: 'renglones lineas' }, (saldos.length < 12 ? [[ultimo, `En ${mesLargo(ultimo.mes)}`]] : PLAZOS.map(([n, t]) => [saldos[n - 1], `En ${t}`])).filter(([x]) => x).map(([x, t]) => [
+              h('span', {}, t, x.estimado && h('small', {}, 'Estimado')), h('span', { class: 'fuerte' }, tapar(usd(x.total)))])),
+            h('p', { class: 'chico suave' }, `Parte de tus dólares y tus pesos de hoy, y suma lo que te queda cada mes en Gastos, pasado a dólares. Lo que compres o inviertas sale de ese saldo, así que no se suma aparte. Supone que el dólar sube ${nfEdit.format(S.config.ipc_mensual)} % por mes, como el IPC de tus proyecciones. Sale de lo que cargaste hasta ${mesLargo(ultimo.mes)}.`),
+            saldos.some((x) => x.estimado) && h('p', { class: 'chico suave' }, `Desde ahí es una estimación más gruesa: repite en dólares tu último año cargado, con aguinaldos y bono. No cuenta alquileres con el contrato terminado ni gastos de tarjeta que todavía no cargaste.`)))),
       h('section', { class: 'mes-a-mes' }, titulo2('Mes a mes', h('button', { type: 'button', class: 'sumar solo-celular', 'aria-expanded': String(verTabla), onclick: () => { verTabla = !verTabla; pintar(); } }, verTabla ? 'Ver menos' : 'Ver todo')),
         // En el celular, lo principal de los últimos meses; la tabla completa se abre con "Ver todo".
         !verTabla && h('div', { class: 'solo-celular' }, [...filas].reverse().slice(0, 4).map((f) => h('div', { class: 'fila corta' },
