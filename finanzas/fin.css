@@ -306,7 +306,40 @@ dialog form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .fila-botones { display: flex; flex-wrap: wrap; gap: 8px; }
 .aviso { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 20; background: var(--texto); color: var(--fondo); padding: 11px 18px; border-radius: 14px; max-width: calc(100vw - 32px); }
 
+/* Finanzas de mi vieja: en azul, para que no se confunda con lo propio */
+.entrada-madre { margin-top: 4px; border-top: 1px solid var(--linea); color: var(--texto); }
+.madre { --verde-hondo: #1f3a5c; --verde-claro: #b5d3f5; --marca: #29578c; --marca-suave: #e6eef7; --campo: #f0f3f6; --entra: #d99a1c; --gasta: #c9596b; }
+:root[data-tema="oscuro"] .madre { --marca: #9cc3f0; --marca-texto: #10233a; --marca-suave: #1b2c40; --campo: #1d2530; }
+.madre .saldo-fijo { background: #dbe7f4; color: #1f3a5c; }
+.madre .saldo-fijo strong { white-space: nowrap; }
+.madre .sumar { margin-left: -8px; }
+:root[data-tema="oscuro"] .madre .saldo-fijo { background: #1b2c40; color: #cfe2f7; }
+.mes-fijo { margin-bottom: 12px; font-size: 1.15rem; font-weight: 600; }
+.mes-fijo::first-letter { text-transform: uppercase; }
+.con-marca { display: flex; align-items: center; gap: 9px; }
+.con-marca::before { content: ""; width: 11px; height: 11px; border-radius: 4px; background: var(--marca); }
+.con-marca.entra::before { background: var(--entra); }
+.con-marca.gasta::before { background: var(--gasta); }
+.madre .titulo strong { font-weight: 600; }
+.comparar { display: grid; gap: 14px; }
+.comparar .avance { height: 13px; margin-top: 5px; border-radius: 4px; background: none; }
+.comparar .avance i { border-radius: 4px; }
+.comparar .entra i { background: var(--entra); }
+.comparar .gasta i { background: var(--gasta); }
+.fila .valor.pausado { color: var(--suave); font-weight: 400; text-decoration: line-through; }
+.marcar.pausado { cursor: default; }
+.marcar.pausado span { border-style: dashed; border-color: var(--suave); opacity: .7; }
+.previa { max-height: 52vh; overflow: auto; border: 1px solid var(--linea); border-radius: 14px; }
+.previa canvas { display: block; width: 100%; height: auto; }
+
 @media (max-width: 899px) {
+  .madre #solapas, .madre #ajustes, .madre #salir { display: none; }
+  .madre .barra { padding-left: 13px; }
+  .madre #vista { padding-bottom: 24px; }
+  .madre #vista:has(.saldo-fijo) { padding-bottom: 0; }
+  .madre .saldo-fijo { bottom: 0; padding-bottom: calc(13px + env(safe-area-inset-bottom)); }
+  .madre .modo { flex: 1; }
+  .madre .modo button { flex: 1; }
   body { overflow-x: clip; }
   #app { touch-action: pan-y pinch-zoom; }
   .solo-pc, .otra { display: none; }
@@ -323,6 +356,8 @@ dialog form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .nombre-app { display: block; padding: 0 14px 22px; font-size: 1.45rem; font-weight: 600; letter-spacing: -.02em; }
   #solapas { position: static; flex: 1; flex-direction: column; justify-content: flex-start; gap: 4px; padding: 0; border: 0; background: none; }
   #solapas button, .lateral, #bajar { flex: none; display: flex; align-items: center; justify-content: flex-start; gap: 12px; min-height: 44px; padding: 10px 14px; font-size: .95rem; color: #ffffffd0; text-align: left; }
+  .madre #compartir { display: none; }
+  .mes-nuevo { justify-self: start; }
   .lateral span { position: static; width: auto; height: auto; clip-path: none; }
   .barra .icono { width: 20px; height: 20px; }
   #solapas button:hover, .lateral:hover { background: #ffffff14; }
