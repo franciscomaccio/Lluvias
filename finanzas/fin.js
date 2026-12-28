@@ -1479,7 +1479,7 @@
     const ver = (i) => {
       sel = i;
       cursor.setAttribute('visibility', i < 0 ? 'hidden' : 'visible');
-      puntos.forEach((p, k) => p.setAttribute('visibility', i < 0 || series[k].valores[i] == null ? 'hidden' : 'visible'));
+      puntos.forEach((p, k) => p.setAttribute('visibility', i < 0 || series[k].sinPunto || series[k].valores[i] == null ? 'hidden' : 'visible'));
       detalle.hidden = i < 0;
       if (i < 0) return;
       cursor.setAttribute('x1', x(i)); cursor.setAttribute('x2', x(i));
@@ -1717,13 +1717,19 @@
     const { filas, ritmo, meses } = C.resumen(S, C.hoy());
     const hoy = filas[filas.length - 1], oculto = ocultos.has('resumen');
     const tapar = (t) => (oculto ? '••••••' : t);
-    const futuro = ritmo == null ? 0 : horizonte;
+    const saldos = hoy.conPesos == null ? [] : C.proyeccionGastos(S, C.hoy(), 120), ultimo = saldos[saldos.length - 1];
+    const futuro = ritmo == null && !ultimo ? 0 : horizonte;
     const ms = [...filas.map((f) => f.mes), ...Array.from({ length: futuro }, (_, i) => C.masMeses(hoy.mes, i + 1))];
     const serie = (nombre, clase, de) => ({ nombre, clase, valores: ms.map((_, i) => (filas[i] ? de(filas[i]) : null)) });
     const series = [{ ...serie('Ahorro total', 'total', (f) => f.total), area: true }, serie('Con los pesos', 'c-azul', (f) => f.conPesos),
       { ...serie('Líquido', 'c-verde', (f) => f.liquido), soloDetalle: true }, { ...serie('Invertido', 'c-amarillo', (f) => f.invertido), soloDetalle: true },
       { ...serie('Pesos en dólares', 'c-azul', (f) => f.pesosUsd), soloDetalle: true }];
-    if (futuro) series.push({ nombre: 'Proyección del ahorro', clase: 'total punteada', valores: ms.map((_, i) => (i < filas.length - 1 ? null : hoy.total + ritmo * (i - filas.length + 1))) });
+    if (ritmo != null) series.push({ nombre: 'Proyección del ahorro', clase: 'total punteada', valores: ms.map((_, i) => (i < filas.length - 1 ? null : hoy.total + ritmo * (i - filas.length + 1))) });
+    if (ultimo) {
+      const futuros = (de, hoyMismo) => ms.map((_, i) => { const n = i - filas.length; return n === -1 ? hoyMismo : n >= 0 && saldos[n] ? de(saldos[n]) : null; });
+      series.push({ nombre: 'Con el saldo de Gastos', clase: 'c-azul punteada', valores: futuros((x) => x.total, hoy.conPesos) },
+        { nombre: 'Saldo del mes en Gastos', clase: 'c-azul', valores: futuros((x) => x.queda, null), soloDetalle: true, sinPunto: true });
+    }
     const PLAZOS = [[12, '12 meses'], [24, '2 años'], [60, '5 años'], [120, '10 años']];
     const cifra = (n, formato = num) => (n == null ? '–' : formato(n));
     const cambio = (n) => h('td', { class: n < -0.5 ? 'negativo' : '' }, n == null ? '–' : (n > 0.5 ? '+' : n < -0.5 ? '−' : '') + num(Math.abs(n)));
@@ -1744,13 +1750,17 @@
           // Una meta muy lejana aplastaría la curva: ahí se ve solo en su panel.
           linea: meta && meta <= maximo * 1.6 ? { nombre: oculto ? 'Meta' : 'Meta ' + num(meta), valor: meta } : null,
           rotulo: hoy.total != null && { i: filas.length - 1, valor: hoy.total },
-          controles: ritmo != null && h('div', { class: 'modo', role: 'group', 'aria-label': 'Plazo de la proyección' }, PLAZOS.map(([n, t]) => h('button', {
+          controles: futuro > 0 && h('div', { class: 'modo', role: 'group', 'aria-label': 'Plazo de la proyección' }, PLAZOS.map(([n, t]) => h('button', {
             type: 'button', 'aria-pressed': String(horizonte === n), onclick: () => { horizonte = n; pintar(); } }, t))),
         }),
         h('div', {}, panelMeta(hoy, ritmo, tapar),
           ritmo != null && h('section', {}, titulo2('Si seguís a este ritmo'),
             h('div', { class: 'renglones lineas' }, PLAZOS.map(([n, t]) => [h('span', {}, `En ${t}`), h('span', { class: 'fuerte' }, tapar(usd(hoy.total + ritmo * n)))])),
-            h('p', { class: 'chico suave' }, `Usa el promedio de los últimos ${meses === 1 ? 'mes cerrado' : meses + ' meses cerrados'}: ${tapar(usd(ritmo))} por mes, con el resultado de las inversiones incluido. Es una estimación${meses < 12 ? ' y con tan pocos meses puede cambiar mucho' : ''}.`)))),
+            h('p', { class: 'chico suave' }, `Usa el promedio de los últimos ${meses === 1 ? 'mes cerrado' : meses + ' meses cerrados'}: ${tapar(usd(ritmo))} por mes, con el resultado de las inversiones incluido. Es una estimación${meses < 12 ? ' y con tan pocos meses puede cambiar mucho' : ''}.`)),
+          ultimo && h('section', {}, titulo2('Con el saldo de Gastos'),
+            h('div', { class: 'renglones lineas' }, [saldos[11], ultimo].filter((x, i, xs) => x && xs.indexOf(x) === i).map((x) => [
+              h('span', {}, x === ultimo ? `En ${mesLargo(x.mes)}` : 'En 12 meses'), h('span', { class: 'fuerte' }, tapar(usd(x.total)))])),
+            h('p', { class: 'chico suave' }, `Parte de tus dólares y tus pesos de hoy, y suma lo que te queda cada mes en Gastos, pasado a dólares. Lo que compres o inviertas sale de ese saldo, así que no se suma aparte. Supone que el dólar sube ${nfEdit.format(S.config.ipc_mensual)} % por mes, como el IPC de tus proyecciones. Llega hasta ${mesLargo(ultimo.mes)}, el último mes seguido con ingresos y gastos cargados.`)))),
       h('section', { class: 'mes-a-mes' }, titulo2('Mes a mes', h('button', { type: 'button', class: 'sumar solo-celular', 'aria-expanded': String(verTabla), onclick: () => { verTabla = !verTabla; pintar(); } }, verTabla ? 'Ver menos' : 'Ver todo')),
         // En el celular, lo principal de los últimos meses; la tabla completa se abre con "Ver todo".
         !verTabla && h('div', { class: 'solo-celular' }, [...filas].reverse().slice(0, 4).map((f) => h('div', { class: 'fila corta' },
