@@ -8,6 +8,7 @@ Chaparrón, pero tiene su propia dirección, su propio ingreso y sus propias tab
 - `calc.js`: las cuentas, sin pantalla ni red. `fin.js`: pantalla, ingreso y guardado.
 - `vendor/supabase.js`: `@supabase/supabase-js` 2.121.0 (`dist/umd/supabase.js`),
   copiado para no cargar código de otros sitios. Para actualizarlo, reemplazar el archivo.
+- `madre.js`: las cuentas y las imágenes de "Finanzas de mi vieja", ver abajo.
 - `excel.js`: arma el archivo de "Bajar Excel". `sw.js`: recibe los avisos; no guarda copias.
 - `_headers`: cabeceras de seguridad que aplica Cloudflare Pages.
 - `../supabase/migrations/20261227*_finanzas*.sql`: tablas y permisos.
@@ -121,3 +122,15 @@ de Chaparrón, solo en la suya.
   columnas "ver:" son solo para leer. El plan gratuito de Supabase no hace copias automáticas.
 - **Meta de ahorro**: lo que falta dividido por el ritmo de la proyección, contando desde el mes que viene.
 - **Total teórico**: dólares más los pesos de las cuentas marcadas para eso.
+
+## Finanzas de mi vieja
+
+Se abre desde el final de Ajustes y usa solo la tabla `fin_madre`: no suma en los totales, los avisos,
+el resumen ni el Excel. Se lee recién al abrirla. No guarda histórico.
+
+- Cada ingreso o gasto tiene el monto de este mes y el de un mes normal. "Empezar mes nuevo" copia
+  el normal y desmarca todo; no pasa solo al cambiar el mes. `mes` dice qué mes se está llevando.
+- Marcar algo como cobrado o pagado no cambia el saldo de ninguna cuenta: los saldos se escriben a mano.
+- Le queda a fin de mes = cuentas + lo que falta ingresar − lo que falta pagar.
+- Un ingreso sin la tilde "Se cobra" queda en la lista y no suma en ningún lado.
+- Las imágenes para compartir se dibujan en el dispositivo con un canvas; no se suben a ningún lado.

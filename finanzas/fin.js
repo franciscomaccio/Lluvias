@@ -19,6 +19,8 @@
   });
 
   let S = null;              // todos los datos, como están en la base
+  let M = null;              // las filas de fin_madre; se leen recién al abrir esa sección
+  let enMadre = false, vistaMadre = 'mes';
   let solapa = 'pesos';
   let tarjetaVista = null;   // la que se ve en el celular
   let verTabla = false;      // en el celular, el resumen completo
@@ -66,6 +68,7 @@
     salir: 'M14 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8M10 12h11M17 8l4 4-4 4',
     bajar: 'M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14',
     mas: 'M12 5v14M5 12h14', ok: 'M5 12.5l4.5 4.5L19 7.5', der: 'M9 5l7 7-7 7', izq: 'M15 5l-7 7 7 7', abajo: 'M5 9l7 7 7-7',
+    compartir: 'M12 15V4M8 7.5l4-4 4 4M5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7',
   };
   function icono(cual) {
     const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), t = document.createElementNS(NS, 'path');
@@ -88,11 +91,12 @@
   let ocultos;
   try { ocultos = new Set(JSON.parse(localStorage.getItem(OCULTOS)) || []); } catch (e) { ocultos = new Set(); }
   // Arriba de cada pestaña: de qué mes es, el total y las acciones.
-  function portada({ mes: conMes, clave, titulo, simbolo = '$', valor, detalle, avance, acciones }) {
+  function portada({ mes: conMes, rotulo, clave, titulo, simbolo = '$', valor, detalle, avance, acciones }) {
     const tapado = clave && ocultos.has(clave);
     return h('section', { class: 'portada' + (clave ? '' : ' sin-total') },
       h('div', { class: 'portada-fondo' },
         conMes && selectorMes(),
+        rotulo && h('p', { class: 'mes-fijo' }, rotulo),
         clave && [h('p', { class: 'rotulo' }, titulo),
           h('div', { class: 'con-ojo' },
             h('p', { class: 'total-grande' + (num(valor).length > 9 ? ' largo' : '') }, h('span', { class: 'simbolo' }, (Math.round(valor) < 0 ? '−' : '') + simbolo + ' '), tapado ? '••••••' : num(Math.abs(valor))),
@@ -2127,7 +2131,165 @@
       error ? h('p', {}, 'No se pudo leer la lista de dispositivos.') : lista.length ? lista : h('p', {}, 'Todavía no activaste ninguna.'),
       h('button', { type: 'button', class: 'boton', onclick: async () => { if (await activarHuella()) { D.close(); abrirAjustes(); } } }, 'Activar en este dispositivo'),
       h('p', { class: 'chico suave' }, 'La sesión queda abierta hasta 1 hora después del último uso, aunque cierres la app. Para cerrarla antes, tocá Salir.'),
+      h('button', { type: 'button', class: 'plegado entrada-madre', onclick: abrirMadre }, h('span', {}, 'Finanzas de mi vieja'), icono('der')),
     ].flat(), {});
+  }
+
+  // ---------- finanzas de mi vieja ----------
+  // Sección aparte, con su propia tabla: no suma en ningún total de las demás pestañas.
+  const leerMadre = async () => { M = await todo('fin_madre', 'id'); };
+  const tablaMadre = () => db.from('fin_madre');
+  async function abrirMadre(e) {
+    const b = e.currentTarget;
+    b.disabled = true;
+    try { await leerMadre(); } catch (err) { console.error(err); avisar('No se pudo abrir. Probá de nuevo.'); b.disabled = false; return; }
+    if (!S) return;
+    D.close();
+    enMadre = true;
+    vistaMadre = 'mes';
+    pintar();
+    window.scrollTo(0, 0);
+  }
+  async function guardarMadre(cambios, mensaje) {
+    let bien = true;
+    try { await cambios(); if (mensaje) avisar(mensaje); }
+    catch (e) { console.error(e); bien = false; avisar('No se pudo guardar. Revisá la conexión y probá de nuevo.'); }
+    try { await leerMadre(); } catch (e) { console.error(e); if (bien) avisar('Se guardó, pero no se pudo volver a leer.'); }
+    pintar();
+    return bien;
+  }
+  const cambiarMadre = (x, cambio, mensaje) => guardarMadre(() => ok(tablaMadre().update(cambio).eq('id', x.id)), mensaje);
+  const TIPOS_MADRE = { cuenta: 'cuenta', ingreso: 'ingreso', gasto: 'gasto' };
+  function editarMadre(x, tipo) {
+    const hermanos = M.filter((y) => y.tipo === tipo).sort(porOrden), i = x ? hermanos.findIndex((y) => y.id === x.id) : -1;
+    const nombre = inTexto(x && x.nombre), monto = inMonto(x && x.monto), normal = inMonto(x && x.normal);
+    const aprox = inTilde(x && x.aprox), activo = inTilde(x ? x.activo : true);
+    const esCuenta = tipo === 'cuenta';
+    // Mientras los dos montos son iguales, cambiar el normal cambia también el de este mes.
+    let juntos = !x || (x.monto === x.normal && !x.hecho);
+    normal.addEventListener('input', () => { if (juntos) monto.value = normal.value; });
+    monto.addEventListener('input', () => { juntos = false; });
+    const mover = async (d) => {
+      const orden = [...hermanos];
+      orden.splice(i + d, 0, orden.splice(i, 1)[0]);
+      const cambian = orden.map((y, k) => ({ ...y, orden: k + 1 })).filter((y) => y.orden !== hermanos.find((z) => z.id === y.id).orden);
+      if (await guardarMadre(() => ok(tablaMadre().upsert(cambian)))) D.close();
+    };
+    dialogo(x ? x.nombre : 'Agregar ' + TIPOS_MADRE[tipo], [
+      campo('Nombre', nombre),
+      esCuenta ? campo('Saldo', monto) : [campo('Monto en un mes normal', normal), campo('Monto de este mes', monto), tilde('Es un monto aproximado', aprox)],
+      tipo === 'ingreso' && tilde('Se cobra. Sin esta tilde queda en la lista, pero no suma.', activo),
+      x && h('div', { class: 'acciones' },
+        h('button', { type: 'button', class: 'boton', disabled: i <= 0, onclick: () => mover(-1) }, 'Subir'),
+        h('button', { type: 'button', class: 'boton', disabled: i >= hermanos.length - 1, onclick: () => mover(1) }, 'Bajar')),
+    ], {
+      guardar: () => {
+        const fila = { nombre: leerNombre(nombre) };
+        if (esCuenta) Object.assign(fila, { monto: leer(monto, { vacio: 0 }) });
+        else Object.assign(fila, { monto: leer(monto, { min: 0 }), normal: leer(normal, { min: 0 }), aprox: aprox.checked, activo: activo.checked });
+        if (esCuenta && (!x || fila.monto !== x.monto)) fila.actualizado = new Date().toISOString();
+        return guardarMadre(() => ok(x ? tablaMadre().update(fila).eq('id', x.id) : tablaMadre().insert({ ...fila, tipo, mes: mesMadre(), orden: proximoOrden(hermanos) })), 'Guardado');
+      },
+      borrar: x && { confirmar: 'Confirmar borrado', hacer: () => guardarMadre(() => ok(tablaMadre().delete().eq('id', x.id))) },
+    });
+  }
+  const mesMadre = () => Madre.mesActual(M, C.mesDe(C.hoy()));
+  // El siguiente, o el del calendario si se saltearon meses.
+  const proximoMadre = () => { const a = C.masMeses(mesMadre(), 1), b = C.mesDe(C.hoy()); return a > b ? a : b; };
+  const soloMes = (m) => fechaMes(m, { month: 'long' });
+  function empezarMesMadre() {
+    const nuevo = proximoMadre();
+    dialogo(`Empezar ${mesLargo(nuevo)}`, [
+      h('p', {}, 'Se desmarca todo lo que ya entró y lo pagado, y cada monto vuelve al del mes normal. Los saldos de las cuentas no cambian.'),
+      h('p', { class: 'chico suave' }, `No se guarda cómo terminó ${soloMes(mesMadre())}. Después podés cambiar cualquier monto.`),
+    ], { textoGuardar: 'Empezar', guardar: () => guardarMadre(() => ok(tablaMadre().upsert(Madre.mesNuevo(M, nuevo))), `Empezó ${soloMes(nuevo)}`) });
+  }
+  async function compartirMadre() {
+    const cual = vistaMadre, hoy = C.hoy();
+    const fecha = fechaMes(hoy, { day: 'numeric', month: 'long', year: 'numeric' });
+    const lienzo = await Madre.imagen(M, cual, fecha, soloMes(mesMadre()));
+    const blob = await new Promise((r) => { lienzo.toBlob(r, 'image/png'); });
+    if (!blob || !enMadre) return;
+    const nombre = (cual === 'normal' ? 'mes-normal' : 'cuentas-' + hoy) + '.png';
+    const archivo = new File([blob], nombre, { type: 'image/png' });
+    const puede = !!navigator.canShare && navigator.canShare({ files: [archivo] });
+    const copia = !!(navigator.clipboard && window.ClipboardItem);
+    lienzo.setAttribute('role', 'img');
+    lienzo.setAttribute('aria-label', 'Vista previa de la imagen');
+    const boton = (texto, onclick, clase = '') => h('button', { type: 'button', class: 'boton ' + clase, onclick }, texto);
+    dialogo('Compartir', [
+      h('div', { class: 'previa', tabindex: '0' }, lienzo),
+      h('div', { class: 'fila-botones' },
+        puede && boton('Compartir', async () => {
+          try { await navigator.share({ files: [archivo] }); D.close(); }
+          catch (e) { if (e.name !== 'AbortError') { console.error(e); avisar('No se pudo compartir. Probá con Copiar o Bajar.'); } }
+        }, 'principal'),
+        copia && boton('Copiar', async () => {
+          try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); avisar('Imagen copiada: pegala en el chat'); D.close(); }
+          catch (e) { console.error(e); avisar('No se pudo copiar. Probá con Bajar.'); }
+        }, puede ? '' : 'principal'),
+        boton('Bajar', () => {
+          const url = URL.createObjectURL(blob);
+          h('a', { href: url, download: nombre }).click();
+          setTimeout(() => URL.revokeObjectURL(url), 60000);
+        })),
+    ], {});
+  }
+  const pedirCompartir = async (e) => {
+    const b = e.currentTarget;
+    b.disabled = true;
+    try { await compartirMadre(); } catch (err) { console.error(err); avisar('No se pudo armar la imagen.'); }
+    b.disabled = false;
+  };
+  function vistaDeMadre() {
+    const t = Madre.totales(M), normal = vistaMadre === 'normal';
+    const elegir = (cual) => () => { vistaMadre = cual; pintar(); window.scrollTo(0, 0); };
+    const acciones = [
+      h('div', { class: 'modo', role: 'group', 'aria-label': 'Qué ver' },
+        [['mes', 'Este mes'], ['normal', 'Mes normal']].map(([k, texto]) => h('button', { type: 'button', 'aria-pressed': String(vistaMadre === k), onclick: elegir(k) }, texto))),
+      h('button', { type: 'button', class: 'boton solo-pc', onclick: pedirCompartir }, icono('compartir'), 'Compartir imagen'),
+    ];
+    const titulo = (clase, texto, total) => h('div', { class: 'titulo' }, h('h2', { class: 'con-marca ' + clase }, texto), h('strong', { class: 'num' }, num(total)));
+    const sumar = (tipo, texto) => botonMas(texto, 'Agregar ' + TIPOS_MADRE[tipo], () => editarMadre(null, tipo));
+    const nota = (x) => (!x.activo ? 'No se cobra por ahora' : !normal && x.hecho ? (x.tipo === 'ingreso' ? 'Ya entró' : 'Pagado') : x.aprox ? 'Aproximado' : null);
+    const nombre = (x) => h('button', { type: 'button', class: 'nombre' + (x.activo ? '' : ' suave'), onclick: () => editarMadre(x, x.tipo) }, x.nombre, nota(x) && h('small', {}, nota(x)));
+    const valor = (x, n) => h('button', { type: 'button', class: 'valor' + (!x.activo ? ' pausado' : !normal && x.hecho ? ' hecho' : n ? '' : ' vacio'), 'aria-label': `Monto de ${x.nombre}`, onclick: () => editarMadre(x, x.tipo) }, n == null ? '–' : num(n));
+    if (normal) {
+      const fila = (x) => h('div', { class: 'fila corta' }, nombre(x), valor(x, x.normal));
+      const mayor = Math.max(t.ingresa, t.gasta) || 1;
+      const comparar = (texto, n, clase) => h('div', {}, h('p', { class: 'cabeza' }, h('span', {}, texto), h('strong', { class: 'num' }, num(n))), barra(n / mayor, clase));
+      const lista = (xs, clave) => [xs.filter((x) => x.normal).map(fila), plegados('madre-normal-' + clave, 'sin monto', xs.filter((x) => !x.normal), fila)];
+      return [
+        portada({ clave: 'madre-normal', titulo: t.sobra < 0 ? 'Le falta en un mes normal' : 'Le sobra en un mes normal', valor: Math.abs(t.sobra),
+          detalle: t.sinCobrar.length > 0 && `Si cobrara todo ${t.sobraConTodo < 0 ? 'le faltarían' : 'serían'} ${pesos(Math.abs(t.sobraConTodo))}`, acciones }),
+        h('div', { class: 'comparar angosto' }, comparar('Le ingresa', t.ingresa, 'entra'), comparar('Gasta', t.gasta, 'gasta')),
+        h('section', { class: 'columnas' },
+          h('div', {}, titulo('entra', 'Ingresos', t.ingresa), lista([...t.cobra, ...t.sinCobrar], 'ingresos'), sumar('ingreso', 'Ingreso')),
+          h('div', {}, titulo('gasta', 'Gastos', t.gasta), lista(t.gastos, 'gastos'), sumar('gasto', 'Gasto'))),
+      ];
+    }
+    const cuenta = (x) => h('div', { class: 'cuenta' }, nombre(x), entradaDirecta(x.monto, `Saldo de ${x.nombre}`, (n) => cambiarMadre(x, { monto: n, actualizado: new Date().toISOString() }, 'Guardado')));
+    const fila = (x) => h('div', { class: 'fila' },
+      h('button', { type: 'button', class: 'marcar c-azul' + (x.hecho && x.activo ? ' si' : '') + (x.activo ? '' : ' pausado'), disabled: !x.activo, 'aria-pressed': String(x.hecho && x.activo),
+        'aria-label': `${x.tipo === 'ingreso' ? 'Ya entró' : 'Pagado'}: ${x.nombre}`, onclick: (e) => { e.currentTarget.disabled = true; cambiarMadre(x, { hecho: !x.hecho }); } },
+      h('span', {}, x.hecho && x.activo && icono('ok'))),
+      nombre(x), valor(x, x.monto));
+    const lista = (xs, clave) => [xs.filter((x) => x.monto).map(fila), plegados('madre-mes-' + clave, 'sin monto', xs.filter((x) => !x.monto), fila)];
+    const actual = mesMadre(), calendario = C.mesDe(C.hoy()), atrasado = actual < calendario;
+    const empezar = actual <= calendario && h('button', { type: 'button', class: 'boton mes-nuevo' + (atrasado ? ' principal' : ''), onclick: empezarMesMadre }, `Empezar ${soloMes(proximoMadre())}`);
+    const ultimo = t.cuentas.map((x) => x.actualizado).sort().at(-1);
+    const cuando = ultimo && new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date(ultimo));
+    return [
+      portada({ rotulo: mesLargo(actual), clave: 'madre', titulo: 'Tiene en cuentas', valor: t.tiene, detalle: cuando && (cuando === C.hoy() ? 'Actualizado hoy' : `Actualizado el ${dia(cuando)}`), acciones }),
+      atrasado && empezar,
+      h('section', { class: 'columnas tres' },
+        h('div', {}, titulo('tiene', 'Cuentas', t.tiene), t.cuentas.filter((x) => x.monto).map(cuenta),
+          plegados('madre-cero', 'en cero', t.cuentas.filter((x) => !x.monto), cuenta), sumar('cuenta', 'Cuenta')),
+        h('div', {}, titulo('entra', 'Le falta ingresar', t.entra), lista(t.ingresos, 'ingresos')),
+        h('div', {}, titulo('gasta', 'Le falta pagar', t.paga), lista(t.gastos, 'gastos'))),
+      !atrasado && empezar,
+      h('p', { class: 'saldo-fijo' }, h('span', {}, `Le queda a fin de ${soloMes(actual)}`), h('strong', { class: 'num' }, pesos(t.queda))),
+    ];
   }
 
   // ---------- pintado e ingreso ----------
@@ -2156,11 +2318,13 @@
     const pos = marco && [marco.scrollLeft, marco.scrollTop];
     const foco = document.activeElement && document.activeElement.getAttribute('aria-label');
     $('solapas').replaceChildren(...Object.entries(SOLAPAS).map(([k, [t]]) => h('button', {
-      type: 'button', 'aria-current': k === solapa ? 'page' : null,
+      type: 'button', 'aria-current': k === solapa && !enMadre ? 'page' : null,
       onclick: () => irA(k),
     }, icono(k), h('span', {}, t))));
-    $('titulo').textContent = SOLAPAS[solapa][0];
-    $('vista').replaceChildren(...SOLAPAS[solapa][1]().flat(Infinity).filter(Boolean));
+    document.body.classList.toggle('madre', enMadre);
+    $('volver').hidden = $('compartir').hidden = !enMadre;
+    $('titulo').textContent = enMadre ? 'Finanzas de mi vieja' : SOLAPAS[solapa][0];
+    $('vista').replaceChildren(...(enMadre ? vistaDeMadre() : SOLAPAS[solapa][1]()).flat(Infinity).filter(Boolean));
     const nuevo = document.querySelector('.tabla-marco');
     ajustarPlanilla();
     if (nuevo && pos) nuevo.scrollTo(...pos);
@@ -2168,7 +2332,7 @@
     marcarSeleccion(conPlanilla);
   }
 
-  function irA(k) { solapa = k; pintar(); window.scrollTo(0, 0); }
+  function irA(k) { solapa = k; enMadre = false; pintar(); window.scrollTo(0, 0); }
   // En el celular se pasa de pestaña deslizando el dedo. Lo que ya se mueve de costado, como las planillas
   // y los gráficos, se queda con el gesto.
   const angosta = matchMedia('(max-width: 899px)');
@@ -2182,7 +2346,7 @@
   let toque = null;
   $('app').addEventListener('touchstart', (e) => {
     const t = e.touches[0];
-    toque = angosta.matches && e.touches.length === 1 && !seMueveDeCostado(e.target) ? { x: t.clientX, y: t.clientY, hora: e.timeStamp } : null;
+    toque = angosta.matches && !enMadre && e.touches.length === 1 && !seMueveDeCostado(e.target) ? { x: t.clientX, y: t.clientY, hora: e.timeStamp } : null;
   }, { passive: true });
   $('app').addEventListener('touchcancel', () => { toque = null; });
   $('app').addEventListener('touchend', (e) => {
@@ -2202,7 +2366,9 @@
   function mostrarIngreso(error) {
     cerrarMenu();
     alCerrar = null;
-    S = null;
+    S = M = null;
+    enMadre = false;
+    document.body.classList.remove('madre');
     pila.length = 0;
     sel = editor = planilla = null;
     if (D.open) D.close();
@@ -2291,7 +2457,10 @@
   $('salir').addEventListener('click', () => salir());
   $('ajustes').addEventListener('click', abrirAjustes);
   $('bajar').addEventListener('click', pedirExcel);
-  ['bajar', 'ajustes', 'salir'].forEach((id) => $(id).prepend(icono(id)));
+  $('volver').addEventListener('click', () => irA(solapa));
+  $('compartir').addEventListener('click', pedirCompartir);
+  $('volver').prepend(icono('izq'));
+  ['compartir', 'bajar', 'ajustes', 'salir'].forEach((id) => $(id).prepend(icono(id)));
 
   // Cierre por falta de uso. Se mira también al volver, porque en segundo plano los relojes se frenan.
   let ultimaLectura = Date.now();
@@ -2307,7 +2476,7 @@
     // Al volver después de un rato, trae lo que se haya cambiado en el otro dispositivo.
     if (S && !D.open && Date.now() - ultimaLectura > 60000) {
       ultimaLectura = Date.now();
-      try { await cargar(); pintar(); } catch (e) { console.error(e); }
+      try { await Promise.all([cargar(), enMadre && leerMadre()]); pintar(); } catch (e) { console.error(e); }
     }
   });
 
