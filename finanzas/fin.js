@@ -487,7 +487,6 @@
   // banco no responde se usa la última, y ahí se puede corregir a mano.
   let bna = null; // null: consultando; false: falló; si no, { usd, eur, usdCompra, eurCompra, fecha, hora }
   async function traerCotizacion() {
-    bna = null;
     try {
       const { data, error } = await db.functions.invoke('fin-cotizacion');
       if (error) throw error;
@@ -2420,7 +2419,14 @@
     await ok(db.from('fin_config').update({ proyectado_hasta: nuevo }).eq('id', true));
     await cargar();
   }
+  // Cotización, tasas, IPC y feriados. Se consultan al entrar y al volver a la app.
+  let ultimaConsulta = 0;
+  function traerPublicado() {
+    ultimaConsulta = Date.now();
+    return traerCotizacion().then(traerTasas).then(traerIndices);
+  }
   async function entrar({ conClave } = {}) {
+    bna = tasas = null;
     const { data: dueno, error } = await db.rpc('fin_es_dueno');
     if (error) { console.error(error); mostrarIngreso('No se pudo conectar. Probá de nuevo.'); return; }
     if (dueno !== true) { await salir('Esta cuenta no tiene acceso.'); return; }
@@ -2431,7 +2437,7 @@
     $('app').hidden = false;
     $('form-clave').reset();
     pintar();
-    traerCotizacion().then(traerTasas).then(traerIndices);
+    traerPublicado();
     if (conClave && window.PublicKeyCredential) {
       dialogo('Activar la huella', [h('p', {}, 'Así la próxima vez entrás en este dispositivo sin escribir la contraseña.')],
         { textoGuardar: 'Activar', guardar: activarHuella });
@@ -2501,10 +2507,11 @@
   document.addEventListener('visibilitychange', async () => {
     if (document.visibilityState !== 'visible') return;
     revisar();
-    // Al volver después de un rato, trae lo que se haya cambiado en el otro dispositivo.
+    // Al volver después de un rato, trae lo que se haya cambiado en el otro dispositivo y lo publicado.
     if (S && !D.open && Date.now() - ultimaLectura > 60000) {
       ultimaLectura = Date.now();
-      try { await Promise.all([cargar(), enMadre && leerMadre()]); pintar(); } catch (e) { console.error(e); }
+      try { await Promise.all([cargar(), enMadre && leerMadre()]); pintar(); } catch (e) { console.error(e); return; }
+      if (S && Date.now() - ultimaConsulta > 5 * 60000) traerPublicado(); // el servidor guarda la cotización ese tiempo
     }
   });
 
