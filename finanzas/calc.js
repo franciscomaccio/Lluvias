@@ -166,7 +166,8 @@
     const items = new Map(S.items.map((i) => [i.id, i]));
     const deTipo = (ms, tipo) => suma(ms.filter((m) => (items.get(m.item_id) || {}).tipo === tipo).map((m) => queda(items.get(m.item_id), m, actual)));
     const calc = (mes) => {
-      const cuenta = (hecho) => mes !== actual || !hecho;
+      // Lo ya cobrado o pagado está en los pesos de hoy; también el sueldo del mes que viene, que llega antes.
+      const cuenta = (hecho) => mes < actual || !hecho;
       const ms = S.montos.filter((m) => m.mes === mes && cuenta(m.hecho));
       const tarjetas = suma(S.tarjetas.map((t) => tarjetaMes(S, t, mes)).filter((t) => cuenta(t.paga)).map((t) => t.total));
       const gastos = tarjetas + deTipo(ms, 'gasto');
@@ -601,17 +602,30 @@
     if (!S.sueldo.length || S.sueldo[0].bruto == null) return null;
     return sueldosAnio(S, Number(mes.slice(0, 4)))[Number(mes.slice(5, 7)) - 1];
   }
-  const sueldoItem = (S, itemId, mes) => (S.sueldo.length && S.sueldo[0].item_id === itemId && mes >= `${PRIMER_ANIO_GANANCIAS}-01-01` ? sueldoMes(S, mes) : null);
+  // Lo que entra en Gastos en un mes: el sueldo del mes anterior, que se cobra el último día hábil,
+  // con su plus y su bono. El aguinaldo de diciembre se paga antes y entra en diciembre, salvo que
+  // se indique que llega con el sueldo.
+  function cobroSueldo(S, mes) {
+    const de = masMeses(mes, -1);
+    if (de < `${PRIMER_ANIO_GANANCIAS}-01-01`) return null;
+    const x = sueldoMes(S, de);
+    if (!x) return null;
+    const esDic = (m) => m.slice(5, 7) === '12', antes = S.sueldo[0].aguinaldo_dic_antes !== false;
+    const conSueldo = x.aguinaldo && !(antes && esDic(de)) ? { mes: de, neto: x.aguinaldo.neto } : null;
+    const propio = antes && esDic(mes) ? sueldoMes(S, mes).aguinaldo : null;
+    const aguinaldo = conSueldo || (propio ? { mes, neto: propio.neto } : null);
+    return { de, neto: x.neto, bono: x.bono, aguinaldo, total: r2(x.neto + x.bono + (aguinaldo ? aguinaldo.neto : 0)) };
+  }
+  const sueldoItem = (S, itemId, mes) => (S.sueldo.length && S.sueldo[0].item_id === itemId ? cobroSueldo(S, mes) : null);
   // Igual que con los alquileres: lo cobrado no cambia y el mes en curso no se agrega.
   function montosSueldo(S, meses, actual) {
-    const item_id = S.sueldo.length ? S.sueldo[0].item_id : null, filas = [], anios = new Map();
+    const item_id = S.sueldo.length ? S.sueldo[0].item_id : null, filas = [];
     if (item_id == null || S.sueldo[0].bruto == null) return filas;
     meses.forEach((mes) => {
-      const m = S.montos.find((y) => y.item_id === item_id && y.mes === mes), anio = Number(mes.slice(0, 4));
+      const m = S.montos.find((y) => y.item_id === item_id && y.mes === mes);
       if (m ? m.hecho : mes <= actual) return;
-      if (!anios.has(anio)) anios.set(anio, sueldosAnio(S, anio));
-      const x = anios.get(anio)[Number(mes.slice(5, 7)) - 1];
-      if (!m || m.monto !== x.total || m.base_mes || m.monto_usd != null) filas.push({ item_id, mes, monto: x.total, monto_usd: null, base_mes: null, hecho: false, gastado: 0 });
+      const x = cobroSueldo(S, mes);
+      if (x && (!m || m.monto !== x.total || m.base_mes || m.monto_usd != null)) filas.push({ item_id, mes, monto: x.total, monto_usd: null, base_mes: null, hecho: false, gastado: 0 });
     });
     return filas;
   }
@@ -631,6 +645,6 @@
   const leerFeriados = (xs) => xs.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.fecha) && x.tipo !== 'trasladable' && !feriados(Number(x.fecha.slice(0, 4))).has(x.fecha))
     .map((x) => ({ fecha: x.fecha, nombre: String(x.nombre || '').slice(0, 80) }));
 
-  const api = { proyeccionGastos, calendarioPagos, masDias, habilDesde, vencimiento, habilAnterior, diasVacaciones, aumentoSueldo, brutoSueldo, sueldosAnio, sueldoMes, sueldoItem, montosSueldo, sueldoVsIpc, tramosAlquiler, alquilerMes, montosAlquiler, alertaMes, cotizIngreso, montosEnDolares, porDiaDe, valorHora, porDia, montosPorDia, leerIpc, leerFeriados, hoy, mesDe, masMeses, difMeses, finDeMes, dias, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, metaAhorro, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
+  const api = { proyeccionGastos, calendarioPagos, masDias, habilDesde, vencimiento, habilAnterior, diasVacaciones, aumentoSueldo, brutoSueldo, sueldosAnio, sueldoMes, cobroSueldo, sueldoItem, montosSueldo, sueldoVsIpc, tramosAlquiler, alquilerMes, montosAlquiler, alertaMes, cotizIngreso, montosEnDolares, porDiaDe, valorHora, porDia, montosPorDia, leerIpc, leerFeriados, hoy, mesDe, masMeses, difMeses, finDeMes, dias, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, metaAhorro, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
   if (typeof module !== 'undefined') module.exports = api; else raiz.Calc = api;
 })(typeof window === 'undefined' ? globalThis : window);

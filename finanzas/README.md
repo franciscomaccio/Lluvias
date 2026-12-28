@@ -84,6 +84,8 @@ de Chaparrón, solo en la suya.
   `TOPES_APORTES` en `calc.js`) actualizadas por IPC en enero y julio. Suma el plus
   por vacaciones según la antigüedad, el aguinaldo, y el bono y la compensación de gastos sin
   descuentos. Es una estimación: lo que diga el recibo se carga en cada mes y manda. Si cambia la ley o la escala, hay que cargar los valores nuevos ahí.
+  En Gastos, cada sueldo entra en el mes siguiente, porque se cobra el último día hábil. El aguinaldo de
+  diciembre entra en diciembre, salvo que se indique que llega con el sueldo.
 - **Alquileres** (Ajustes): cada contrato va en tramos; un ajuste acumula el IPC de tantos meses
   como dura el tramo, hasta dos meses antes (septiembre usa mayo, junio y julio). El monto real de
   la inmobiliaria, si se carga, reemplaza al calculado. El neto se escribe en el ingreso elegido
