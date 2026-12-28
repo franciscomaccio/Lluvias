@@ -104,7 +104,8 @@ de Chaparrón, solo en la suya.
   Fima Premium A, Mercado Fondo A y Delta Pesos X (Cámara de Fondos, por argentinadatos.com),
   o se escribe a mano; si no responde queda la última. `fin_fima` y `fin_fima_movs` ya no se usan.
 - **Cotizaciones**: billetes del Banco Nación. De dólares o euros a pesos se usa compra; de
-  pesos a dólares, venta. Se consultan al entrar con la
+  pesos a dólares, venta. Se consultan al entrar y al volver a la
+  app después de 5 minutos, igual que las tasas, el IPC y los feriados, con la
   función `../supabase/functions/fin-cotizacion`; si falla, quedan las últimas guardadas.
 - **Resumen**: el mes en curso toma los saldos del día y los guarda en `fin_cierres` cada vez
   que se entra o se cambia algo; al empezar otro mes, lo último guardado queda como cierre.
