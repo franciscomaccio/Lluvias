@@ -989,7 +989,7 @@
   function editarMonto(item, m) {
     if (C.porDiaDe(S, item.id)) { editarPorDia(item, m); return; }
     if (C.alquilerMes(S, item.id, m)) { verAlquilerMes(item, m); return; }
-    if (C.sueldoItem(S, item.id, m)) { verSueldoMes(m, item); return; }
+    if (C.sueldoItem(S, item.id, m)) { verSueldoMes(C.masMeses(m, -1), item); return; }
     const actual = montoDe(item.id, m);
     const hijos = S.montos.filter((x) => x.item_id === item.id && x.base_mes === m);
     const enUsd = !!actual && actual.monto_usd != null, cotiz = C.cotizIngreso(S.config);
@@ -1919,12 +1919,13 @@
         h('button', { type: 'button', class: 'boton', onclick: () => cambiarA(() => { editarSueldo(); alCerrar = volverASueldo; }) }, 'Configurar')),
     ].filter(Boolean), {});
   }
-  // Los descuentos de un mes y su aumento. Desde Gastos, además, si ya se cobró.
+  // Los descuentos de un mes y su aumento. Desde Gastos, además, si ya se cobró: ahí cuenta para el mes siguiente.
   function verSueldoMes(m, item) {
     const s = S.sueldo[0], x = C.sueldoMes(S, m), a = C.aumentoSueldo(S, m), real = inMonto(a && a.real);
     const recibo = S.sueldoMeses.find((r) => r.mes === m) || {}, ganancias = inMonto(recibo.ganancias);
     const compensacion = inMonto(recibo.compensacion, { placeholder: x && x.compensacion ? editable(x.compensacion) : null }), bono = inMonto(recibo.bono, { placeholder: x && x.bono ? editable(x.bono) : null });
-    const guardado = item && montoDe(item.id, m), cobrable = guardado && m <= C.mesDe(C.hoy()), hecho = inTilde(guardado && guardado.hecho);
+    const mesGastos = C.masMeses(m, 1), entra = C.cobroSueldo(S, mesGastos);
+    const guardado = item && montoDe(item.id, mesGastos), cobrable = guardado && m <= C.mesDe(C.hoy()), hecho = inTilde(guardado && guardado.hecho);
     const renglon = (t, v) => [h('span', {}, t), h('span', {}, v)], menos = (n) => (n < 0 ? '+' + pesos2(-n) : (n ? '−' : '') + pesos2(n));
     dialogo(`Sueldo de ${mesLargo(m)}`, [
       x && h('div', { class: 'renglones' }, renglon('Bruto', pesos2(x.bruto)), x.plus && renglon('Plus por vacaciones' + (x.plus.dias ? `, ${x.plus.dias} días` : ''), pesos2(x.plus.monto)),
@@ -1932,6 +1933,10 @@
         x.ganancias != null && [renglon('Ganancias' + (x.ganancias < 0 ? ', devolución' : '') + (x.gananciasReal ? '' : ', estimado'), menos(x.ganancias)), x.compensacion > 0 && renglon('Compensación de gastos', pesos2(x.compensacion)), h('strong', {}, 'Neto'), h('strong', {}, pesos2(x.neto))],
         x.aguinaldo && renglon('Aguinaldo neto', pesos2(x.aguinaldo.neto)), x.bono > 0 && renglon('Bono, sin descuentos', pesos2(x.bono)),
         (x.aguinaldo || x.bono > 0) && [h('strong', {}, 'Total del mes'), h('strong', {}, pesos2(x.total))]),
+      entra && h('p', { class: 'chico suave' }, `Lo cobrás el último día hábil, así que en Gastos cuenta para ${mesLargo(mesGastos)}.`
+        + (x.aguinaldo && (!entra.aguinaldo || entra.aguinaldo.mes !== m) ? ' El aguinaldo cuenta para diciembre, porque se cobra antes.' : '')
+        + (entra.aguinaldo && entra.aguinaldo.mes !== m ? ` Ese mes suma también el aguinaldo de diciembre, de ${pesos2(entra.aguinaldo.neto)}.` : '')
+        + (guardado ? ` En total ${guardado.hecho ? 'entraron' : 'entran'} ${pesos2(guardado.monto)}.` : '')),
       x && x.topeado && h('p', { class: 'chico suave' }, 'El bruto supera el tope de aportes, así que los tres primeros descuentos se calculan sobre ese tope.'),
       a && a.ipcs.length > 0 && h('div', { class: 'renglones' }, a.ipcs.map((i) => renglon(`IPC de ${mesLargo(i.mes)}${i.estimado ? ', estimado' : ''}`, pcAlquiler(i.valor))),
         h('strong', {}, 'Acumulado'), h('strong', {}, pcAlquiler(a.calculado))),
@@ -1948,7 +1953,7 @@
         if (n != null && n >= 1000) throw new Error('El aumento es un porcentaje.');
         return guardar(async () => {
           // Primero lo cobrado: así el monto de ese mes queda fijo antes de recalcular.
-          if (cobrable && hecho.checked !== guardado.hecho) await ok(db.from('fin_montos').update({ hecho: hecho.checked }).eq('item_id', item.id).eq('mes', m));
+          if (cobrable && hecho.checked !== guardado.hecho) await ok(db.from('fin_montos').update({ hecho: hecho.checked }).eq('item_id', item.id).eq('mes', mesGastos));
           if (n !== (a ? a.real : null)) await ok(n == null ? tabla.delete().eq('mes', m) : tabla.upsert({ mes: m, porcentaje: n }));
           if (!vacio) await ok(db.from('fin_sueldo_meses').upsert(nuevo));
           else if (recibo.mes) await ok(db.from('fin_sueldo_meses').delete().eq('mes', m));
@@ -1957,12 +1962,12 @@
     });
   }
   function editarSueldo() {
-    const s = S.sueldo[0] || { bruto: null, bruto_mes: null, aumento_mes: C.mesDe(C.hoy()), aumento_cada: 3, jubilacion: 11, obra_social: 3, ley: 3, conyuge: false, hijos: 0, otras: 0, aguinaldo: true, item_id: null, ingreso: null, vacaciones_mes: null, vacaciones_pc: null, bono_mes: null, bono_sueldos: 0, bono_neto: true };
+    const s = S.sueldo[0] || { bruto: null, bruto_mes: null, aumento_mes: C.mesDe(C.hoy()), aumento_cada: 3, jubilacion: 11, obra_social: 3, ley: 3, conyuge: false, hijos: 0, otras: 0, aguinaldo: true, item_id: null, ingreso: null, vacaciones_mes: null, vacaciones_pc: null, bono_mes: null, bono_sueldos: 0, bono_neto: true, aguinaldo_dic_antes: true };
     const MESES_ANIO = [['', 'No'], ...Array.from({ length: 12 }, (_, i) => [String(i + 1), fechaMes(`2026-${String(i + 1).padStart(2, '0')}-01`, { month: 'long' })])];
     const ingreso = h('input', { type: 'date', value: s.ingreso || '' }), vacacionesMes = inOpciones(MESES_ANIO, String(s.vacaciones_mes || '')), bonoMes = inOpciones(MESES_ANIO, String(s.bono_mes || '')), bonoSueldos = inMonto(s.bono_sueldos || null), plusPc = inMonto(s.vacaciones_pc), bonoBase = inOpciones([['neto', 'Neto'], ['bruto', 'Bruto']], s.bono_neto ? 'neto' : 'bruto');
     const inMes = (v) => h('input', { type: 'month', value: v.slice(0, 7), required: true }), entero = (v, min, max) => h('input', { type: 'number', inputmode: 'numeric', min, max, step: '1', required: true, value: v });
     const bruto = inMonto(s.bruto), brutoMes = inMes(s.bruto_mes || C.mesDe(C.hoy())), aumentoMes = inMes(s.aumento_mes), cada = entero(s.aumento_cada, 1, 24);
-    const pcs = [inMonto(s.jubilacion), inMonto(s.obra_social), inMonto(s.ley)], conyuge = inTilde(s.conyuge), hijos = h('input', { type: 'number', inputmode: 'decimal', min: 0, max: 20, step: '0.5', required: true, value: s.hijos }), otras = inMonto(s.otras || null), aguinaldo = inTilde(s.aguinaldo);
+    const pcs = [inMonto(s.jubilacion), inMonto(s.obra_social), inMonto(s.ley)], conyuge = inTilde(s.conyuge), hijos = h('input', { type: 'number', inputmode: 'decimal', min: 0, max: 20, step: '0.5', required: true, value: s.hijos }), otras = inMonto(s.otras || null), aguinaldo = inTilde(s.aguinaldo), aguinaldoDic = inOpciones([['antes', 'Antes de fin de año'], ['con', 'Con el sueldo, a fin de mes']], s.aguinaldo_dic_antes ? 'antes' : 'con');
     const ingresos = S.items.filter((i) => i.tipo === 'ingreso').sort(porOrden);
     const destino = inOpciones([['', 'No sumarlo a Gastos'], ...ingresos.map((i) => [String(i.id), i.nombre])], String(s.item_id || ''));
     dialogo('Configurar sueldo', [
@@ -1980,9 +1985,9 @@
       h('div', { class: 'mitades' }, campo('Mes del bono', bonoMes), campo('Bono, en sueldos', bonoSueldos)), campo('El bono se cuenta sobre el sueldo', bonoBase),
       h('p', { class: 'chico suave' }, 'Por antigüedad, cada día de vacaciones suma la diferencia entre 1/25 y 1/30 del sueldo. El bono va sin descuentos.'),
       h('h3', {}, 'En Gastos'),
-      tilde('Sumar el aguinaldo en junio y diciembre', aguinaldo),
+      tilde('Sumar el aguinaldo de junio y diciembre', aguinaldo), campo('Cuándo cobrás el aguinaldo de diciembre', aguinaldoDic),
       campo('Sumar el neto como', destino),
-      h('p', { class: 'chico suave' }, 'El neto reemplaza lo cargado en ese ingreso desde el mes que viene.'),
+      h('p', { class: 'chico suave' }, 'Cada sueldo se cobra el último día hábil y cuenta para el mes siguiente. Reemplaza lo cargado en ese ingreso desde el mes que viene.'),
     ], {
       guardar: () => {
         const n = leer(bruto, { min: 0.01 }), [jubilacion, obra_social, ley] = pcs.map((p) => leer(p, { vacio: 0, min: 0 })), item_id = destino.value ? Number(destino.value) : null;
@@ -1997,7 +2002,7 @@
         if (item_id != null && S.alquileres.some((a) => a.item_id === item_id)) throw new Error('Ese ingreso ya lo usa un alquiler. Elegí otro.');
         return guardar(() => ok(db.from('fin_sueldo').upsert({
           id: true, bruto: n, bruto_mes: n == null ? null : brutoMes.value + '-01', aumento_mes: aumentoMes.value + '-01', aumento_cada: Number(cada.value), jubilacion, obra_social, ley,
-          conyuge: conyuge.checked, hijos: Number(hijos.value), otras: leer(otras, { vacio: 0, min: 0 }), aguinaldo: aguinaldo.checked, item_id,
+          conyuge: conyuge.checked, hijos: Number(hijos.value), otras: leer(otras, { vacio: 0, min: 0 }), aguinaldo: aguinaldo.checked, aguinaldo_dic_antes: aguinaldoDic.value === 'antes', item_id,
           ingreso: ingreso.value || null, vacaciones_mes: Number(vacacionesMes.value) || null, vacaciones_pc: pcPlus, bono_mes: Number(bonoMes.value) || null, bono_sueldos: sueldosBono, bono_neto: bonoBase.value === 'neto',
         })), 'Guardado');
       },
