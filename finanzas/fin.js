@@ -54,6 +54,7 @@
   const porOrden = (a, b) => a.orden - b.orden || a.id - b.id;
 
   const ICONOS = {
+    calendario: 'M5 5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4',
     pesos: 'M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h11M16 13.5h.01',
     dolares: 'M12 3v18M16.5 7.5C16 6 14.3 5.5 12 5.5c-2.5 0-4.3 1.2-4.3 3.1 0 4.3 9 2.3 9 6.7 0 2-2 3.2-4.7 3.2-2.5 0-4.4-1-4.8-2.8',
     gastos: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
@@ -146,6 +147,8 @@
     ahorros: ['fin_movimientos', 'id'], gastosMes: ['fin_gastos', 'mes,clave'], cierres: ['fin_cierres', 'mes'],
     porDia: ['fin_por_dia', 'item_id'], porDiaValores: ['fin_por_dia_valores', 'item_id,mes'], porDiaPagos: ['fin_por_dia_pagos', 'item_id,fecha,clase'],
     ipc: ['fin_ipc', 'mes'], feriados: ['fin_feriados', 'fecha'],
+    alquileres: ['fin_alquileres', 'id'], alquilerValores: ['fin_alquiler_valores', 'alquiler_id,mes'],
+    sueldo: ['fin_sueldo', 'id'], sueldoAumentos: ['fin_sueldo_aumentos', 'mes'], sueldoMeses: ['fin_sueldo_meses', 'mes'],
   };
   async function todo(tabla, orden) {
     const filas = [], N = 1000; // la API devuelve de a 1000
@@ -165,11 +168,13 @@
     do { await cola; v = version; await leerTodo(() => v === version); } while (v !== version);
     await ajustarMontos();
   }
-  // Los gastos por día y los ingresos en dólares se vuelven a calcular en cada lectura, desde el mes en curso. Los meses
-  // cerrados quedan como estaban.
+  // Los gastos por día, los alquileres, el sueldo y los ingresos en dólares se vuelven a calcular en cada
+  // lectura, desde el mes en curso. Los meses cerrados quedan como estaban.
+  const calculado = (itemId, m) => C.alquilerMes(S, itemId, m) || C.sueldoItem(S, itemId, m);
   async function ajustarMontos() {
     const actual = C.mesDe(C.hoy());
-    const filas = [...C.montosPorDia(S, Array.from({ length: MESES }, (_, i) => C.masMeses(actual, i))), ...C.montosEnDolares(S, actual)];
+    const ms = Array.from({ length: MESES }, (_, i) => C.masMeses(actual, i));
+    const filas = [...C.montosPorDia(S, ms), ...C.montosEnDolares(S, actual).filter((m) => !calculado(m.item_id, m.mes)), ...C.montosAlquiler(S, ms, actual), ...C.montosSueldo(S, ms, actual)];
     if (!filas.length) return;
     const claves = new Set(filas.map((x) => x.item_id + x.mes));
     S.montos = [...S.montos.filter((m) => !claves.has(m.item_id + m.mes)), ...filas];
@@ -288,6 +293,21 @@
     return s;
   };
   const inDia = (v) => h('input', { type: 'number', min: '1', max: '31', step: '1', inputmode: 'numeric', placeholder: 'Sin aviso', value: v || '' });
+  const diaSemana = (f) => fechaMes(f, { weekday: 'long' }) + ' ' + Number(f.slice(8)) + '/' + Number(f.slice(5, 7));
+  const venceEn = (x, m) => (x.vence_dia ? 'Vence el ' + diaSemana(C.vencimiento(S, x.vence_dia, m)) : null);
+  // Debajo del día elegido, cuándo cae el próximo y cuándo llega el aviso.
+  function notaVence(input) {
+    const nota = h('p', { class: 'chico suave' });
+    const ver = () => {
+      const n = Number(input.value), actual = C.mesDe(C.hoy()), regla = 'Si cae en fin de semana o feriado, pasa al día hábil siguiente.';
+      if (!(n >= 1 && n <= 31 && Number.isInteger(n))) { nota.textContent = regla; return; }
+      const f = [C.masMeses(actual, -1), actual, C.masMeses(actual, 1)].map((m) => C.vencimiento(S, n, m)).find((x) => x >= C.hoy());
+      nota.textContent = `${regla} El próximo es el ${diaSemana(f)}, con aviso el ${diaSemana(C.habilAnterior(S, f))} y ese mismo día.`;
+    };
+    input.addEventListener('input', ver);
+    ver();
+    return nota;
+  }
   const leerDia = (input) => {
     if (input.value === '' && !input.validity.badInput) return null;
     if (!input.validity.valid) throw new Error('El día de vencimiento va de 1 a 31.');
@@ -599,6 +619,13 @@
     filas = filas.filter(suelto);
     borrar = borrar.filter(suelto);
     if (filas.length + borrar.length < antes) avisar(`${S.items.find((i) => C.porDiaDe(S, i.id)).nombre} se calcula por día: tocá su monto para cambiarlo.`);
+    // El monto de un alquiler o del sueldo se calcula; marcarlo como cobrado sí se puede.
+    const delContrato = (x) => { const m = montoDe(x.item_id, x.mes); return calculado(x.item_id, x.mes) && (!m || x.monto !== m.monto || x.base_mes !== m.base_mes); };
+    if ([...filas, ...borrar].some(delContrato)) {
+      filas = filas.filter((x) => !delContrato(x));
+      borrar = borrar.filter((x) => !delContrato(x));
+      avisar('Ese ingreso se calcula solo: tocá su monto para cambiarlo.');
+    }
     if (!filas.length && !borrar.length) return false;
     pila.push([...filas, ...borrar].map((x) => ({ item_id: x.item_id, mes: x.mes, fila: montoDe(x.item_id, x.mes) })));
     if (pila.length > 30) pila.shift();
@@ -617,7 +644,7 @@
     const r = rango();
     if (!r) return;
     const { f, c } = r.foco, p = celda(f, c), boton = planilla.celdas[f][c], x = montoDe(p.id, p.mes);
-    if (C.porDiaDe(S, p.id) || (x && x.monto_usd != null)) { editarMonto(planilla.items[f], p.mes); return; }
+    if (C.porDiaDe(S, p.id) || calculado(p.id, p.mes) || (x && x.monto_usd != null)) { editarMonto(planilla.items[f], p.mes); return; }
     sel = { ancla: p, foco: p };
     marcarSeleccion(false);
     const i = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', class: 'celda-editor', 'aria-label': `${planilla.items[f].nombre}, ${mesLargo(p.mes)}` });
@@ -820,7 +847,7 @@
   // Lo que se ve y se suma: en los gastos que se pagan de a poco, lo que queda de este mes.
   const cuenta = (item, x) => C.queda(item, x, C.mesDe(C.hoy()));
   const vaDeAPoco = (item, m) => item.de_a_poco && m === C.mesDe(C.hoy());
-  const claseMonto = (m) => (!m ? 'vacio' : m.hecho ? 'hecho' : m.base_mes || (C.porDiaDe(S, m.item_id) && m.mes > C.mesDe(C.hoy())) ? 'proyectado' : '');
+  const claseMonto = (m) => (!m ? 'vacio' : m.hecho ? 'hecho' : m.base_mes || (C.porDiaDe(S, m.item_id) && m.mes > C.mesDe(C.hoy())) || (C.alquilerMes(S, m.item_id, m.mes) || {}).estimado || (m.mes > C.mesDe(C.hoy()) && C.sueldoItem(S, m.item_id, m.mes)) ? 'proyectado' : '');
 
   // ---------- gastos por día trabajado ----------
   const nombreDia = (f) => fechaMes(f, { weekday: 'long', day: 'numeric' });
@@ -934,7 +961,7 @@
   // El IPC del Indec y los feriados especiales, publicados por argentinadatos.com. Quedan
   // guardados: si no responde, se sigue con lo último.
   async function traerIndices() {
-    if (!S || !S.porDia.length) return;
+    if (!S || !(S.porDia.length || S.alquileres.length || S.sueldo.length)) return;
     try {
       const traer = async (que) => {
         const r = await fetch('https://api.argentinadatos.com/v1/' + que, { credentials: 'omit' });
@@ -957,6 +984,8 @@
 
   function editarMonto(item, m) {
     if (C.porDiaDe(S, item.id)) { editarPorDia(item, m); return; }
+    if (C.alquilerMes(S, item.id, m)) { verAlquilerMes(item, m); return; }
+    if (C.sueldoItem(S, item.id, m)) { verSueldoMes(m, item); return; }
     const actual = montoDe(item.id, m);
     const hijos = S.montos.filter((x) => x.item_id === item.id && x.base_mes === m);
     const enUsd = !!actual && actual.monto_usd != null, cotiz = C.cotizIngreso(S.config);
@@ -1047,12 +1076,63 @@
     });
   }
 
+  // Los pagos del mes en un calendario. Sin un día elegido, el detalle muestra todo el mes.
+  function verCalendario(m) {
+    const caja = h('div', { class: 'calendario' });
+    let elegido = null;
+    const suma = (xs) => xs.reduce((a, x) => a + x.monto, 0);
+    const abrir = (x) => { D.close(); if (x.tarjeta) editarTarjeta(x.tarjeta); else if (C.porDiaDe(S, x.item.id)) editarPorDia(x.item, x.mes); else editarItem(x.item); };
+    const estado = (x) => (x.pagado ? 'Pagado' : x.fecha && x.fecha < C.hoy() ? 'Sin marcar como pagado' : null);
+    const fila = (x) => {
+      const de = x.tarjeta || x.item, nota = [x.detalle, x.mes !== m && 'Es de ' + mesLargo(x.mes), estado(x)].filter(Boolean).join(' · ');
+      return h('button', { type: 'button', class: 'pago' + (x.pagado ? ' hecho' : ''), onclick: () => abrir(x) },
+        punto(de.color), h('span', {}, de.nombre, nota && h('small', {}, nota)), h('span', { class: 'num' }, num(x.monto)));
+    };
+    const grupo = (titulo, xs, nota) => [h('h3', {}, h('span', { class: 'mayuscula' }, titulo), h('span', { class: 'num' }, num(suma(xs)))), nota && h('p', { class: 'chico suave' }, nota), xs.map(fila)];
+    const ir = (n) => { m = C.masMeses(m, n); elegido = null; ver(); caja.querySelectorAll('.flecha')[n < 0 ? 0 : 1].focus(); };
+    function ver() {
+      const { pagos, sinFecha, despues } = C.calendarioPagos(S, m), hoy = C.hoy();
+      const porFecha = new Map();
+      pagos.forEach((x) => porFecha.set(x.fecha, [...(porFecha.get(x.fecha) || []), x]));
+      const elegir = (f) => { elegido = elegido === f ? null : f; ver(); caja.querySelector(`[data-fecha="${f}"]`).focus(); };
+      const casilla = (f) => {
+        const xs = porFecha.get(f), n = Number(f.slice(8)), clase = (f === hoy ? ' hoy' : '') + (C.habilDesde(S, f, 1) === f ? '' : ' libre');
+        if (!xs) return h('span', { class: 'casilla' + clase }, h('b', {}, n));
+        const falta = xs.filter((x) => !x.pagado);
+        return h('button', {
+          type: 'button', class: 'casilla con' + clase + (falta.length ? '' : ' hecho'), 'data-fecha': f, 'aria-pressed': String(elegido === f),
+          'aria-label': `${nombreDia(f)}: ${xs.map((x) => (x.tarjeta || x.item).nombre).join(', ')}, ${pesos(suma(xs))}${falta.length ? '' : ', pagado'}`, onclick: () => elegir(f),
+        }, h('b', {}, n), h('span', { class: 'puntos' }, xs.slice(0, 4).map((x) => punto((x.tarjeta || x.item).color))));
+      };
+      const vacias = (new Date(m + 'T00:00:00Z').getUTCDay() + 6) % 7, cuantos = Number(C.finDeMes(m).slice(8));
+      const fechas = elegido ? [elegido] : [...porFecha.keys()];
+      caja.replaceChildren(
+        h('div', { class: 'selector-mes' },
+          h('button', { type: 'button', class: 'flecha', 'aria-label': 'Mes anterior', onclick: () => ir(-1) }, icono('izq')),
+          h('strong', { 'aria-live': 'polite' }, mesLargo(m)),
+          h('button', { type: 'button', class: 'flecha', 'aria-label': 'Mes siguiente', onclick: () => ir(1) }, icono('der'))),
+        h('div', { class: 'cuadricula' },
+          ['lu', 'ma', 'mi', 'ju', 'vi', 'sá', 'do'].map((d) => h('small', { 'aria-hidden': 'true' }, d)),
+          Array.from({ length: vacias }, () => h('span', {})),
+          Array.from({ length: cuantos }, (_, i) => casilla(C.masDias(m, i)))),
+        h('div', { class: 'pagos' },
+          elegido && h('button', { type: 'button', class: 'enlace chico', onclick: () => elegir(elegido) }, 'Ver todo el mes'),
+          fechas.map((f) => grupo(nombreDia(f), porFecha.get(f))),
+          !pagos.length && h('p', { class: 'suave' }, 'No hay pagos con fecha este mes.'),
+          !elegido && despues.length > 0 && grupo('Vencen el mes siguiente', despues, 'Su día no es hábil y pasan al próximo.'),
+          !elegido && sinFecha.length > 0 && grupo('Sin día', sinFecha, 'Tocá uno para ponerle el día en que vence.')));
+    }
+    ver();
+    dialogo('Calendario de pagos', [caja], {});
+    D.scrollTop = 0;
+  }
+
   function editarItem(item) {
     const nombre = inTexto(item && item.nombre);
     const tipo = inOpciones([['gasto', 'Gasto'], ['ingreso', 'Ingreso']], item ? item.tipo : 'gasto');
     const color = inColor(item ? item.color : 'gris'), poco = inTilde(item && item.de_a_poco);
     const filaPoco = tilde('Lo voy pagando de a poco durante el mes', poco);
-    const vence = inDia(item && item.vence_dia), filaVence = campo('Día en que vence, para avisarte', vence);
+    const vence = inDia(item && item.vence_dia), filaVence = h('div', {}, campo('Día en que vence, para avisarte', vence), notaVence(vence));
     const regla = item && C.porDiaDe(S, item.id);
     tipo.disabled = !!regla;
     const verFilas = () => { filaPoco.hidden = tipo.value !== 'gasto' || !!regla; filaVence.hidden = tipo.value !== 'gasto' || poco.checked; vence.disabled = filaVence.hidden; };
@@ -1128,6 +1208,7 @@
     const gastos = S.items.filter((i) => i.tipo === 'gasto').sort(porOrden);
     const ingresos = S.items.filter((i) => i.tipo === 'ingreso').sort(porOrden);
     const acciones = [selectorModo(),
+      h('button', { type: 'button', class: 'boton', onclick: () => verCalendario(mes) }, icono('calendario'), 'Calendario'),
       h('button', { type: 'button', class: 'boton', onclick: editarIpc }, `IPC ${nfEdit.format(S.config.ipc_mensual)} %`),
       h('button', { type: 'button', class: 'boton', 'aria-label': 'Agregar ítem', onclick: () => editarItem(null) }, icono('mas'), 'Ítem')];
     const irATarjeta = (t) => { solapa = 'tarjetas'; tarjetaVista = t.id; pintar(); window.scrollTo(0, 0); };
@@ -1141,7 +1222,7 @@
       const total = registro
         ? { titulo: 'Gastado en el mes', valor: sumar('gastado'), detalle: `de ${pesos(sumar('previsto'))} previstos`, avance: sumar('gastado') / (sumar('previsto') || 1) }
         : { titulo: mes === actual ? 'Falta pagar' : mes > actual ? 'Gastos previstos' : 'Total de gastos', valor: f.gastos };
-      const vence = (x) => (x.vence_dia ? `Vence el ${x.vence_dia}` : null);
+      const vence = (x) => venceEn(x, mes);
       // El círculo marca como pagado o cobrado, hasta el mes en curso. En los meses que vienen es solo el color.
       const marca = (x, hecho, accion, hacer) => (!llegado || !hacer ? h('span', { class: 'lugar' }, punto(x.color))
         : h('button', { type: 'button', class: `marcar c-${x.color}${hecho ? ' si' : ''}`, 'aria-pressed': String(!!hecho), 'aria-label': `${x.nombre}: ${accion}`, onclick: hacer }, h('span', {}, hecho && icono('ok'))));
@@ -1321,7 +1402,7 @@
     const nombre = inTexto(t && t.nombre), color = inColor(t ? t.color : 'gris'), recargo = inMonto(t ? t.recargo : 1.5), vence = inDia(t && t.vence_dia);
     dialogo(t ? 'Editar ' + t.nombre : 'Agregar tarjeta', [
       campo('Nombre', nombre), h('div', { class: 'mitades' }, campo('Costo de firma, en %', recargo), campo('Color', color)),
-      campo('Día en que vence el resumen, para avisarte', vence),
+      campo('Día en que vence el resumen, para avisarte', vence), notaVence(vence),
       t && botonesOrden('fin_tarjetas', t, S.tarjetas),
     ], {
       guardar: () => {
@@ -1455,7 +1536,7 @@
     if (modo === 'mes') {
       const resumenes = tarjetas.map((t) => C.tarjetaMes(S, t, mes)), sumar = (k) => resumenes.reduce((a, r) => a + r[k], 0);
       const total = sumar('total'), vista = tarjetas.find((t) => t.id === tarjetaVista) || tarjetas[0];
-      const estado = (t, r) => (r.paga ? 'Pagada' : t.vence_dia ? `Vence el ${t.vence_dia}` : null);
+      const estado = (t, r) => (r.paga ? 'Pagada' : venceEn(t, mes));
       // Hasta cuándo sigue, contando los meses seguidos que tienen monto.
       const hasta = (c) => {
         let m = mes;
@@ -1688,6 +1769,224 @@
     ];
   }
 
+  // ---------- alquileres ----------
+  const pcAlquiler = (n) => nf(2).format(n) + ' %';
+  const cambiarA = (abrir) => { D.close(); abrir(); };
+  const plazo = ({ desde, hasta }) => { // "sept a nov 26", o "dic 26 a feb 27" si cambia el año
+    if (hasta === desde) return mesCorto(desde);
+    return `${desde.slice(0, 4) === hasta.slice(0, 4) ? fechaMes(desde, { month: 'short' }) : mesCorto(desde)} a ${mesCorto(hasta)}`;
+  };
+  function seccionAlquileres() {
+    const actual = C.mesDe(C.hoy());
+    return [
+      S.alquileres.map((a) => {
+        const t = C.tramosAlquiler(S, a).find((x) => actual >= x.desde && actual <= x.hasta);
+        return h('button', { type: 'button', class: 'boton fila-alquiler', onclick: () => cambiarA(() => verAlquiler(a)) },
+          h('span', {}, a.nombre), h('span', { class: 'chico suave' }, t ? `Neto ${pesos(t.neto)}` : actual < a.inicio ? `Empieza en ${mesLargo(a.inicio)}` : 'Terminado'));
+      }),
+      h('button', { type: 'button', class: 'boton', onclick: () => cambiarA(() => editarAlquiler(null)) }, 'Agregar alquiler'),
+    ].flat();
+  }
+  function verAlquiler(a) {
+    const tramos = C.tramosAlquiler(S, a), actual = C.mesDe(C.hoy()), t = tramos.find((x) => actual >= x.desde && actual <= x.hasta), proximo = tramos.find((x) => x.desde > actual);
+    const volver = () => { const x = S.alquileres.find((y) => y.id === a.id); if (x) verAlquiler(x); };
+    dialogo(a.nombre, [
+      t && h('p', { class: 'resumen-dias' }, h('strong', {}, pesos2(t.neto)), `Neto de este mes: ${pesos2(t.bruto)}${a.comision ? ` menos ${pesos2(t.comision)} de comisión (${pcAlquiler(a.comision)})` : ''}.`),
+      h('p', { class: 'chico suave' }, `Contrato de ${a.meses} meses, de ${mesLargo(a.inicio)} a ${mesLargo(tramos[tramos.length - 1].hasta)}.${proximo && proximo.suba != null ? ` Próximo ajuste: ${mesLargo(proximo.desde)}.` : ''}`),
+      h('table', { class: 'detalle-gastos alquiler' },
+        h('thead', {}, h('tr', {}, ['Meses', 'Ajuste', 'Alquiler', 'Neto'].map((x) => h('th', { scope: 'col' }, x)))),
+        h('tbody', {}, tramos.map((x) => h('tr', { class: (x === t ? 'vigente' : '') + (x.estimado ? ' estimado' : '') },
+          h('th', { scope: 'row' }, x.suba == null ? h('span', { class: 'sin-ajuste' }, plazo(x)) : h('button', { type: 'button', onclick: () => cambiarA(() => { editarAjuste(a, x); alCerrar = volver; }) }, plazo(x))),
+          h('td', {}, x.suba == null ? '–' : pcAlquiler(x.suba)), h('td', {}, num(x.bruto)), h('td', {}, num(x.neto)))))),
+      h('div', { class: 'renglones' }, h('span', {}, 'Neto de todo el contrato'), h('strong', {}, pesos(tramos.reduce((s, x) => s + x.neto * x.meses, 0)))),
+      h('p', { class: 'chico suave' }, `En cursiva, lo estimado con tu IPC de ${nfEdit.format(S.config.ipc_mensual)} % hasta que se publique. Tocá un ajuste para ver su cuenta o cargar el monto real.`),
+      h('button', { type: 'button', class: 'boton', onclick: () => cambiarA(() => { editarAlquiler(a); alCerrar = volver; }) }, 'Editar contrato'),
+    ].filter(Boolean), {});
+  }
+  function editarAjuste(a, t) {
+    const real = inMonto(t.real), factor = (t.ipcs.reduce((f, x) => f * (1 + x.valor / 100), 1) - 1) * 100;
+    dialogo(`Ajuste de ${mesLargo(t.desde)}`, [
+      h('div', { class: 'renglones' }, t.ipcs.map((x) => [h('span', {}, `IPC de ${mesLargo(x.mes)}${x.estimado ? ', estimado' : ''}`), h('span', {}, pcAlquiler(x.valor))]),
+        h('strong', {}, 'Acumulado'), h('strong', {}, pcAlquiler(factor)), h('span', {}, 'Alquiler calculado'), h('span', {}, pesos2(t.calculado))),
+      campo('Monto real de la inmobiliaria, si es otro', real),
+      h('p', { class: 'chico suave' }, 'Es el alquiler antes de la comisión. Los ajustes siguientes parten de ese monto. Dejalo vacío para usar el calculado.'),
+    ], {
+      guardar: () => {
+        const n = leer(real, { min: 0.01 }), tabla = db.from('fin_alquiler_valores');
+        return guardar(() => ok(n == null ? tabla.delete().eq('alquiler_id', a.id).eq('mes', t.desde) : tabla.upsert({ alquiler_id: a.id, mes: t.desde, monto: n })), 'Guardado');
+      },
+    });
+  }
+  function editarAlquiler(a) {
+    const nombre = inTexto(a ? a.nombre : ''), inicio = h('input', { type: 'month', value: (a ? a.inicio : C.mesDe(C.hoy())).slice(0, 7), required: true });
+    const entero = (v, min, max) => h('input', { type: 'number', inputmode: 'numeric', min, max, step: '1', required: true, value: v });
+    const meses = entero(a ? a.meses : 24, 1, 120), cada = entero(a ? a.ajuste_cada : 3, 0, 24);
+    const monto = inMonto(a && a.monto), comision = inMonto(a ? a.comision : null);
+    const ingresos = S.items.filter((i) => i.tipo === 'ingreso').sort(porOrden), sugerido = ingresos.find((i) => /alquiler/i.test(i.nombre));
+    const destino = inOpciones([['', 'No sumarlo a Gastos'], ...ingresos.map((i) => [String(i.id), i.nombre])], String((a ? a.item_id : sugerido && sugerido.id) || ''));
+    // Los meses futuros que dejan de estar en el contrato salen de Gastos. Lo cobrado queda.
+    const limpiar = async (despues) => {
+      if (!a || a.item_id == null) return;
+      const S2 = { ...S, alquileres: S.alquileres.filter((x) => x.id !== a.id).concat(despues || []) }, actual = C.mesDe(C.hoy());
+      const sobran = S.montos.filter((m) => m.item_id === a.item_id && m.mes >= actual && !m.hecho && C.alquilerMes(S, a.item_id, m.mes) && !C.alquilerMes(S2, a.item_id, m.mes)).map((m) => m.mes);
+      if (sobran.length) await ok(db.from('fin_montos').delete().eq('item_id', a.item_id).in('mes', sobran));
+    };
+    dialogo(a ? 'Editar contrato' : 'Agregar alquiler', [
+      campo('Nombre', nombre),
+      h('div', { class: 'mitades' }, campo('Primer mes', inicio), campo('Duración, en meses', meses)),
+      h('div', { class: 'mitades' }, campo('Alquiler inicial', monto), campo('Comisión, %', comision)),
+      campo('Ajuste por IPC cada cuántos meses (0: sin ajuste)', cada),
+      campo('Sumar el neto en Gastos como', destino),
+      h('p', { class: 'chico suave' }, 'El neto reemplaza lo cargado en ese ingreso durante el contrato, desde el mes que viene.'),
+    ], {
+      guardar: () => {
+        if (!inicio.value) throw new Error('Falta el primer mes.');
+        const n = leer(monto, { min: 0.01 }), pc = leer(comision, { vacio: 0, min: 0 });
+        if (n == null) throw new Error('Falta el alquiler inicial.');
+        if (pc >= 100) throw new Error('La comisión va de 0 a 100 %.');
+        if (destino.value && S.sueldo.some((x) => x.item_id === Number(destino.value))) throw new Error('Ese ingreso ya lo usa tu sueldo. Elegí otro.');
+        const fila = { nombre: leerNombre(nombre), inicio: inicio.value + '-01', meses: Number(meses.value), monto: n, ajuste_cada: Number(cada.value), comision: pc, item_id: destino.value ? Number(destino.value) : null };
+        return guardar(async () => {
+          if (!a) { await ok(db.from('fin_alquileres').insert(fila)); return; }
+          await ok(db.from('fin_alquileres').update(fila).eq('id', a.id));
+          await limpiar({ ...a, ...fila });
+        }, 'Guardado');
+      },
+      borrar: a && { confirmar: 'Borrar también lo previsto en Gastos', hacer: () => guardar(async () => { await limpiar(null); await ok(db.from('fin_alquileres').delete().eq('id', a.id)); }, 'Borrado') },
+    });
+  }
+  // Al tocar el monto en Gastos: de qué contratos sale, y si ya se cobró.
+  function verAlquilerMes(item, m) {
+    const x = C.alquilerMes(S, item.id, m), fila = montoDe(item.id, m), llegado = m <= C.mesDe(C.hoy());
+    const hecho = inTilde(fila && fila.hecho), monto = fila ? fila.monto : x.neto;
+    dialogo(`${item.nombre}, ${mesLargo(m)}`, [
+      h('div', { class: 'renglones' }, x.partes.map(({ alquiler, tramo }) => [
+        h('span', {}, x.partes.length > 1 ? alquiler.nombre : 'Alquiler'), h('span', {}, pesos2(tramo.bruto)),
+        tramo.comision > 0 && [h('span', {}, `Comisión, ${pcAlquiler(alquiler.comision)}`), h('span', {}, '−' + pesos2(tramo.comision))]]),
+      h('strong', {}, 'Neto'), h('strong', {}, pesos2(monto))),
+      x.estimado && h('p', { class: 'chico suave' }, 'Estimado: falta publicar parte del IPC del ajuste.'),
+      !fila && h('p', { class: 'chico suave' }, 'No está sumado en este mes, porque ya había empezado cuando cargaste el contrato.'),
+      llegado && fila && tilde('Ya lo cobré', hecho),
+      x.partes.map(({ alquiler }) => h('button', { type: 'button', class: 'boton', onclick: () => cambiarA(() => verAlquiler(alquiler)) }, x.partes.length > 1 ? 'Ver ' + alquiler.nombre : 'Ver contrato')),
+    ].flat().filter(Boolean), llegado && fila ? { guardar: () => guardar(() => ok(db.from('fin_montos').update({ hecho: hecho.checked }).eq('item_id', item.id).eq('mes', m)), 'Guardado') } : {});
+  }
+
+  // ---------- ajustes: sueldo ----------
+  function seccionSueldo() {
+    const x = S.sueldo.length ? C.sueldoMes(S, C.mesDe(C.hoy())) : null;
+    return h('button', { type: 'button', class: 'boton fila-alquiler', onclick: () => cambiarA(() => (S.sueldo.length ? verSueldo() : editarSueldo())) },
+      h('span', {}, 'Evolución salarial'), h('span', { class: 'chico suave' }, x ? `Neto ${pesos(x.neto)}` : 'Falta tu bruto'));
+  }
+  const volverASueldo = () => { if (S.sueldo.length) verSueldo(); };
+  function verSueldo() {
+    const s = S.sueldo[0], actual = C.mesDe(C.hoy()), x = C.sueldoMes(S, actual), vs = C.sueldoVsIpc(S);
+    const abrir = (m) => cambiarA(() => { verSueldoMes(m); alCerrar = volverASueldo; });
+    const fila = (m, a, clase) => {
+      const f = s.bruto != null && C.sueldoMes(S, m);
+      return h('tr', { class: clase || null }, h('th', { scope: 'row' }, h('button', { type: 'button', onclick: () => abrir(m) }, mesCorto(m))),
+        h('td', {}, a ? pcAlquiler(a.porcentaje) : '–'), f && h('td', {}, num(f.bruto)), f && h('td', {}, f.neto == null ? '–' : num(f.neto)));
+    };
+    const tabla = (filas) => h('table', { class: 'detalle-gastos alquiler' },
+      h('thead', {}, h('tr', {}, ['Mes', 'Aumento', ...(s.bruto != null ? ['Bruto', 'Neto'] : [])].map((t) => h('th', { scope: 'col' }, t)))), h('tbody', {}, filas));
+    const proximos = Array.from({ length: MESES }, (_, i) => C.masMeses(actual, i)).map((m) => [m, C.aumentoSueldo(S, m)]).filter(([, a]) => a && a.estimado);
+    const reales = S.sueldoAumentos.filter((a) => a.porcentaje).sort((a, b) => (a.mes < b.mes ? 1 : -1));
+    dialogo('Evolución salarial', [
+      x ? h('p', { class: 'resumen-dias' }, h('strong', {}, pesos2(x.neto)), `Neto de ${mesLargo(actual)}, sobre un bruto de ${pesos2(x.bruto)}${x.total !== x.neto ? `. Con aguinaldo o bono, ${pesos2(x.total)}` : ''}.`)
+        : h('p', {}, 'Cargá tu sueldo bruto en "Configurar" para ver los descuentos y el neto.'),
+      vs && h('p', { class: 'chico suave' }, `De ${mesLargo(vs.desde)} a ${mesLargo(vs.hasta)}, tu sueldo subió ${pcAlquiler(vs.sueldo)} y los precios ${pcAlquiler(vs.ipc)}.`),
+      h('h3', {}, 'Próximos aumentos'), tabla(proximos.map(([m, a]) => fila(m, a, 'estimado'))),
+      h('p', { class: 'chico suave' }, `Estimados por IPC cada ${s.aumento_cada === 1 ? 'mes' : s.aumento_cada + ' meses'}; lo que falta publicar usa tu ${nfEdit.format(S.config.ipc_mensual)} %. Tocá un mes para ver sus descuentos o cargar el aumento real.`),
+      reales.length > 0 && h('details', {}, h('summary', {}, `Aumentos anteriores (${reales.length})`), tabla(reales.map((a) => fila(a.mes, a)))),
+      h('div', { class: 'fila-botones' },
+        h('button', { type: 'button', class: 'boton', onclick: () => abrir(actual) }, 'Ver ' + mesLargo(actual)),
+        h('button', { type: 'button', class: 'boton', onclick: () => cambiarA(() => { editarSueldo(); alCerrar = volverASueldo; }) }, 'Configurar')),
+    ].filter(Boolean), {});
+  }
+  // Los descuentos de un mes y su aumento. Desde Gastos, además, si ya se cobró.
+  function verSueldoMes(m, item) {
+    const s = S.sueldo[0], x = C.sueldoMes(S, m), a = C.aumentoSueldo(S, m), real = inMonto(a && a.real);
+    const recibo = S.sueldoMeses.find((r) => r.mes === m) || {}, ganancias = inMonto(recibo.ganancias);
+    const compensacion = inMonto(recibo.compensacion, { placeholder: x && x.compensacion ? editable(x.compensacion) : null }), bono = inMonto(recibo.bono, { placeholder: x && x.bono ? editable(x.bono) : null });
+    const guardado = item && montoDe(item.id, m), cobrable = guardado && m <= C.mesDe(C.hoy()), hecho = inTilde(guardado && guardado.hecho);
+    const renglon = (t, v) => [h('span', {}, t), h('span', {}, v)], menos = (n) => (n < 0 ? '+' + pesos2(-n) : (n ? '−' : '') + pesos2(n));
+    dialogo(`Sueldo de ${mesLargo(m)}`, [
+      x && h('div', { class: 'renglones' }, renglon('Bruto', pesos2(x.bruto)), x.plus && renglon('Plus por vacaciones' + (x.plus.dias ? `, ${x.plus.dias} días` : ''), pesos2(x.plus.monto)),
+        renglon(`Jubilación, ${pcAlquiler(s.jubilacion)}`, menos(x.aportes[0])), renglon(`Obra social, ${pcAlquiler(s.obra_social)}`, menos(x.aportes[1])), renglon(`Ley 19.032, ${pcAlquiler(s.ley)}`, menos(x.aportes[2])),
+        x.ganancias != null && [renglon('Ganancias' + (x.ganancias < 0 ? ', devolución' : '') + (x.gananciasReal ? '' : ', estimado'), menos(x.ganancias)), x.compensacion > 0 && renglon('Compensación de gastos', pesos2(x.compensacion)), h('strong', {}, 'Neto'), h('strong', {}, pesos2(x.neto))],
+        x.aguinaldo && renglon('Aguinaldo neto', pesos2(x.aguinaldo.neto)), x.bono > 0 && renglon('Bono, sin descuentos', pesos2(x.bono)),
+        (x.aguinaldo || x.bono > 0) && [h('strong', {}, 'Total del mes'), h('strong', {}, pesos2(x.total))]),
+      x && x.topeado && h('p', { class: 'chico suave' }, 'El bruto supera el tope de aportes, así que los tres primeros descuentos se calculan sobre ese tope.'),
+      a && a.ipcs.length > 0 && h('div', { class: 'renglones' }, a.ipcs.map((i) => renglon(`IPC de ${mesLargo(i.mes)}${i.estimado ? ', estimado' : ''}`, pcAlquiler(i.valor))),
+        h('strong', {}, 'Acumulado'), h('strong', {}, pcAlquiler(a.calculado))),
+      h('h3', {}, 'Según tu recibo'),
+      h('div', { class: 'mitades' }, campo('Aumento, %', real), campo('Ganancias', ganancias)),
+      h('div', { class: 'mitades' }, campo('Compensación', compensacion), campo('Bono', bono)),
+      h('p', { class: 'chico suave' }, 'Lo que dejes vacío se estima. La compensación sigue igual hasta que cargues otra.'),
+      cobrable && tilde('Ya lo cobré', hecho),
+    ].filter(Boolean), {
+      guardar: () => {
+        const n = leer(real, { min: -99 }), tabla = db.from('fin_sueldo_aumentos');
+        const nuevo = { mes: m, ganancias: leer(ganancias), compensacion: leer(compensacion, { min: 0 }), bono: leer(bono, { min: 0 }) };
+        const vacio = nuevo.ganancias == null && nuevo.compensacion == null && nuevo.bono == null;
+        if (n != null && n >= 1000) throw new Error('El aumento es un porcentaje.');
+        return guardar(async () => {
+          // Primero lo cobrado: así el monto de ese mes queda fijo antes de recalcular.
+          if (cobrable && hecho.checked !== guardado.hecho) await ok(db.from('fin_montos').update({ hecho: hecho.checked }).eq('item_id', item.id).eq('mes', m));
+          if (n !== (a ? a.real : null)) await ok(n == null ? tabla.delete().eq('mes', m) : tabla.upsert({ mes: m, porcentaje: n }));
+          if (!vacio) await ok(db.from('fin_sueldo_meses').upsert(nuevo));
+          else if (recibo.mes) await ok(db.from('fin_sueldo_meses').delete().eq('mes', m));
+        }, 'Guardado');
+      },
+    });
+  }
+  function editarSueldo() {
+    const s = S.sueldo[0] || { bruto: null, bruto_mes: null, aumento_mes: C.mesDe(C.hoy()), aumento_cada: 3, jubilacion: 11, obra_social: 3, ley: 3, conyuge: false, hijos: 0, otras: 0, aguinaldo: true, item_id: null, ingreso: null, vacaciones_mes: null, vacaciones_pc: null, bono_mes: null, bono_sueldos: 0, bono_neto: true };
+    const MESES_ANIO = [['', 'No'], ...Array.from({ length: 12 }, (_, i) => [String(i + 1), fechaMes(`2026-${String(i + 1).padStart(2, '0')}-01`, { month: 'long' })])];
+    const ingreso = h('input', { type: 'date', value: s.ingreso || '' }), vacacionesMes = inOpciones(MESES_ANIO, String(s.vacaciones_mes || '')), bonoMes = inOpciones(MESES_ANIO, String(s.bono_mes || '')), bonoSueldos = inMonto(s.bono_sueldos || null), plusPc = inMonto(s.vacaciones_pc), bonoBase = inOpciones([['neto', 'Neto'], ['bruto', 'Bruto']], s.bono_neto ? 'neto' : 'bruto');
+    const inMes = (v) => h('input', { type: 'month', value: v.slice(0, 7), required: true }), entero = (v, min, max) => h('input', { type: 'number', inputmode: 'numeric', min, max, step: '1', required: true, value: v });
+    const bruto = inMonto(s.bruto), brutoMes = inMes(s.bruto_mes || C.mesDe(C.hoy())), aumentoMes = inMes(s.aumento_mes), cada = entero(s.aumento_cada, 1, 24);
+    const pcs = [inMonto(s.jubilacion), inMonto(s.obra_social), inMonto(s.ley)], conyuge = inTilde(s.conyuge), hijos = h('input', { type: 'number', inputmode: 'decimal', min: 0, max: 20, step: '0.5', required: true, value: s.hijos }), otras = inMonto(s.otras || null), aguinaldo = inTilde(s.aguinaldo);
+    const ingresos = S.items.filter((i) => i.tipo === 'ingreso').sort(porOrden);
+    const destino = inOpciones([['', 'No sumarlo a Gastos'], ...ingresos.map((i) => [String(i.id), i.nombre])], String(s.item_id || ''));
+    dialogo('Configurar sueldo', [
+      campo('Sueldo bruto', bruto), campo('Mes en que cobraste ese bruto', brutoMes),
+      campo('Un mes con aumento', aumentoMes), campo('Aumento cada cuántos meses', cada),
+      h('h3', {}, 'Descuentos'),
+      h('div', { class: 'mitades' }, campo('Jubilación, %', pcs[0]), campo('Obra social, %', pcs[1])), campo('Ley 19.032 (PAMI), %', pcs[2]),
+      h('h3', {}, 'Ganancias'),
+      tilde('Deduzco cónyuge', conyuge),
+      h('div', { class: 'mitades' }, campo('Hijos a cargo', hijos), campo('Otras deducciones por mes', otras)),
+      h('p', { class: 'chico suave' }, 'Usá lo que declaraste en SiRADIG. Si a un hijo lo deducen entre dos, cuenta como 0,5.'),
+      h('h3', {}, 'Plus por vacaciones y bono'),
+      campo('Fecha de ingreso', ingreso), campo('Mes en que cobrás el plus', vacacionesMes),
+      campo('Plus, % del bruto (vacío: según tu antigüedad)', plusPc),
+      h('div', { class: 'mitades' }, campo('Mes del bono', bonoMes), campo('Bono, en sueldos', bonoSueldos)), campo('El bono se cuenta sobre el sueldo', bonoBase),
+      h('p', { class: 'chico suave' }, 'Por antigüedad, cada día de vacaciones suma la diferencia entre 1/25 y 1/30 del sueldo. El bono va sin descuentos.'),
+      h('h3', {}, 'En Gastos'),
+      tilde('Sumar el aguinaldo en junio y diciembre', aguinaldo),
+      campo('Sumar el neto como', destino),
+      h('p', { class: 'chico suave' }, 'El neto reemplaza lo cargado en ese ingreso desde el mes que viene.'),
+    ], {
+      guardar: () => {
+        const n = leer(bruto, { min: 0.01 }), [jubilacion, obra_social, ley] = pcs.map((p) => leer(p, { vacio: 0, min: 0 })), item_id = destino.value ? Number(destino.value) : null;
+        if (!aumentoMes.value || (n != null && !brutoMes.value)) throw new Error('Falta un mes.');
+        if ([jubilacion, obra_social, ley].some((p) => p > 50)) throw new Error('Cada descuento va de 0 a 50 %.');
+        const pcPlus = leer(plusPc, { min: 0 });
+        if (pcPlus > 100) throw new Error('El plus va de 0 a 100 %.');
+        if (vacacionesMes.value && !ingreso.value && pcPlus == null) throw new Error('Falta tu fecha de ingreso.');
+        const sueldosBono = leer(bonoSueldos, { vacio: 0, min: 0 });
+        if (sueldosBono >= 100) throw new Error('El bono va en cantidad de sueldos.');
+        if (item_id != null && n == null) throw new Error('Falta el sueldo bruto para sumarlo a Gastos.');
+        if (item_id != null && S.alquileres.some((a) => a.item_id === item_id)) throw new Error('Ese ingreso ya lo usa un alquiler. Elegí otro.');
+        return guardar(() => ok(db.from('fin_sueldo').upsert({
+          id: true, bruto: n, bruto_mes: n == null ? null : brutoMes.value + '-01', aumento_mes: aumentoMes.value + '-01', aumento_cada: Number(cada.value), jubilacion, obra_social, ley,
+          conyuge: conyuge.checked, hijos: Number(hijos.value), otras: leer(otras, { vacio: 0, min: 0 }), aguinaldo: aguinaldo.checked, item_id,
+          ingreso: ingreso.value || null, vacaciones_mes: Number(vacacionesMes.value) || null, vacaciones_pc: pcPlus, bono_mes: Number(bonoMes.value) || null, bono_sueldos: sueldosBono, bono_neto: bonoBase.value === 'neto',
+        })), 'Guardado');
+      },
+    });
+  }
+
   // ---------- ajustes: copia en Excel ----------
   // Una hoja por tabla, con todas sus columnas, para poder volver a cargar los datos. Las que
   // empiezan con "ver:" solo ayudan a leer.
@@ -1697,13 +1996,14 @@
       ['Tarjetas', ...TABLAS.tarjetas], ['Consumos', ...TABLAS.consumos], ['Consumos por mes', ...TABLAS.consumoMontos],
       ['Tarjetas pagadas', ...TABLAS.pagos], ['Resumen cierres', ...TABLAS.cierres], ['Resumen movimientos', ...TABLAS.ahorros],
       ['Resumen gastos', ...TABLAS.gastosMes],
-      ['Por dia', ...TABLAS.porDia], ['Valor de la hora', ...TABLAS.porDiaValores], ['Dias pagados', ...TABLAS.porDiaPagos], ['IPC', ...TABLAS.ipc], ['Feriados especiales', ...TABLAS.feriados], ['Configuracion', 'fin_config', 'id'],
+      ['Por dia', ...TABLAS.porDia], ['Valor de la hora', ...TABLAS.porDiaValores], ['Dias pagados', ...TABLAS.porDiaPagos], ['IPC', ...TABLAS.ipc], ['Feriados especiales', ...TABLAS.feriados],
+      ['Alquileres', ...TABLAS.alquileres], ['Alquileres montos reales', ...TABLAS.alquilerValores], ['Sueldo', ...TABLAS.sueldo], ['Sueldo aumentos', ...TABLAS.sueldoAumentos], ['Sueldo recibos', ...TABLAS.sueldoMeses], ['Configuracion', 'fin_config', 'id'],
       ['FIMA anterior', 'fin_fima', 'mes'], ['FIMA retiros', 'fin_fima_movs', 'id'],
     ];
     await cola;
     const datos = await Promise.all(HOJAS.map(([, tabla, orden]) => todo(tabla, orden)));
     const por = (tabla) => new Map(datos[HOJAS.findIndex((x) => x[1] === tabla)].map((f) => [f.id, f.nombre]));
-    const VER = { item_id: ['ver: item', por('fin_items')], tarjeta_id: ['ver: tarjeta', por('fin_tarjetas')], consumo_id: ['ver: consumo', por('fin_consumos')] };
+    const VER = { item_id: ['ver: item', por('fin_items')], tarjeta_id: ['ver: tarjeta', por('fin_tarjetas')], consumo_id: ['ver: consumo', por('fin_consumos')], alquiler_id: ['ver: alquiler', por('fin_alquileres')] };
     const hojas = HOJAS.map(([nombre], i) => {
       const columnas = Object.keys(datos[i][0] || {}), ver = columnas.filter((c) => VER[c]);
       return { nombre, filas: [
@@ -1775,7 +2075,7 @@
       }
       let activa;
       try { activa = await suscripcion(); } catch (e) { console.error(e); caja.replaceChildren(h('p', {}, 'No se pudo leer el estado de los avisos.')); return; }
-      caja.replaceChildren(h('p', { class: 'chico suave' }, 'A las 9 te avisa lo que vence hoy y mañana y sigue sin pagar, y el último día del mes te recuerda actualizar los saldos. No muestra montos. El día de vencimiento se carga al tocar el nombre de cada tarjeta o gasto.'),
+      caja.replaceChildren(h('p', { class: 'chico suave' }, 'A las 9 del día hábil anterior y del mismo día te avisa lo que vence y sigue sin pagar, y el último día del mes te recuerda actualizar los saldos. No muestra montos. El día de vencimiento se carga al tocar el nombre de cada tarjeta o gasto.'),
         activa ? h('div', { class: 'fila-botones' }, boton('Mandar uno de prueba', async () => {
           const { ok: llego } = await pedirAvisos({ prueba: activa.endpoint });
           avisar(llego ? 'Aviso de prueba enviado' : 'No se pudo mandar el aviso');
@@ -1817,6 +2117,8 @@
     dialogo('Ajustes', [
       campo('Diseño, en este dispositivo', diseno),
       campo('Modo claro u oscuro, en este dispositivo', tema),
+      h('h3', {}, 'Sueldo'), seccionSueldo(),
+      h('h3', {}, 'Alquileres'), seccionAlquileres(),
       h('h3', {}, 'Avisos en este dispositivo'), seccionAvisos(),
       h('h3', {}, 'Copia de tus datos'),
       h('p', { class: 'chico suave' }, 'Baja un Excel con todo lo que cargaste. Tiene tus montos: guardalo en un lugar privado.'),

@@ -77,6 +77,16 @@ de Chaparrón, solo en la suya.
 - **Color de cada mes en la planilla de Gastos**: rojo si los gastos superan los ingresos y amarillo
   si sobra menos del 10 % de los ingresos. Cuenta todo el mes, también lo pagado; sin ingresos
   cargados no se marca.
+- **Sueldo** (Ajustes): los aumentos reales se cargan por mes de cobro y los que faltan se estiman
+  con el IPC acumulado desde el anterior. Los aportes respetan el tope de ANSES. Ganancias se calcula
+  sobre lo acumulado del año, con las tablas de ARCA de julio a diciembre de 2026 (`GANANCIAS` y
+  `TOPES_APORTES` en `calc.js`) actualizadas por IPC en enero y julio. Suma el plus
+  por vacaciones según la antigüedad, el aguinaldo, y el bono y la compensación de gastos sin
+  descuentos. Es una estimación: lo que diga el recibo se carga en cada mes y manda. Si cambia la ley o la escala, hay que cargar los valores nuevos ahí.
+- **Alquileres** (Ajustes): cada contrato va en tramos; un ajuste acumula el IPC de tantos meses
+  como dura el tramo, hasta dos meses antes (septiembre usa mayo, junio y julio). El monto real de
+  la inmobiliaria, si se carga, reemplaza al calculado. El neto se escribe en el ingreso elegido
+  de Gastos, menos en lo ya cobrado.
 - **Ingresos en dólares**: `fin_montos.monto_usd` guarda los dólares y `monto` los pesos, con la
   cotización más cara del BNA (venta), a diferencia de los saldos, que usan la de compra. Se
   actualiza al entrar hasta que se marca como cobrado o termina el mes.
@@ -101,8 +111,11 @@ de Chaparrón, solo en la suya.
   La proyección repite el cambio promedio del total en los últimos 12 meses cerrados.
 - **Modo claro u oscuro**: sigue al dispositivo, salvo que se elija otro en Ajustes. Se guarda en
   cada dispositivo (`tema.js`).
-- **Avisos**: `../supabase/functions/fin-avisos`, todos los días a las 9 por pg_cron. Avisa lo que
-  vence hoy y mañana (`vence_dia` de cada tarjeta o gasto) si tiene monto ese mes y no está
+- **Calendario de pagos** (`calendarioPagos` en `calc.js`): los vencimientos ya corridos al día hábil y
+  los días de los gastos por día. Lo que tiene monto pero no día va en una lista aparte.
+- **Avisos**: `../supabase/functions/fin-avisos`, todos los días a las 9 por pg_cron. Avisa el
+  día hábil anterior y el mismo día lo que vence (`vence_dia` de cada tarjeta o gasto; si no es hábil,
+  el siguiente) si tiene monto ese mes y no está
   pagado, y el último día del mes recuerda actualizar los saldos. Nunca lleva montos, porque se ve con el celular bloqueado.
 - **Bajar Excel**: una hoja por tabla con todas las columnas, para poder volver a cargarlas. Las
   columnas "ver:" son solo para leer. El plan gratuito de Supabase no hace copias automáticas.

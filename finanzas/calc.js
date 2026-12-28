@@ -33,6 +33,18 @@
     return s > 0 && s < 6 && !feriados(Number(f.slice(0, 4))).has(f);
   }
 
+  // La misma cuenta que hacen los avisos (supabase/functions/fin-avisos/habiles.ts).
+  function habilDesde(S, f, paso) {
+    while (!esHabil(f) || S.feriados.some((x) => x.fecha === f)) f = masDias(f, paso);
+    return f;
+  }
+  // El día del mes, o el hábil siguiente. El 31 es el último en los meses más cortos.
+  function vencimiento(S, dia, mes) {
+    const f = mes.slice(0, 8) + String(dia).padStart(2, '0'), fin = finDeMes(mes);
+    return habilDesde(S, f < fin ? f : fin, 1);
+  }
+  const habilAnterior = (S, f) => habilDesde(S, masDias(f, -1), -1);
+
   const hoy = () => new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Argentina/Cordoba', year: 'numeric', month: '2-digit', day: '2-digit',
   }).format(new Date());
@@ -383,13 +395,212 @@
     }));
     return filas;
   }
+  // ---------- calendario de pagos ----------
+  // Los pagos con fecha de un mes: los vencimientos que caen ahí, aunque sean del mes anterior y
+  // hayan pasado por no ser hábiles, y los días trabajados. En sinFecha queda lo que tiene monto
+  // y no tiene día, y en despues lo que es del mes y vence en el siguiente.
+  function calendarioPagos(S, mes) {
+    const previo = masMeses(mes, -1), pagos = [], sinFecha = [], despues = [];
+    [previo, mes].forEach((m) => {
+      const poner = (x) => {
+        if (x.fecha && mesDe(x.fecha) === mes) pagos.push(x);
+        else if (m === mes) (x.fecha ? despues : sinFecha).push(x);
+      };
+      const fecha = (x) => (x.vence_dia ? vencimiento(S, x.vence_dia, m) : null);
+      [...S.tarjetas].sort((a, b) => a.orden - b.orden).forEach((t) => {
+        const r = tarjetaMes(S, t, m);
+        if (r.total > 0) poner({ tarjeta: t, mes: m, fecha: fecha(t), monto: r2(r.total), pagado: r.paga });
+      });
+      S.items.filter((i) => i.tipo === 'gasto').sort((a, b) => a.orden - b.orden).forEach((item) => {
+        const x = S.montos.find((y) => y.item_id === item.id && y.mes === m), p = porDiaDe(S, item.id), c = p && porDia(S, p, m);
+        if (c) {
+          c.dias.filter((d) => d.monto > 0).forEach((d) => poner({ item, mes: m, fecha: d.fecha, monto: d.monto, pagado: d.pagado != null }));
+          if (c.aguinaldo && c.aguinaldo.monto > 0) poner({ item, mes: m, fecha: null, detalle: 'Aguinaldo', monto: c.aguinaldo.monto, pagado: c.aguinaldo.pagado != null });
+        } else if (x && x.monto > 0) poner({ item, mes: m, fecha: item.de_a_poco ? null : fecha(item), monto: x.monto, pagado: !!x.hecho });
+      });
+    });
+    pagos.sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0));
+    return { pagos, sinFecha, despues };
+  }
+
+  // ---------- alquileres ----------
+  // Un contrato en tramos de monto fijo. Cada ajuste acumula el IPC de tantos meses como dura el
+  // tramo, hasta dos meses antes: el de septiembre usa mayo, junio y julio. Lo que no se publicó
+  // se estima con el IPC de las proyecciones. Un monto real cargado reemplaza al calculado.
+  function tramosAlquiler(S, a) {
+    const publicados = new Map(S.ipc.map((x) => [x.mes, x.valor])), cada = a.ajuste_cada || a.meses, tramos = [];
+    for (let k = 0; k < a.meses; k += cada) {
+      const desde = masMeses(a.inicio, k), hasta = masMeses(a.inicio, Math.min(k + cada, a.meses) - 1), previo = tramos[tramos.length - 1];
+      const t = { desde, hasta, meses: difMeses(desde, hasta) + 1, ipcs: [], calculado: a.monto, real: null, estimado: false };
+      if (previo) {
+        let factor = 1;
+        for (let i = cada + 1; i >= 2; i--) {
+          const mes = masMeses(desde, -i), valor = publicados.get(mes);
+          t.ipcs.push({ mes, valor: valor == null ? S.config.ipc_mensual : valor, estimado: valor == null });
+          factor *= 1 + t.ipcs[t.ipcs.length - 1].valor / 100;
+        }
+        t.calculado = r2(previo.bruto * factor);
+        const v = S.alquilerValores.find((x) => x.alquiler_id === a.id && x.mes === desde);
+        t.real = v ? v.monto : null;
+        t.estimado = t.real == null && (previo.estimado || t.ipcs.some((x) => x.estimado));
+      }
+      t.bruto = t.real == null ? t.calculado : t.real;
+      t.suba = previo ? (t.bruto / previo.bruto - 1) * 100 : null;
+      t.comision = r2(t.bruto * a.comision / 100);
+      t.neto = r2(t.bruto - t.comision);
+      tramos.push(t);
+    }
+    return tramos;
+  }
+  // Los contratos que forman un ingreso en un mes, y su neto. null si ninguno está vigente.
+  function alquilerMes(S, itemId, mes) {
+    const partes = S.alquileres.filter((a) => a.item_id === itemId)
+      .map((a) => ({ alquiler: a, tramo: tramosAlquiler(S, a).find((t) => mes >= t.desde && mes <= t.hasta) })).filter((x) => x.tramo);
+    return partes.length ? { partes, neto: r2(suma(partes.map((x) => x.tramo.neto))), estimado: partes.some((x) => x.tramo.estimado) } : null;
+  }
+  // Lo que hay que corregir en Gastos. Lo cobrado no cambia, y el mes en curso solo se actualiza
+  // si ya estaba en la planilla: si no, es que se cobró y está en los pesos de hoy.
+  function montosAlquiler(S, meses, actual) {
+    const filas = [];
+    new Set(S.alquileres.filter((a) => a.item_id != null).map((a) => a.item_id)).forEach((item_id) => meses.forEach((mes) => {
+      const x = alquilerMes(S, item_id, mes), m = S.montos.find((y) => y.item_id === item_id && y.mes === mes);
+      if (!x || (m ? m.hecho : mes <= actual)) return;
+      if (!m || m.monto !== x.neto || m.base_mes || m.monto_usd != null) filas.push({ item_id, mes, monto: x.neto, monto_usd: null, base_mes: null, hecho: false, gastado: 0 });
+    }));
+    return filas;
+  }
+
+  // ---------- sueldo ----------
+  // Ganancias, valores por mes de ARCA para julio a diciembre de 2026 (artículos 30 y 94). Las
+  // tablas acumuladas de cada mes son la suma de estos valores. Cambian en enero y julio con el IPC
+  // del semestre anterior, así que los semestres que siguen se calculan.
+  const GANANCIAS = {
+    desde: '2026-07-01', subaAnterior: 1.16845926463622,
+    soltero: 501639.28 + 2407868.55, conyuge: 472443.59, hijo: 238255.03,
+    escala: [[194746.14, 5], [194746.14, 9], [194746.14, 12], [292119.21, 15], [876357.63, 19], [876357.63, 23], [1314536.45, 27], [1971804.67, 31], [Infinity, 35]], // ancho de cada tramo y su %
+  };
+  // Sueldo máximo sobre el que se descuentan los aportes, por mes trabajado (ANSES, resoluciones
+  // 304 y 327/2026). Sube todos los meses con el IPC de dos meses antes. Al cobrar rige el del mes
+  // anterior: así cierran los aportes de un recibo real de diciembre de 2026.
+  const TOPES_APORTES = [{ mes: '2026-11-01', valor: 4861685.38 }, { mes: '2026-12-01', valor: 4967183.95 }];
+  const PRIMER_ANIO_GANANCIAS = 2026;
+
+  const ipcDe = (S) => { const m = new Map(S.ipc.map((x) => [x.mes, x.valor])); return (mes) => ({ valor: m.has(mes) ? m.get(mes) : S.config.ipc_mensual, estimado: !m.has(mes) }); };
+  const factorIpc = (ipc, desde, n) => { let f = 1; for (let i = 0; i < n; i++) f *= 1 + ipc(masMeses(desde, i)).valor / 100; return f; };
+
+  // El aumento que se cobra en un mes. El real, si está cargado. Si no, y toca según la
+  // periodicidad, el IPC de los meses anteriores: el de febrero acumula noviembre, diciembre y enero.
+  function aumentoSueldo(S, mes) {
+    const s = S.sueldo[0], real = S.sueldoAumentos.find((x) => x.mes === mes), ultimo = S.sueldoAumentos.reduce((u, x) => (x.mes > u ? x.mes : u), '');
+    const toca = mes > s.aumento_mes && difMeses(s.aumento_mes, mes) % s.aumento_cada === 0, ipc = ipcDe(S);
+    const ipcs = toca || real ? Array.from({ length: s.aumento_cada }, (_, i) => masMeses(mes, i - s.aumento_cada)).map((m) => ({ mes: m, ...ipc(m) })) : [];
+    const calculado = (ipcs.reduce((f, x) => f * (1 + x.valor / 100), 1) - 1) * 100;
+    if (real) return { porcentaje: real.porcentaje, real: real.porcentaje, calculado, ipcs, estimado: false };
+    return toca && mes > ultimo ? { porcentaje: calculado, real: null, calculado, ipcs, estimado: true } : null;
+  }
+  function brutoSueldo(S, mes) {
+    const s = S.sueldo[0], factor = (m) => { const a = aumentoSueldo(S, m); return a ? 1 + a.porcentaje / 100 : 1; };
+    let b = s.bruto;
+    for (let m = s.bruto_mes; m < mes;) { m = masMeses(m, 1); b *= factor(m); }
+    for (let m = s.bruto_mes; m > mes; m = masMeses(m, -1)) b /= factor(m);
+    return r2(b);
+  }
+  function semestreGanancias(ipc, mes) {
+    const inicio = mes.slice(0, 5) + (mes.slice(5, 7) < '07' ? '01-01' : '07-01');
+    if (inicio < GANANCIAS.desde) return 1 / GANANCIAS.subaAnterior;
+    return factorIpc(ipc, GANANCIAS.desde, difMeses(GANANCIAS.desde, inicio));
+  }
+  function topeAportes(ipc, mesCobro) {
+    const mes = masMeses(mesCobro, -1), primero = TOPES_APORTES[0], t = TOPES_APORTES.filter((x) => x.mes <= mes).pop();
+    return t ? t.valor * factorIpc(ipc, masMeses(t.mes, -1), difMeses(t.mes, mes)) : primero.valor / factorIpc(ipc, masMeses(mes, -1), difMeses(mes, primero.mes));
+  }
+  // Días de vacaciones por antigüedad al 31 de diciembre anterior al cobro (LCT, artículo 150).
+  function diasVacaciones(ingreso, anioCobro) {
+    const cierre = `${anioCobro - 1}-12-31`, supera = (n) => `${Number(ingreso.slice(0, 4)) + n}${ingreso.slice(4)}` < cierre;
+    if (ingreso > `${anioCobro - 1}-06-30`) return 0; // con menos de seis meses la cuenta es otra
+    return supera(20) ? 35 : supera(10) ? 28 : supera(5) ? 21 : 14;
+  }
+  function impuestoEscala(base, tramos) {
+    let resto = Math.max(0, base), t = 0;
+    for (const [ancho, pc] of tramos) { const x = Math.min(resto, ancho); t += x * pc / 100; resto -= x; }
+    return t;
+  }
+  // Los doce meses de un año, porque Ganancias se retiene sobre lo acumulado desde enero (RG 4003).
+  // Cada mes suma una doceava parte por el aguinaldo, en el sueldo y en las deducciones; al cobrarlo
+  // se reemplaza por el real. El plus por vacaciones se reparte en lo que queda del año.
+  // La compensación de gastos y el bono van sin descuentos.
+  function sueldosAnio(S, anio) {
+    const s = S.sueldo[0], ipc = ipcDe(S), pc = [s.jubilacion, s.obra_social, s.ley], filas = [];
+    const recibos = S.sueldoMeses.slice().sort((a, b) => (a.mes < b.mes ? -1 : 1));
+    let base = 0, retenido = 0, doceavas = 0, diferido = 0;
+    const anchos = GANANCIAS.escala.map(() => 0);
+    for (let i = 0; i < 12; i++) {
+      const mes = masMeses(`${anio}-01-01`, i), bruto = brutoSueldo(S, mes), tope = topeAportes(ipc, mes), recibo = recibos.find((x) => x.mes === mes) || {};
+      const toca = s.vacaciones_mes === i + 1, dias = toca && s.vacaciones_pc == null && s.ingreso ? diasVacaciones(s.ingreso, anio) : 0;
+      // Cada día de vacaciones se paga como 1/25 del sueldo y no como 1/30.
+      const plus = !toca ? 0 : r2(s.vacaciones_pc != null ? bruto * s.vacaciones_pc / 100 : dias * (bruto / 25 - bruto / 30));
+      const aportes = pc.map((x) => r2(Math.min(bruto + plus, tope) * x / 100)), k = semestreGanancias(ipc, mes);
+      const deducciones = (GANANCIAS.soltero + (s.conyuge ? GANANCIAS.conyuge : 0) + s.hijos * GANANCIAS.hijo) * k;
+      const aportesPlus = (Math.min(bruto + plus, tope) - Math.min(bruto, tope)) * suma(pc) / 100;
+      diferido += (plus - aportesPlus) / (12 - i);
+      const gravado = bruto - suma(aportes) + aportesPlus + diferido;
+      base += gravado * 13 / 12 - deducciones * 13 / 12 - s.otras;
+      doceavas += gravado / 12;
+      const medio = i % 6 === 5 ? Math.max(...filas.slice(-5).map((x) => x.bruto), bruto) / 2 : 0;
+      const sac = medio - Math.min(medio, tope / 2) * suma(pc) / 100;
+      if (medio) { base += sac - doceavas; doceavas = 0; }
+      GANANCIAS.escala.forEach(([a], j) => { anchos[j] += a * k; });
+      const f = { mes, bruto, aportes, topeado: bruto + plus > tope, plus: plus ? { dias, monto: plus } : null, ganancias: null, aguinaldo: null };
+      if (anio >= PRIMER_ANIO_GANANCIAS) {
+        const calculada = r2(Math.min(impuestoEscala(base, GANANCIAS.escala.map(([, p], j) => [anchos[j], p])) - retenido, bruto * 0.35));
+        f.gananciasReal = recibo.ganancias != null;
+        f.ganancias = f.gananciasReal ? recibo.ganancias : calculada;
+        retenido += f.ganancias;
+        f.compensacion = (recibos.filter((x) => x.mes <= mes && x.compensacion != null).pop() || {}).compensacion || 0;
+        f.neto = r2(bruto + plus - suma(aportes) - f.ganancias + f.compensacion);
+        if (s.aguinaldo && medio) f.aguinaldo = { bruto: r2(medio), neto: r2(sac) };
+        f.bono = recibo.bono != null ? recibo.bono : s.bono_mes === i + 1 ? r2((s.bono_neto ? f.neto : bruto) * s.bono_sueldos) : 0;
+        f.total = r2(f.neto + (f.aguinaldo ? f.aguinaldo.neto : 0) + f.bono);
+      }
+      filas.push(f);
+    }
+    return filas;
+  }
+  // El sueldo de un mes, o null si falta el bruto.
+  function sueldoMes(S, mes) {
+    if (!S.sueldo.length || S.sueldo[0].bruto == null) return null;
+    return sueldosAnio(S, Number(mes.slice(0, 4)))[Number(mes.slice(5, 7)) - 1];
+  }
+  const sueldoItem = (S, itemId, mes) => (S.sueldo.length && S.sueldo[0].item_id === itemId && mes >= `${PRIMER_ANIO_GANANCIAS}-01-01` ? sueldoMes(S, mes) : null);
+  // Igual que con los alquileres: lo cobrado no cambia y el mes en curso no se agrega.
+  function montosSueldo(S, meses, actual) {
+    const item_id = S.sueldo.length ? S.sueldo[0].item_id : null, filas = [], anios = new Map();
+    if (item_id == null || S.sueldo[0].bruto == null) return filas;
+    meses.forEach((mes) => {
+      const m = S.montos.find((y) => y.item_id === item_id && y.mes === mes), anio = Number(mes.slice(0, 4));
+      if (m ? m.hecho : mes <= actual) return;
+      if (!anios.has(anio)) anios.set(anio, sueldosAnio(S, anio));
+      const x = anios.get(anio)[Number(mes.slice(5, 7)) - 1];
+      if (!m || m.monto !== x.total || m.base_mes || m.monto_usd != null) filas.push({ item_id, mes, monto: x.total, monto_usd: null, base_mes: null, hecho: false, gastado: 0 });
+    });
+    return filas;
+  }
+  // Cuánto subieron el sueldo y los precios entre el primer aumento cargado y el último.
+  function sueldoVsIpc(S) {
+    const xs = S.sueldoAumentos.filter((x) => x.porcentaje).sort((a, b) => (a.mes < b.mes ? -1 : 1)), ipc = ipcDe(S);
+    if (xs.length < 2) return null;
+    const desde = xs[0].mes, hasta = xs[xs.length - 1].mes, n = difMeses(desde, hasta);
+    if (Array.from({ length: n }, (_, i) => ipc(masMeses(desde, i))).some((x) => x.estimado)) return null;
+    return { desde, hasta, sueldo: (xs.slice(1).reduce((f, x) => f * (1 + x.porcentaje / 100), 1) - 1) * 100, ipc: (factorIpc(ipc, desde, n) - 1) * 100 };
+  }
+
   // Lo publicado, revisado antes de guardarlo. El IPC sale del Indec; de los feriados solo
   // interesan los que no están en la ley, porque los trasladables llegan con su fecha original.
-  const leerIpc = (xs) => xs.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.fecha) && x.fecha >= '2026-01-01' && Number.isFinite(x.valor) && x.valor > -10 && x.valor < 60)
+  const leerIpc = (xs) => xs.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.fecha) && x.fecha >= '2021-01-01' && Number.isFinite(x.valor) && x.valor > -10 && x.valor < 60)
     .map((x) => ({ mes: mesDe(x.fecha), valor: r2(x.valor) }));
   const leerFeriados = (xs) => xs.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.fecha) && x.tipo !== 'trasladable' && !feriados(Number(x.fecha.slice(0, 4))).has(x.fecha))
     .map((x) => ({ fecha: x.fecha, nombre: String(x.nombre || '').slice(0, 80) }));
 
-  const api = { alertaMes, cotizIngreso, montosEnDolares, porDiaDe, valorHora, porDia, montosPorDia, leerIpc, leerFeriados, hoy, mesDe, masMeses, difMeses, finDeMes, dias, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, metaAhorro, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
+  const api = { calendarioPagos, masDias, habilDesde, vencimiento, habilAnterior, diasVacaciones, aumentoSueldo, brutoSueldo, sueldosAnio, sueldoMes, sueldoItem, montosSueldo, sueldoVsIpc, tramosAlquiler, alquilerMes, montosAlquiler, alertaMes, cotizIngreso, montosEnDolares, porDiaDe, valorHora, porDia, montosPorDia, leerIpc, leerFeriados, hoy, mesDe, masMeses, difMeses, finDeMes, dias, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, metaAhorro, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
   if (typeof module !== 'undefined') module.exports = api; else raiz.Calc = api;
 })(typeof window === 'undefined' ? globalThis : window);

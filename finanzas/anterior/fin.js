@@ -1464,7 +1464,7 @@
       }
       let activa;
       try { activa = await suscripcion(); } catch (e) { console.error(e); caja.replaceChildren(h('p', {}, 'No se pudo leer el estado de los avisos.')); return; }
-      caja.replaceChildren(h('p', { class: 'chico suave' }, 'A las 9 te avisa lo que vence hoy y mañana y sigue sin pagar, y el último día del mes te recuerda actualizar los saldos. No muestra montos. El día de vencimiento se carga al tocar el nombre de cada tarjeta o gasto.'),
+      caja.replaceChildren(h('p', { class: 'chico suave' }, 'A las 9 del día hábil anterior y del mismo día te avisa lo que vence y sigue sin pagar, y el último día del mes te recuerda actualizar los saldos. No muestra montos. El día de vencimiento se carga al tocar el nombre de cada tarjeta o gasto.'),
         activa ? h('div', { class: 'fila-botones' }, boton('Mandar uno de prueba', async () => {
           const { ok: llego } = await pedirAvisos({ prueba: activa.endpoint });
           avisar(llego ? 'Aviso de prueba enviado' : 'No se pudo mandar el aviso');
