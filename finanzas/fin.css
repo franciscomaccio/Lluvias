@@ -223,7 +223,9 @@ tr.suma th, tr.suma td { padding: 7px 10px; font-weight: 600; }
 .progreso .total { --c: var(--uno); }
 .serie.total { stroke-width: 2.6; }
 .serie.punteada { stroke-dasharray: 2 7; }
+.serie.estimada { stroke-dasharray: 1 11; }
 .clave.punteada { background: repeating-linear-gradient(90deg, var(--c) 0 3px, transparent 3px 6px); }
+.clave.estimada { background: repeating-linear-gradient(90deg, var(--c) 0 2px, transparent 2px 7px); }
 .comentario { text-align: left; }
 /* Tonos más separados entre sí, para distinguir las líneas */
 .leyenda .c-azul, .grafico .c-azul { --c: var(--g-azul); }
