@@ -139,6 +139,13 @@
   const valorCuenta = (S, c, hoyF, mes) =>
     (c.resta ? -1 : 1) * (c.monto + (c.suma_fima ? rendimientoEsperado(S, hoyF, mes) : 0));
 
+  // Lo de los meses que vienen que ya se cobró o se pagó: está en los pesos de hoy, pero no es de este mes.
+  function adelantos(S, actual) {
+    const items = new Map(S.items.map((i) => [i.id, i]));
+    return [...S.montos.filter((m) => m.hecho && m.mes > actual && m.monto && items.has(m.item_id)).map((m) => ({ mes: m.mes, monto: items.get(m.item_id).tipo === 'ingreso' ? m.monto : -m.monto })),
+      ...S.pagos.filter((p) => p.mes > actual).map((p) => ({ mes: p.mes, monto: -suma(S.tarjetas.filter((t) => t.id === p.tarjeta_id).map((t) => tarjetaMes(S, t, p.mes).total)) })).filter((x) => x.monto)];
+  }
+
   function totales(S, hoyF) {
     // De dólares o euros a pesos se cambia al valor de compra del banco; de pesos a dólares, al de
     // venta. Si todavía no hay valor de compra, se usa el de venta.
@@ -146,8 +153,8 @@
     const usdCompra = S.config.cotiz_usd_compra || usd, eurCompra = S.config.cotiz_eur_compra || eur;
     const de = (s) => S.cuentas.filter((c) => c.seccion === s);
     const pesos = suma(de('pesos').map((c) => valorCuenta(S, c, hoyF)));
-    // Para el cierre del mes, sin lo que va a rendir el siguiente.
-    const pesosCierre = suma(de('pesos').map((c) => valorCuenta(S, c, hoyF, mesDe(hoyF))));
+    // Para el cierre del mes, sin lo que va a rendir el siguiente ni lo ya cobrado para después.
+    const pesosCierre = suma(de('pesos').map((c) => valorCuenta(S, c, hoyF, mesDe(hoyF)))) - suma(adelantos(S, mesDe(hoyF)).map((x) => x.monto));
     const pesosTeorico = suma(de('pesos').filter((c) => c.en_teorico).map((c) => valorCuenta(S, c, hoyF)));
     const liquidoUsd = suma(de('usd_liquido').map((c) => c.monto));
     const euros = suma(de('usd_liquido').map((c) => c.monto_eur));
@@ -219,15 +226,12 @@
         + suma(S.montos.filter((m) => m.mes === mes && (items.get(m.item_id) || {}).tipo === 'gasto').map((m) => m.monto));
       return { tarjetas, gastos, ingresos, ingresosTotal, gastosTotal };
     };
-    const esIngreso = (m) => (items.get(m.item_id) || {}).tipo === 'ingreso';
-    const adelantos = [...S.montos.filter((m) => m.hecho && m.mes > actual && m.monto && items.has(m.item_id)).map((m) => ({ mes: m.mes, monto: esIngreso(m) ? m.monto : -m.monto })),
-      ...S.pagos.filter((p) => p.mes > actual).map((p) => ({ mes: p.mes, monto: -suma(S.tarjetas.filter((t) => t.id === p.tarjeta_id).map((t) => tarjetaMes(S, t, p.mes).total)) })).filter((x) => x.monto)];
-    const ultimo = meses.reduce((a, b) => (a > b ? a : b), actual);
+    const aparte = adelantos(S, actual), ultimo = meses.reduce((a, b) => (a > b ? a : b), actual);
     for (let m = actual; m <= ultimo; m = masMeses(m, 1)) {
       const f = calc(m);
       f.disponible = m === actual ? totales(S, hoyF).pesos : null;
       f.anterior = m === actual ? null : anterior;
-      f.adelanto = m === actual && adelantos.length ? { monto: suma(adelantos.map((x) => x.monto)), meses: [...new Set(adelantos.map((x) => x.mes))], pagos: adelantos.some((x) => x.monto < 0) } : null;
+      f.adelanto = m === actual && aparte.length ? { monto: suma(aparte.map((x) => x.monto)), meses: [...new Set(aparte.map((x) => x.mes))], pagos: aparte.some((x) => x.monto < 0) } : null;
       f.neto = (f.disponible || 0) - (f.adelanto ? f.adelanto.monto : 0) + f.ingresos - f.gastos;
       // En el mes en curso, todo lo del mes, para compararlo con los demás.
       f.diferencia = m !== actual ? f.neto : f.ingresosTotal ? f.ingresosTotal - f.gastosTotal : null;
@@ -693,6 +697,6 @@
   const leerFeriados = (xs) => xs.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.fecha) && x.tipo !== 'trasladable' && !feriados(Number(x.fecha.slice(0, 4))).has(x.fecha))
     .map((x) => ({ fecha: x.fecha, nombre: String(x.nombre || '').slice(0, 80) }));
 
-  const api = { mesRendimiento, pagosPendientes, proyeccionGastos, calendarioPagos, masDias, habilDesde, vencimiento, habilAnterior, diasVacaciones, aumentoSueldo, brutoSueldo, sueldosAnio, sueldoMes, cobroSueldo, sueldoItem, montosSueldo, sueldoVsIpc, tramosAlquiler, alquilerMes, montosAlquiler, alertaMes, cotizIngreso, montosEnDolares, porDiaDe, valorHora, porDia, montosPorDia, leerIpc, leerFeriados, hoy, mesDe, masMeses, difMeses, finDeMes, dias, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, metaAhorro, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
+  const api = { adelantos, mesRendimiento, pagosPendientes, proyeccionGastos, calendarioPagos, masDias, habilDesde, vencimiento, habilAnterior, diasVacaciones, aumentoSueldo, brutoSueldo, sueldosAnio, sueldoMes, cobroSueldo, sueldoItem, montosSueldo, sueldoVsIpc, tramosAlquiler, alquilerMes, montosAlquiler, alertaMes, cotizIngreso, montosEnDolares, porDiaDe, valorHora, porDia, montosPorDia, leerIpc, leerFeriados, hoy, mesDe, masMeses, difMeses, finDeMes, dias, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, metaAhorro, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
   if (typeof module !== 'undefined') module.exports = api; else raiz.Calc = api;
 })(typeof window === 'undefined' ? globalThis : window);

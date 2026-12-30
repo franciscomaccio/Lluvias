@@ -153,7 +153,7 @@
     registrarGastos();
     const t = C.totales(S, C.hoy()), m = C.mesDe(C.hoy());
     const previo = S.cierres.find((c) => c.mes === m);
-    const fila = { mes: m, pesos: C.r2(t.pesos), liquido_usd: C.r2(t.liquido), invertido_usd: C.r2(t.invertido),
+    const fila = { mes: m, pesos: C.r2(t.pesosCierre), liquido_usd: C.r2(t.liquido), invertido_usd: C.r2(t.invertido),
       cotizacion: S.config.cotiz_usd || (previo && previo.cotizacion) || null };
     if (previo && Object.keys(fila).every((k) => previo[k] === fila[k])) return;
     try {
