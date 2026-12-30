@@ -73,22 +73,60 @@
   // Todos los días rinden, pero el saldo solo cambia en algunos. En un día hábil incluye hasta ese
   // día. En uno no hábil, la cuenta que adelanta ya incluye hasta el próximo hábil; las demás
   // siguen en el último hábil y suman el tramo entero en el próximo.
-  function acreditadoHasta(hoyF, adelanta) {
-    let f = hoyF;
-    while (!esHabil(f)) f = masDias(f, adelanta ? 1 : -1);
+  function acreditadoHasta(S, hoyF, adelanta) {
+    return habilBanco(S, hoyF, adelanta ? 1 : -1);
+  }
+  // El 31 de diciembre los bancos y los fondos suelen no operar, aunque no sea feriado.
+  function habilBanco(S, f, paso) {
+    while ((f = habilDesde(S, f, paso)).slice(5) === '12-31') f = masDias(f, paso);
     return f;
   }
-  const diasPorRendir = (hoyF, adelanta) => Math.max(0, dias(acreditadoHasta(hoyF, adelanta), finDeMes(mesDe(hoyF))));
-
-  // Lo que falta que rinda cada cuenta en el mes, con interés simple de TNA / 365.
-  function rendimientos(S, hoyF) {
-    return S.cuentas.filter((c) => c.seccion === 'pesos' && c.tna != null)
-      .map((c) => {
-        const n = diasPorRendir(hoyF, c.adelanta);
-        return { cuenta: c, dias: n, monto: r2(Math.max(0, c.monto) * c.tna / 36500 * n) };
-      });
+  // Hasta qué mes se cuenta el rendimiento: desde el último día hábil, cuando se cobra el sueldo,
+  // ya es el siguiente.
+  function mesRendimiento(S, hoyF) {
+    const mes = mesDe(hoyF);
+    return hoyF >= habilBanco(S, finDeMes(mes), -1) ? masMeses(mes, 1) : mes;
   }
-  const rendimientoEsperado = (S, hoyF) => r2(suma(rendimientos(S, hoyF).map((x) => x.monto)));
+  const diasPorRendir = (S, hoyF, adelanta, mes = mesRendimiento(S, hoyF)) => Math.max(0, dias(acreditadoHasta(S, hoyF, adelanta), finDeMes(mes)));
+
+  // Los gastos anotados y sin pagar desde hoy hasta el fin de un mes, con la fecha en que saldrían.
+  // Los que no tienen vencimiento se reparten en partes iguales entre los días que quedan de su mes.
+  function pagosPendientes(S, hoyF, hasta) {
+    const actual = mesDe(hoyF), pagos = [];
+    for (let mes = actual; mes <= hasta; mes = masMeses(mes, 1)) {
+      const c = calendarioPagos(S, mes);
+      c.pagos.filter((x) => !x.pagado && x.mes >= actual).forEach((x) => pagos.push({ fecha: x.fecha, monto: x.monto }));
+      c.sinFecha.filter((x) => !x.pagado).forEach((x) => {
+        const m = x.item && !x.detalle && S.montos.find((y) => y.item_id === x.item.id && y.mes === mes);
+        const monto = m ? queda(x.item, m, actual) : x.monto, desde = mes > hoyF ? mes : hoyF, n = dias(desde, finDeMes(mes)) + 1;
+        for (let i = 0; i < n; i++) pagos.push({ fecha: masDias(desde, i), monto: monto / n });
+      });
+    }
+    return pagos.sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0));
+  }
+
+  // Lo que falta que rinda cada cuenta hasta el fin de ese mes, con interés simple de TNA / 365.
+  // Cada gasto pendiente deja de rendir desde que se paga, y sale de la cuenta con más saldo; si no
+  // alcanza, sigue por la próxima.
+  function rendimientos(S, hoyF, mes = mesRendimiento(S, hoyF)) {
+    const fin = finDeMes(mes);
+    const filas = S.cuentas.filter((c) => c.seccion === 'pesos' && c.tna != null).map((c) => {
+      const n = diasPorRendir(S, hoyF, c.adelanta, mes), saldo = Math.max(0, c.monto);
+      return { cuenta: c, dias: n, bruto: r2(saldo * c.tna / 36500 * n), resta: 0, saldo };
+    });
+    const orden = [...filas].sort((a, b) => b.saldo - a.saldo);
+    pagosPendientes(S, hoyF, mes).forEach((p) => {
+      let falta = p.monto;
+      orden.forEach((f) => {
+        const sale = Math.min(falta, f.saldo);
+        f.saldo -= sale;
+        falta -= sale;
+        f.resta += sale * f.cuenta.tna / 36500 * Math.min(f.dias, Math.max(0, dias(p.fecha, fin)));
+      });
+    });
+    return filas.map((f) => ({ cuenta: f.cuenta, dias: f.dias, bruto: f.bruto, monto: r2(f.bruto - f.resta) }));
+  }
+  const rendimientoEsperado = (S, hoyF, mes) => r2(suma(rendimientos(S, hoyF, mes).map((x) => x.monto)));
   // TNA de un fondo por el cambio de su cuotaparte entre los dos últimos datos publicados.
   // Devuelve null si faltan datos, son viejos o el resultado no es creíble.
   function tasaFondo(ultimos, previos, fondo, hoyF) {
@@ -98,8 +136,8 @@
     return tna > 0 && tna < 200 ? { tna: r2(tna), fecha: u.fecha } : null;
   }
 
-  const valorCuenta = (S, c, hoyF) =>
-    (c.resta ? -1 : 1) * (c.monto + (c.suma_fima ? rendimientoEsperado(S, hoyF) : 0));
+  const valorCuenta = (S, c, hoyF, mes) =>
+    (c.resta ? -1 : 1) * (c.monto + (c.suma_fima ? rendimientoEsperado(S, hoyF, mes) : 0));
 
   function totales(S, hoyF) {
     // De dólares o euros a pesos se cambia al valor de compra del banco; de pesos a dólares, al de
@@ -108,6 +146,8 @@
     const usdCompra = S.config.cotiz_usd_compra || usd, eurCompra = S.config.cotiz_eur_compra || eur;
     const de = (s) => S.cuentas.filter((c) => c.seccion === s);
     const pesos = suma(de('pesos').map((c) => valorCuenta(S, c, hoyF)));
+    // Para el cierre del mes, sin lo que va a rendir el siguiente.
+    const pesosCierre = suma(de('pesos').map((c) => valorCuenta(S, c, hoyF, mesDe(hoyF))));
     const pesosTeorico = suma(de('pesos').filter((c) => c.en_teorico).map((c) => valorCuenta(S, c, hoyF)));
     const liquidoUsd = suma(de('usd_liquido').map((c) => c.monto));
     const euros = suma(de('usd_liquido').map((c) => c.monto_eur));
@@ -119,7 +159,7 @@
     const totalPesos = liquidoPesos + invertido * usdCompra;
     const poder = enUsd(pesosTeorico);
     return {
-      pesos, pesosTeorico, liquidoUsd, euros, liquido, liquidoPesos, invertido, total, poder,
+      pesos, pesosCierre, pesosTeorico, liquidoUsd, euros, liquido, liquidoPesos, invertido, total, poder,
       totalPesos, teorico: total + poder,
       teoricoPesos: totalPesos + pesosTeorico,
       pctInvertido: total ? invertido / total : 0,
@@ -223,7 +263,7 @@
       const invertido = (enCurso ? t.invertido : c.invertido_usd) ?? null;
       const total = !estimado && invertido != null ? liquido + invertido : null;
       const gastos = gastosDe(S, mes, actual);
-      const pesos = (enCurso ? t.pesos : c.pesos) ?? null;
+      const pesos = (enCurso ? t.pesosCierre : c.pesos) ?? null;
       const pesosUsd = pesos != null && cotizacion ? pesos / cotizacion : null; // los dólares que se podrían comprar
       const dif = (a, b) => (a != null && b != null ? a - b : null);
       const cambioInvertido = previa ? dif(invertido, previa.invertido) : null;
@@ -645,6 +685,6 @@
   const leerFeriados = (xs) => xs.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.fecha) && x.tipo !== 'trasladable' && !feriados(Number(x.fecha.slice(0, 4))).has(x.fecha))
     .map((x) => ({ fecha: x.fecha, nombre: String(x.nombre || '').slice(0, 80) }));
 
-  const api = { proyeccionGastos, calendarioPagos, masDias, habilDesde, vencimiento, habilAnterior, diasVacaciones, aumentoSueldo, brutoSueldo, sueldosAnio, sueldoMes, cobroSueldo, sueldoItem, montosSueldo, sueldoVsIpc, tramosAlquiler, alquilerMes, montosAlquiler, alertaMes, cotizIngreso, montosEnDolares, porDiaDe, valorHora, porDia, montosPorDia, leerIpc, leerFeriados, hoy, mesDe, masMeses, difMeses, finDeMes, dias, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, metaAhorro, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
+  const api = { mesRendimiento, pagosPendientes, proyeccionGastos, calendarioPagos, masDias, habilDesde, vencimiento, habilAnterior, diasVacaciones, aumentoSueldo, brutoSueldo, sueldosAnio, sueldoMes, cobroSueldo, sueldoItem, montosSueldo, sueldoVsIpc, tramosAlquiler, alquilerMes, montosAlquiler, alertaMes, cotizIngreso, montosEnDolares, porDiaDe, valorHora, porDia, montosPorDia, leerIpc, leerFeriados, hoy, mesDe, masMeses, difMeses, finDeMes, dias, feriados, leerNumero, proyectar, diasPorRendir, rendimientos, rendimientoEsperado, tasaFondo, valorCuenta, totales, tarjetaMes, flujo, resumen, metaAhorro, DESDE_GASTOS, gastosMes, gastosDe, leerPegado, queda, cambiosPlanilla, proyeccion, extender, r2 };
   if (typeof module !== 'undefined') module.exports = api; else raiz.Calc = api;
 })(typeof window === 'undefined' ? globalThis : window);

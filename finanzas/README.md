@@ -98,9 +98,12 @@ de Chaparrón, solo en la suya.
   "...en 1 pago", que está siempre y al final. Siguen guardados
   y se vuelven a traer desde "Agregar consumo".
 - **Rendimiento esperado**: por cada cuenta que rinde, saldo × TNA / 365 × lo que falta del
-  mes. Cuenta días corridos desde lo último acreditado. En un día no
+  mes. Desde el último día hábil del mes cuenta hasta fin del siguiente, porque ese día se cobra el
+  sueldo; ese agregado no entra en los pesos del cierre (`pesosCierre`). Descuenta
+  lo que dejan de rendir los gastos y tarjetas sin pagar desde su vencimiento (`pagosPendientes`); los
+  que no tienen día se reparten en el mes, y salen de la cuenta con más saldo. No suma ingresos por cobrar. Cuenta días corridos desde lo último acreditado. En un día no
   hábil, una cuenta con `adelanta` (FIMA) ya tiene sumado hasta el próximo hábil; las demás siguen
-  en el último hábil. No conoce los días puente, que se fijan por decreto. La TNA sale del valor de cuotaparte de
+  en el último hábil. El 31 de diciembre se toma como no hábil, porque los bancos y fondos suelen no operar. La TNA sale del valor de cuotaparte de
   Fima Premium A, Mercado Fondo A y Delta Pesos X (Cámara de Fondos, por argentinadatos.com),
   o se escribe a mano; si no responde queda la última. `fin_fima` y `fin_fima_movs` ya no se usan.
 - **Cotizaciones**: billetes del Banco Nación. De dólares o euros a pesos se usa compra; de
