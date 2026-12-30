@@ -1023,6 +1023,8 @@
     const manuales = proximos.filter((x) => { const r = montoDe(item.id, x); return r && !r.base_mes; });
     const filaPisar = tilde(`Reemplazar también ${manuales.length === 1 ? 'el mes cargado' : 'los ' + manuales.length + ' meses cargados'} a mano`, pisar);
     const filaProyecta = tilde(`Proyectar por inflación (IPC) los próximos ${MESES} meses`, proyecta);
+    // Corregir lo que se cobró no cambia lo que ya estaba proyectado para los meses siguientes.
+    const conserva = () => item.tipo === 'ingreso' && hecho.checked && hijos.length > 0 && proyecta.checked && !pisar.checked && !esUsd();
     const refrescar = () => {
       filaProyecta.hidden = esUsd();
       filaPisar.hidden = esUsd() || !proyecta.checked || !manuales.length;
@@ -1032,11 +1034,11 @@
           : `${n ? `Son ${pesos(n * cotiz)}, a` : 'Se pasa a pesos a'} ${pesos2(cotiz)} por dólar (BNA venta). Se actualiza con la cotización hasta que lo marques como cobrado.`;
         return;
       }
-      nota.textContent = proyecta.checked && n
+      nota.textContent = conserva() ? 'Los meses ya proyectados no cambian.' : proyecta.checked && n
         ? `${nfEdit.format(S.config.ipc_mensual)} % por mes: llega a ${pesos(C.proyectar(n, S.config.ipc_mensual, MESES))} en ${mesLargo(proximos[MESES - 1])}.`
         : actual && actual.base_mes ? `Proyectado desde ${mesLargo(actual.base_mes)}. Si lo cambiás, queda fijo.` : '';
     };
-    [monto, proyecta, moneda].filter(Boolean).forEach((x) => x.addEventListener('input', refrescar));
+    [monto, proyecta, pisar, hecho, moneda].filter(Boolean).forEach((x) => x.addEventListener('input', refrescar));
     refrescar();
     // Lo que queda sigue a lo que se escribe en los otros dos campos.
     const recalcular = () => {
@@ -1073,7 +1075,8 @@
         // Un proyectado que solo se marca como pagado sigue siendo proyectado.
         const base = igual && !proyecta.checked && dolares == null ? actual.base_mes : null;
         const filas = [{ item_id: item.id, mes: m, monto: n, monto_usd: dolares, base_mes: base, hecho: hecho.checked, gastado }];
-        if (proyecta.checked) {
+        const proyectar = proyecta.checked && !conserva();
+        if (proyectar) {
           const destinos = new Set(proximos.filter((x) => pisar.checked || !manuales.includes(x)));
           hijos.forEach((x) => destinos.add(x.mes));
           destinos.forEach((x) => filas.push({
@@ -1084,7 +1087,7 @@
         return guardar(async () => {
           await ok(db.from('fin_montos').upsert(completos(filas)));
           if (!proyecta.checked && hijos.length) await borrarProyeccion();
-        }, proyecta.checked ? 'Guardado y proyectado' : 'Guardado');
+        }, proyectar ? 'Guardado y proyectado' : 'Guardado');
       },
       borrar: actual && {
         texto: 'Vaciar',
@@ -1894,19 +1897,37 @@
     });
   }
   // Al tocar el monto en Gastos: de qué contratos sale, y si ya se cobró.
+  // Lo que entró de verdad en un ingreso calculado: arranca en lo previsto y, una vez cobrado, no se
+  // recalcula. Al desmarcarlo vuelve a lo previsto.
+  function cobroReal(item, m, fila, previsto) {
+    const hecho = inTilde(fila.hecho), monto = inMonto(fila.monto), caja = campo('Cuánto cobré', monto);
+    const ver = () => { caja.hidden = !hecho.checked; };
+    hecho.addEventListener('change', ver);
+    ver();
+    return {
+      campos: [tilde('Ya lo cobré', hecho), caja, h('p', { class: 'chico suave' }, `Previsto: ${pesos2(previsto)}. Si cobraste otro monto, cambia solo este mes.`)],
+      leer: () => {
+        const n = hecho.checked ? leer(monto, { min: 0.01 }) : previsto;
+        if (n == null) throw new Error('Falta cuánto cobraste.');
+        return { hecho: hecho.checked, monto: n };
+      },
+      anotar: async (x) => {
+        if (x.hecho !== fila.hecho || (x.hecho && x.monto !== fila.monto)) await ok(db.from('fin_montos').update(x).eq('item_id', item.id).eq('mes', m));
+      },
+    };
+  }
   function verAlquilerMes(item, m) {
-    const x = C.alquilerMes(S, item.id, m), fila = montoDe(item.id, m), llegado = marcable(item, m);
-    const hecho = inTilde(fila && fila.hecho), monto = fila ? fila.monto : x.neto;
+    const x = C.alquilerMes(S, item.id, m), fila = montoDe(item.id, m), cobro = fila && marcable(item, m) && cobroReal(item, m, fila, x.neto);
     dialogo(`${item.nombre}, ${mesLargo(m)}`, [
       h('div', { class: 'renglones' }, x.partes.map(({ alquiler, tramo }) => [
         h('span', {}, x.partes.length > 1 ? alquiler.nombre : 'Alquiler'), h('span', {}, pesos2(tramo.bruto)),
         tramo.comision > 0 && [h('span', {}, `Comisión, ${pcAlquiler(alquiler.comision)}`), h('span', {}, '−' + pesos2(tramo.comision))]]),
-      h('strong', {}, 'Neto'), h('strong', {}, pesos2(monto))),
+      h('strong', {}, 'Neto'), h('strong', {}, pesos2(x.neto))),
       x.estimado && h('p', { class: 'chico suave' }, 'Estimado: falta publicar parte del IPC del ajuste.'),
       !fila && h('p', { class: 'chico suave' }, 'No está sumado en este mes, porque ya había empezado cuando cargaste el contrato.'),
-      llegado && fila && tilde('Ya lo cobré', hecho),
+      cobro && cobro.campos,
       x.partes.map(({ alquiler }) => h('button', { type: 'button', class: 'boton', onclick: () => cambiarA(() => verAlquiler(alquiler)) }, x.partes.length > 1 ? 'Ver ' + alquiler.nombre : 'Ver contrato')),
-    ].flat().filter(Boolean), llegado && fila ? { guardar: () => guardar(() => ok(db.from('fin_montos').update({ hecho: hecho.checked }).eq('item_id', item.id).eq('mes', m)), 'Guardado') } : {});
+    ].flat().filter(Boolean), cobro ? { guardar: () => { const n = cobro.leer(); return guardar(() => cobro.anotar(n), 'Guardado'); } } : {});
   }
 
   // ---------- ajustes: sueldo ----------
@@ -1946,7 +1967,7 @@
     const recibo = S.sueldoMeses.find((r) => r.mes === m) || {}, ganancias = inMonto(recibo.ganancias);
     const compensacion = inMonto(recibo.compensacion, { placeholder: x && x.compensacion ? editable(x.compensacion) : null }), bono = inMonto(recibo.bono, { placeholder: x && x.bono ? editable(x.bono) : null });
     const mesGastos = C.masMeses(m, 1), entra = C.cobroSueldo(S, mesGastos);
-    const guardado = item && montoDe(item.id, mesGastos), cobrable = guardado && m <= C.mesDe(C.hoy()), hecho = inTilde(guardado && guardado.hecho);
+    const guardado = item && montoDe(item.id, mesGastos), cobro = guardado && entra && marcable(item, mesGastos) && cobroReal(item, mesGastos, guardado, entra.total);
     const renglon = (t, v) => [h('span', {}, t), h('span', {}, v)], menos = (n) => (n < 0 ? '+' + pesos2(-n) : (n ? '−' : '') + pesos2(n));
     dialogo(`Sueldo de ${mesLargo(m)}`, [
       x && h('div', { class: 'renglones' }, renglon('Bruto', pesos2(x.bruto)), x.plus && renglon('Plus por vacaciones' + (x.plus.dias ? `, ${x.plus.dias} días` : ''), pesos2(x.plus.monto)),
@@ -1961,20 +1982,21 @@
       x && x.topeado && h('p', { class: 'chico suave' }, 'El bruto supera el tope de aportes, así que los tres primeros descuentos se calculan sobre ese tope.'),
       a && a.ipcs.length > 0 && h('div', { class: 'renglones' }, a.ipcs.map((i) => renglon(`IPC de ${mesLargo(i.mes)}${i.estimado ? ', estimado' : ''}`, pcAlquiler(i.valor))),
         h('strong', {}, 'Acumulado'), h('strong', {}, pcAlquiler(a.calculado))),
+      cobro && cobro.campos,
       h('h3', {}, 'Según tu recibo'),
       h('div', { class: 'mitades' }, campo('Aumento, %', real), campo('Ganancias', ganancias)),
       h('div', { class: 'mitades' }, campo('Compensación', compensacion), campo('Bono', bono)),
       h('p', { class: 'chico suave' }, 'Lo que dejes vacío se estima. La compensación sigue igual hasta que cargues otra.'),
-      cobrable && tilde('Ya lo cobré', hecho),
-    ].filter(Boolean), {
+    ].flat().filter(Boolean), {
       guardar: () => {
         const n = leer(real, { min: -99 }), tabla = db.from('fin_sueldo_aumentos');
         const nuevo = { mes: m, ganancias: leer(ganancias), compensacion: leer(compensacion, { min: 0 }), bono: leer(bono, { min: 0 }) };
         const vacio = nuevo.ganancias == null && nuevo.compensacion == null && nuevo.bono == null;
         if (n != null && n >= 1000) throw new Error('El aumento es un porcentaje.');
+        const cobrado = cobro && cobro.leer();
         return guardar(async () => {
           // Primero lo cobrado: así el monto de ese mes queda fijo antes de recalcular.
-          if (cobrable && hecho.checked !== guardado.hecho) await ok(db.from('fin_montos').update({ hecho: hecho.checked }).eq('item_id', item.id).eq('mes', mesGastos));
+          if (cobro) await cobro.anotar(cobrado);
           if (n !== (a ? a.real : null)) await ok(n == null ? tabla.delete().eq('mes', m) : tabla.upsert({ mes: m, porcentaje: n }));
           if (!vacio) await ok(db.from('fin_sueldo_meses').upsert(nuevo));
           else if (recibo.mes) await ok(db.from('fin_sueldo_meses').delete().eq('mes', m));
