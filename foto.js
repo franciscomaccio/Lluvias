@@ -13,6 +13,9 @@
   if (!card || !shareBtn || !window.htmlToImage) return;
 
   const W = 1080, H = 1920;
+  // El arreglo del mp4 (más abajo) lo usa también el video del Recap, que no lleva foto de fondo.
+  window.ClimaMp4 = { arreglar: (buf) => fixMp4(buf) };
+  if (card.classList.contains('recap')) return;
   const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/>' +
     '<circle cx="9" cy="10" r="1.7"/><path d="M4 17l4.5-4.5 3.5 3.5 2.5-2.5 5.5 5"/></svg>';
 
