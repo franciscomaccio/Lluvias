@@ -75,6 +75,9 @@ de Chaparrón, solo en la suya.
   las proyecciones. IPC y feriados puente se leen de argentinadatos.com al entrar. El resultado se
   escribe en `fin_montos` desde el mes en curso, así que un cambio hecho ahí a mano (también desde
   el diseño anterior) se pisa. Lo pagado de cada día queda fijo en `fin_por_dia_pagos`.
+- **Monto real de un ingreso**: al marcar el sueldo o el alquiler como cobrado se puede escribir cuánto
+  entró. Queda fijo solo en ese mes; al desmarcarlo vuelve a lo previsto. En el extra se cambia el monto,
+  y lo ya proyectado sigue igual.
 - **Ingresos cobrados antes**: los del mes que viene se pueden marcar como cobrados. Siguen contando en
   la diferencia de su mes y, como ya están en los pesos de hoy, se apartan del saldo del mes en curso
   ("Ya cobrado de enero") para no contarlos dos veces. En el mes en curso, la diferencia cuenta todo lo
