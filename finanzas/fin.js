@@ -1804,7 +1804,7 @@
         acciones: h('button', { type: 'button', class: 'boton principal', onclick: () => editarAhorro(null, hoy.mes) }, icono('mas'), 'Registrar movimiento') }),
       !oculto && partes([['Líquido', hoy.liquido], ['Invertido', hoy.invertido], hoy.pesosUsd > 0 && ['Pesos en dólares', hoy.pesosUsd]].filter(Boolean)),
       !oculto && hoy.conPesos != null && h('p', { class: 'con-pesos' }, 'Con tus pesos sumarías ', h('strong', {}, usd(hoy.conPesos)),
-        h('small', {}, `${pesos(hoy.pesos)} al dólar de venta, ${pesos(hoy.cotizacion)}`)),
+        h('small', {}, `${pesos(hoy.pesos)} al dólar de venta, ${pesos(hoy.cotizacion)}${C.adelantos(S, hoy.mes).length ? '. Sin lo ya cobrado para después' : ''}`)),
       h('div', { class: 'progreso' },
         ms.length > 1 && graficoLineas({
           titulo: 'Progreso, en dólares', ms, series, formato: usd, oculto, etiqueta: 'Ahorro en dólares por mes y su proyección.', ...(lado && { alLado: 340, alto: 440 }),

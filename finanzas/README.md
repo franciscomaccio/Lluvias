@@ -119,6 +119,8 @@ de Chaparrón, solo en la suya.
   pesos a dólares, venta. Se consultan al entrar y al volver a la
   app después de 5 minutos, igual que las tasas, el IPC y los feriados, con la
   función `../supabase/functions/fin-cotizacion`; si falla, quedan las últimas guardadas.
+- **Pesos al cierre** (Resumen): los pesos de hoy, sin lo ya cobrado para un mes que viene, que se cuenta
+  en ese mes. Es lo que se guarda en `fin_cierres`, también desde el diseño anterior.
 - **Resumen**: el mes en curso toma los saldos del día y los guarda en `fin_cierres` cada vez
   que se entra o se cambia algo; al empezar otro mes, lo último guardado queda como cierre.
   Resultado de las inversiones = cambio de lo invertido − pesos invertidos / cotización.

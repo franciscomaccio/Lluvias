@@ -89,6 +89,13 @@
   const valorCuenta = (S, c, hoyF) =>
     (c.resta ? -1 : 1) * (c.monto + (c.suma_fima ? rendimientoEsperado(S, hoyF) : 0));
 
+  // Lo de los meses que vienen que ya se cobró o se pagó: está en los pesos de hoy, pero no es de este mes.
+  function adelantos(S, actual) {
+    const items = new Map(S.items.map((i) => [i.id, i]));
+    return [...S.montos.filter((m) => m.hecho && m.mes > actual && m.monto && items.has(m.item_id)).map((m) => ({ mes: m.mes, monto: items.get(m.item_id).tipo === 'ingreso' ? m.monto : -m.monto })),
+      ...S.pagos.filter((p) => p.mes > actual).map((p) => ({ mes: p.mes, monto: -suma(S.tarjetas.filter((t) => t.id === p.tarjeta_id).map((t) => tarjetaMes(S, t, p.mes).total)) })).filter((x) => x.monto)];
+  }
+
   function totales(S, hoyF) {
     // De dólares o euros a pesos se cambia al valor de compra del banco; de pesos a dólares, al de
     // venta. Si todavía no hay valor de compra, se usa el de venta.
@@ -96,6 +103,7 @@
     const usdCompra = S.config.cotiz_usd_compra || usd, eurCompra = S.config.cotiz_eur_compra || eur;
     const de = (s) => S.cuentas.filter((c) => c.seccion === s);
     const pesos = suma(de('pesos').map((c) => valorCuenta(S, c, hoyF)));
+    const pesosCierre = pesos - suma(adelantos(S, mesDe(hoyF)).map((x) => x.monto)); // el cierre que se guarda
     const pesosTeorico = suma(de('pesos').filter((c) => c.en_teorico).map((c) => valorCuenta(S, c, hoyF)));
     const liquidoUsd = suma(de('usd_liquido').map((c) => c.monto));
     const euros = suma(de('usd_liquido').map((c) => c.monto_eur));
@@ -107,7 +115,7 @@
     const totalPesos = liquidoPesos + invertido * usdCompra;
     const poder = enUsd(pesosTeorico);
     return {
-      pesos, pesosTeorico, liquidoUsd, euros, liquido, liquidoPesos, invertido, total, poder,
+      pesos, pesosCierre, pesosTeorico, liquidoUsd, euros, liquido, liquidoPesos, invertido, total, poder,
       totalPesos, teorico: total + poder,
       teoricoPesos: totalPesos + pesosTeorico,
       pctInvertido: total ? invertido / total : 0,
@@ -206,7 +214,7 @@
       filas.push({
         mes, enCurso, compra, uso, inversion, inversionUsd, cotizacion, liquido, estimado, invertido, total,
         gastado: gastos && suma(gastos.map((g) => g.gastado)),
-        pesos: (enCurso ? t.pesos : c.pesos) ?? null, comentario: c.comentario || '',
+        pesos: (enCurso ? t.pesosCierre : c.pesos) ?? null, comentario: c.comentario || '',
         cambioLiquido: estimado ? compra - uso : previa && !previa.estimado ? dif(liquido, previa.liquido) : null,
         cambioInvertido, cambioTotal: previa ? dif(total, previa.total) : null,
         resultado: dif(cambioInvertido, inversionUsd), // lo que ganó o perdió lo invertido
