@@ -75,6 +75,10 @@ de Chaparrón, solo en la suya.
   las proyecciones. IPC y feriados puente se leen de argentinadatos.com al entrar. El resultado se
   escribe en `fin_montos` desde el mes en curso, así que un cambio hecho ahí a mano (también desde
   el diseño anterior) se pisa. Lo pagado de cada día queda fijo en `fin_por_dia_pagos`.
+- **Ingresos cobrados antes**: los del mes que viene se pueden marcar como cobrados. Siguen contando en
+  la diferencia de su mes y, como ya están en los pesos de hoy, se apartan del saldo del mes en curso
+  ("Ya cobrado de enero") para no contarlos dos veces. En el mes en curso, la diferencia cuenta todo lo
+  del mes, también lo ya cobrado o pagado.
 - **Color de cada mes en la planilla de Gastos**: rojo si los gastos superan los ingresos y amarillo
   si sobra menos del 10 % de los ingresos. Cuenta todo el mes, también lo pagado; sin ingresos
   cargados no se marca.

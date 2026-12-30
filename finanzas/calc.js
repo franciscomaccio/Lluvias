@@ -199,15 +199,16 @@
   }
 
   // En el mes actual el disponible son los pesos de la primera pantalla, así que lo ya
-  // pagado o cobrado no se cuenta. En los meses pasados se muestra todo, sin saldo.
+  // pagado o cobrado no se cuenta. Los demás meses cuentan todo; si algo de un mes que viene ya se
+  // cobró, como el sueldo, está en los pesos de hoy y se aparta de este mes (`adelanto`) para no
+  // contarlo dos veces. Los meses pasados no tienen saldo.
   function flujo(S, meses, hoyF) {
     const actual = mesDe(hoyF), out = {};
     let anterior = 0;
     const items = new Map(S.items.map((i) => [i.id, i]));
     const deTipo = (ms, tipo) => suma(ms.filter((m) => (items.get(m.item_id) || {}).tipo === tipo).map((m) => queda(items.get(m.item_id), m, actual)));
     const calc = (mes) => {
-      // Lo ya cobrado o pagado está en los pesos de hoy; también el sueldo del mes que viene, que llega antes.
-      const cuenta = (hecho) => mes < actual || !hecho;
+      const cuenta = (hecho) => mes !== actual || !hecho;
       const ms = S.montos.filter((m) => m.mes === mes && cuenta(m.hecho));
       const tarjetas = suma(S.tarjetas.map((t) => tarjetaMes(S, t, mes)).filter((t) => cuenta(t.paga)).map((t) => t.total));
       const gastos = tarjetas + deTipo(ms, 'gasto');
@@ -218,19 +219,26 @@
         + suma(S.montos.filter((m) => m.mes === mes && (items.get(m.item_id) || {}).tipo === 'gasto').map((m) => m.monto));
       return { tarjetas, gastos, ingresos, ingresosTotal, gastosTotal };
     };
+    const esIngreso = (m) => (items.get(m.item_id) || {}).tipo === 'ingreso';
+    const adelantos = [...S.montos.filter((m) => m.hecho && m.mes > actual && m.monto && items.has(m.item_id)).map((m) => ({ mes: m.mes, monto: esIngreso(m) ? m.monto : -m.monto })),
+      ...S.pagos.filter((p) => p.mes > actual).map((p) => ({ mes: p.mes, monto: -suma(S.tarjetas.filter((t) => t.id === p.tarjeta_id).map((t) => tarjetaMes(S, t, p.mes).total)) })).filter((x) => x.monto)];
     const ultimo = meses.reduce((a, b) => (a > b ? a : b), actual);
     for (let m = actual; m <= ultimo; m = masMeses(m, 1)) {
       const f = calc(m);
       f.disponible = m === actual ? totales(S, hoyF).pesos : null;
       f.anterior = m === actual ? null : anterior;
-      f.neto = (f.disponible || 0) + f.ingresos - f.gastos;
+      f.adelanto = m === actual && adelantos.length ? { monto: suma(adelantos.map((x) => x.monto)), meses: [...new Set(adelantos.map((x) => x.mes))], pagos: adelantos.some((x) => x.monto < 0) } : null;
+      f.neto = (f.disponible || 0) - (f.adelanto ? f.adelanto.monto : 0) + f.ingresos - f.gastos;
+      // En el mes en curso, todo lo del mes, para compararlo con los demás.
+      f.diferencia = m !== actual ? f.neto : f.ingresosTotal ? f.ingresosTotal - f.gastosTotal : null;
       f.saldo = anterior + f.neto;
       anterior = f.saldo;
       out[m] = f;
     }
     meses.filter((m) => m < actual).forEach((m) => {
       const f = calc(m);
-      out[m] = { ...f, disponible: null, anterior: null, neto: f.ingresos - f.gastos, saldo: null };
+      const neto = f.ingresos - f.gastos;
+      out[m] = { ...f, disponible: null, anterior: null, adelanto: null, neto, diferencia: neto, saldo: null };
     });
     return out;
   }

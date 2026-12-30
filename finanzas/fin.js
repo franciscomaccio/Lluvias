@@ -760,7 +760,7 @@
     const r = rango();
     if (!r || p[0] < r.f1 || p[0] > r.f2 || p[1] < r.c1 || p[1] > r.c2) seleccionar(...p); else marcarSeleccion(true);
     const bases = basesElegidas(), actual = C.mesDe(C.hoy());
-    const pagables = bases.filter((b) => b.mes <= actual), pagados = pagables.length > 0 && pagables.every((b) => b.hecho);
+    const pagables = bases.filter((b) => marcable(S.items.find((i) => i.id === b.item_id), b.mes)), pagados = pagables.length > 0 && pagables.every((b) => b.hecho);
     const opcion = (texto, hacer, activa = true) => h('button', { type: 'button', role: 'menuitem', disabled: !activa, onclick: () => { cerrarMenu(); hacer(); } }, texto);
     const foco = celda(rango().foco.f, rango().foco.c), item = planilla.items[rango().foco.f];
     const menu = h('div', { class: 'menu', role: 'menu', 'aria-label': 'Opciones de la celda' },
@@ -863,6 +863,10 @@
   const montoDe = (id, m) => S.montos.find((x) => x.item_id === id && x.mes === m);
   // Lo que se ve y se suma: en los gastos que se pagan de a poco, lo que queda de este mes.
   const cuenta = (item, x) => C.queda(item, x, C.mesDe(C.hoy()));
+  // Los gastos se marcan hasta el mes en curso; los ingresos, también los del mes que viene, que a
+  // veces se cobran antes.
+  const marcable = (item, m) => m <= C.masMeses(C.mesDe(C.hoy()), item.tipo === 'ingreso' ? 1 : 0);
+  const AL_COBRAR = 'Marcado como cobrado. Actualizá el saldo de la cuenta donde entró.';
   const vaDeAPoco = (item, m) => item.de_a_poco && m === C.mesDe(C.hoy());
   const claseMonto = (m) => (!m ? 'vacio' : m.hecho ? 'hecho' : m.base_mes || (C.porDiaDe(S, m.item_id) && m.mes > C.mesDe(C.hoy())) || (C.alquilerMes(S, m.item_id, m.mes) || {}).estimado || (m.mes > C.mesDe(C.hoy()) && C.sueldoItem(S, m.item_id, m.mes)) ? 'proyectado' : '');
 
@@ -1050,7 +1054,7 @@
       moneda ? h('div', { class: 'mitades' }, campo('Monto', monto), campo('Moneda', moneda)) : campo(parcial ? 'Monto de todo el mes' : 'Monto', monto),
       filaProyecta,
       filaPisar, nota,
-      m <= C.mesDe(C.hoy()) && tilde(item.tipo === 'ingreso' ? 'Ya lo cobré' : 'Ya lo pagué', hecho),
+      marcable(item, m) && tilde(item.tipo === 'ingreso' ? 'Ya lo cobré' : 'Ya lo pagué', hecho),
     ], {
       guardar: () => {
         const escrito = leer(monto), dolares = esUsd() ? escrito : null;
@@ -1230,6 +1234,8 @@
       h('button', { type: 'button', class: 'boton', 'aria-label': 'Agregar ítem', onclick: () => editarItem(null) }, icono('mas'), 'Ítem')];
     const irATarjeta = (t) => { solapa = 'tarjetas'; tarjetaVista = t.id; pintar(); window.scrollTo(0, 0); };
     const saldo = (n) => h('span', { class: n < 0 ? 'negativo' : '' }, num(n));
+    // Lo de los meses que vienen que ya entró o salió de los pesos de hoy.
+    const nombreAdelanto = (a) => `${a.pagos ? 'Ya cobrado o pagado' : 'Ya cobrado'} de ${a.meses.length > 1 ? 'otros meses' : fechaMes(a.meses[0], { month: 'long' })}`;
     const enDolares = (n) => n && S.config.cotiz_usd ? h('span', { class: 'chico suave' }, 'u$s ' + num(n / S.config.cotiz_usd)) : null;
 
     if (modo === 'mes') {
@@ -1240,14 +1246,14 @@
         ? { titulo: 'Gastado en el mes', valor: sumar('gastado'), detalle: `de ${pesos(sumar('previsto'))} previstos`, avance: sumar('gastado') / (sumar('previsto') || 1) }
         : { titulo: mes === actual ? 'Falta pagar' : mes > actual ? 'Gastos previstos' : 'Total de gastos', valor: f.gastos };
       const vence = (x) => venceEn(x, mes);
-      // El círculo marca como pagado o cobrado, hasta el mes en curso. En los meses que vienen es solo el color.
-      const marca = (x, hecho, accion, hacer) => (!llegado || !hacer ? h('span', { class: 'lugar' }, punto(x.color))
+      // El círculo marca como pagado o cobrado. En los meses que todavía no se pueden marcar es solo el color.
+      const marca = (x, hecho, accion, hacer) => (!hacer || !(x.tipo ? marcable(x, mes) : llegado) ? h('span', { class: 'lugar' }, punto(x.color))
         : h('button', { type: 'button', class: `marcar c-${x.color}${hecho ? ' si' : ''}`, 'aria-pressed': String(!!hecho), 'aria-label': `${x.nombre}: ${accion}`, onclick: hacer }, h('span', {}, hecho && icono('ok'))));
       const fila = (i) => {
         const x = montoDe(i.id, mes), poco = x && vaDeAPoco(i, mes), pasado = poco && (x.gastado || 0) - x.monto;
         const accion = i.tipo === 'ingreso' ? 'cobrado' : 'pagado';
         const listo = x && x.monto && poco && C.porDiaDe(S, i.id) && x.gastado >= x.monto;
-        const marcar = x && C.porDiaDe(S, i.id) ? () => editarMonto(i, mes) : x && x.monto ? () => { if (anotar([{ ...x, hecho: !x.hecho }], [])) avisar(x.hecho ? 'Desmarcado' : `Marcado como ${accion}`); } : null;
+        const marcar = x && C.porDiaDe(S, i.id) ? () => editarMonto(i, mes) : x && x.monto ? () => { if (anotar([{ ...x, hecho: !x.hecho }], [])) avisar(x.hecho ? 'Desmarcado' : i.tipo === 'ingreso' ? AL_COBRAR : `Marcado como ${accion}`); } : null;
         const nota = poco && !x.hecho ? (pasado > 0 ? `Te pasaste por ${num(pasado)}` : `Quedan ${num(cuenta(i, x))}`) : x && x.monto_usd != null ? usd(x.monto_usd) : vence(i);
         return h('div', { class: 'fila' }, marca(i, x && (x.hecho || listo), accion, marcar),
           h('button', { type: 'button', class: 'nombre', onclick: () => editarItem(i) }, i.nombre, nota && h('small', {}, nota)),
@@ -1277,6 +1283,7 @@
               f.anterior != null && [h('span', {}, 'Saldo del mes anterior'), h('span', {}, pesos(f.anterior))],
               mes === actual && [h('span', {}, 'Falta cobrar'), h('span', {}, pesos(f.ingresos))],
               h('span', {}, mes === actual ? 'Falta pagar' : 'Gastos'), h('span', {}, pesos(-f.gastos)),
+              f.adelanto && [h('span', {}, nombreAdelanto(f.adelanto)), h('span', {}, pesos(-f.adelanto.monto))],
               f.disponible == null && [h('span', {}, 'Diferencia del mes'), h('span', { class: f.neto < 0 ? 'negativo' : '' }, pesos(f.neto))]))),
         f.saldo != null && h('section', { class: 'saldo-fijo' }, h('span', {}, mes === actual ? 'Te queda a fin de mes' : 'Saldo a fin de mes'), h('strong', { class: 'num' + (f.saldo < 0 ? ' negativo' : '') }, pesos(f.saldo)))];
     }
@@ -1303,8 +1310,9 @@
         ingresos.map(filaMontos),
         h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Total de ingresos'), ms.map((m) => h('td', {}, num(F[m].ingresosTotal), h('br'), enDolares(F[m].ingresosTotal)))),
         suma('Disponible hoy', (f) => f.disponible),
+        F[actual] && F[actual].adelanto && suma(nombreAdelanto(F[actual].adelanto), (f) => (f.adelanto ? -f.adelanto.monto : null)),
         suma('Saldo anterior', (f) => f.anterior),
-        suma('Diferencia del mes', (f) => (f.disponible != null ? null : f.neto))),
+        suma('Diferencia del mes', (f) => f.diferencia)),
       h('tfoot', {}, h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Saldo'), ms.map((m) => h('td', {}, F[m].saldo == null ? '' : saldo(F[m].saldo)))))))];
     const tabla = armado[2].querySelector('table');
     alertas.forEach((a, c) => {
@@ -1887,7 +1895,7 @@
   }
   // Al tocar el monto en Gastos: de qué contratos sale, y si ya se cobró.
   function verAlquilerMes(item, m) {
-    const x = C.alquilerMes(S, item.id, m), fila = montoDe(item.id, m), llegado = m <= C.mesDe(C.hoy());
+    const x = C.alquilerMes(S, item.id, m), fila = montoDe(item.id, m), llegado = marcable(item, m);
     const hecho = inTilde(fila && fila.hecho), monto = fila ? fila.monto : x.neto;
     dialogo(`${item.nombre}, ${mesLargo(m)}`, [
       h('div', { class: 'renglones' }, x.partes.map(({ alquiler, tramo }) => [
