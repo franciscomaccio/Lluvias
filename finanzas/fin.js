@@ -222,7 +222,7 @@
     registrarGastos();
     const t = C.totales(S, C.hoy()), m = C.mesDe(C.hoy());
     const previo = S.cierres.find((c) => c.mes === m);
-    const fila = { mes: m, pesos: C.r2(t.pesos), liquido_usd: C.r2(t.liquido), invertido_usd: C.r2(t.invertido),
+    const fila = { mes: m, pesos: C.r2(t.pesosCierre), liquido_usd: C.r2(t.liquido), invertido_usd: C.r2(t.invertido),
       cotizacion: S.config.cotiz_usd || (previo && previo.cotizacion) || null };
     if (previo && Object.keys(fila).every((k) => previo[k] === fila[k])) return;
     try {
@@ -434,18 +434,22 @@
     } catch (e) { console.error(e); tasas = false; }
     pintar();
   }
+  const mesRinde = () => fechaMes(C.mesRendimiento(S, C.hoy()), { month: 'long' });
   function verRendimientos(suma) {
-    const filas = C.rendimientos(S, C.hoy());
+    const filas = C.rendimientos(S, C.hoy()), resta = filas.reduce((a, f) => a + f.bruto - f.monto, 0);
+    const gastos = C.pagosPendientes(S, C.hoy(), C.mesRendimiento(S, C.hoy())).reduce((a, x) => a + x.monto, 0);
     const abrir = (c) => { D.close(); editarCuenta(c, 'pesos'); alCerrar = () => verRendimientos(suma); };
     const origen = (c) => (!c.fondo ? 'a mano' : tasas && tasas.has(c.fondo) ? 'dato del ' + dia(tasas.get(c.fondo)).slice(0, 5) : 'última guardada');
     dialogo('Rendimiento esperado', [
-      h('p', {}, h('strong', {}, pesos2(C.rendimientoEsperado(S, C.hoy()))), h('span', { class: 'suave' }, ' que falta acreditar del mes')),
+      h('p', {}, h('strong', {}, pesos2(C.rendimientoEsperado(S, C.hoy()))), h('span', { class: 'suave' }, ` que falta acreditar hasta fin de ${mesRinde()}`)),
       h('table', { class: 'detalle-gastos rendimientos' },
         h('thead', {}, h('tr', {}, ['Cuenta', 'TNA', 'Días', 'Rinde'].map((t) => h('th', { scope: 'col' }, t)))),
         h('tbody', {}, filas.map((f) => h('tr', {},
           h('th', { scope: 'row' }, h('button', { type: 'button', onclick: () => abrir(f.cuenta) }, h('span', {}, f.cuenta.nombre, h('br'), h('span', { class: 'chico suave' }, origen(f.cuenta))))),
-          h('td', {}, pctTna(f.cuenta.tna)), h('td', {}, String(f.dias)), h('td', {}, pesos2(f.monto)))))),
-      h('p', { class: 'chico suave' }, 'Son los días que todavía no están en tu saldo, con fines de semana y feriados. La tasa sale del último valor publicado de cada fondo. Tocá una cuenta para cambiarla o escribirla vos.'),
+          h('td', {}, pctTna(f.cuenta.tna)), h('td', {}, String(f.dias)), h('td', {}, pesos2(f.bruto))))),
+        resta > 0 && h('tfoot', {}, h('tr', {}, h('th', { scope: 'row', colspan: 3 }, 'Gastos por pagar'), h('td', {}, '−' + pesos2(resta))))),
+      gastos > 0 && h('p', { class: 'chico suave' }, `Hay ${pesos(gastos)} en gastos y tarjetas sin pagar, que dejan de rendir desde su vencimiento. Los que no tienen día se reparten en partes iguales en el mes. Salen de la cuenta con más saldo.`),
+      h('p', { class: 'chico suave' }, 'Son los días que todavía no están en tu saldo, con fines de semana y feriados. Desde el último día hábil del mes se cuenta también el mes siguiente. La tasa sale del último valor publicado de cada fondo. Tocá una cuenta para cambiarla o escribirla vos.'),
       h('button', { type: 'button', class: 'boton liso', onclick: () => abrir(suma) }, 'Editar esta fila'),
     ], {});
   }
@@ -456,7 +460,7 @@
     const nota = (c) => (c.resta ? 'Se resta del total' : c.tna != null ? `Rinde ${nf(1).format(c.tna)} % anual` : null);
     const fila = (c) => {
       const f = c.suma_fima ? C.rendimientoEsperado(S, C.hoy()) : 0;
-      const bajo = c.suma_fima ? `Hasta fin de mes${c.monto ? `: ${pesos(f)}, más ${pesos(c.monto)} de otros` : ''}` : enPesos && nota(c);
+      const bajo = c.suma_fima ? `Hasta fin de ${mesRinde()}${c.monto ? `: ${pesos(f)}, más ${pesos(c.monto)} de otros` : ''}` : enPesos && nota(c);
       return h('div', { class: 'cuenta' + (conEuros ? ' dos' : '') },
         h('button', { type: 'button', class: 'nombre', onclick: () => editarCuenta(c, seccion) }, c.nombre, bajo && h('small', {}, bajo)),
         // El rendimiento se calcula solo, y al tocarlo se ve de qué cuentas sale.
