@@ -130,7 +130,8 @@
 .r-row { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; padding: 24px 4px; border-bottom: 1px solid rgba(255,255,255,.18); }
 .r-row span { font: 400 38px var(--font-body); color: rgba(255,255,255,.75); }
 .r-row b { font: 600 46px var(--font-display); color: #fff; white-space: nowrap; }
-.r-again { margin-top: 40px; align-self: center; font: 500 32px var(--font-body); color: #fff; background: rgba(255,255,255,.14);
+.r-acciones { margin-top: 40px; display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; }
+.r-again { align-self: center; font: 500 32px var(--font-body); color: #fff; background: rgba(255,255,255,.14);
   border-radius: 999px; padding: 18px 40px; cursor: pointer; }
 
 /* Pausa (mantener apretado) y captura: todo quieto y en su lugar final. */
@@ -149,3 +150,19 @@
 /* Esperando el primer toque para poder sonar (regla de los navegadores). */
 .card.recap > .r-sonido.espera { animation: late-son 1.2s ease-in-out infinite; background: rgba(255,255,255,.28); }
 @keyframes late-son { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,255,255,.35); } 50% { transform: scale(1.12); box-shadow: 0 0 0 18px rgba(255,255,255,0); } }
+
+.r-again.r-video-btn { background: #fff; color: #10202c; font-weight: 600; }
+
+/* Armado del video: tapa la página mientras graba. */
+.rv-capa { position: fixed; inset: 0; z-index: 50; background: rgba(5,8,12,.92); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 16px; padding: 20px; color: #f2f6f8; font: 400 15px var(--font-body); text-align: center; }
+.rv-capa[hidden] { display: none; }
+.rv-capa canvas { height: min(62vh, 640px); aspect-ratio: 9 / 16; border-radius: 14px; background: #000; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+.rv-texto { min-height: 1.4em; max-width: 340px; }
+.rv-barra { width: min(320px, 80vw); height: 6px; border-radius: 3px; background: rgba(255,255,255,.15); overflow: hidden; }
+.rv-barra i { display: block; height: 100%; width: 0; background: #7cc4ec; }
+.rv-botones { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.rv-botones button { font: 500 15px var(--font-body); border-radius: 999px; padding: 11px 20px; cursor: pointer; border: 1px solid rgba(255,255,255,.25); background: transparent; color: #fff; }
+.rv-botones button.primario { background: #7cc4ec; color: #06202f; border-color: #7cc4ec; }
+.rv-botones button[hidden] { display: none; }
+.rv-nota { font-size: 12px; color: #8aa0b0; max-width: 320px; }

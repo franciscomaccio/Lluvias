@@ -243,7 +243,8 @@
       (e && e.gust ? fila('Ráfaga', fmt(e.gust.gust_max) + ' km/h') : '') +
       '</div>' +
       (s.completo ? '' : '<p class="r-text small">Datos hasta el ' + fecha(s.end) + '.</p>') +
-      '<div class="r-again no-captura" id="again">↺ Ver de nuevo</div>' });
+      '<div class="r-acciones no-captura"><div class="r-again" id="again">↺ Ver de nuevo</div>' +
+      '<div class="r-again r-video-btn" id="hacer-video">▶ Compartir en video</div></div>' });
     return L;
   }
 
@@ -260,14 +261,21 @@
     cont.innerHTML = lista.map((sl, i) => '<section class="r-slide" data-i="' + i + '">' + sl.html + '</section>').join('');
     const again = $('again');
     if (again) again.addEventListener('click', (ev) => { ev.stopPropagation(); show(0); });
+    const vid = $('hacer-video');
+    if (vid) vid.addEventListener('click', (ev) => { ev.stopPropagation(); if (window.RecapVideo) RecapVideo.hacer(); });
     show(0);
+  }
+
+  // Deja a la vista una pantalla, sin animaciones ni sonido (lo usa también el video).
+  function pintar(i) {
+    card.dataset.tema = lista[i].tema;
+    [...cont.children].forEach((el, k) => el.classList.toggle('on', k === i));
   }
 
   function show(i) {
     idx = Math.max(0, Math.min(lista.length - 1, i));
     fin = false;
-    card.dataset.tema = lista[idx].tema;
-    [...cont.children].forEach((el, k) => el.classList.toggle('on', k === idx));
+    pintar(idx);
     [...barras.children].forEach((b, k) => { b.firstChild.style.width = k < idx ? '100%' : '0%'; });
     contar(cont.children[idx]);
     if (window.RecapSonido) RecapSonido.pantalla(lista[idx].tema, lista[idx].gotitas || 0);
@@ -291,7 +299,7 @@
   // Los números grandes cuentan desde 0 hasta el valor.
   function contar(sl) {
     sl.querySelectorAll('.r-num[data-n]').forEach(el => {
-      const fin = +el.dataset.n, txt = el.textContent, dec = /,/.test(txt) ? 1 : 0, t = performance.now();
+      const fin = +el.dataset.n, txt = el.dataset.final || (el.dataset.final = el.textContent), dec = /,/.test(txt) ? 1 : 0, t = performance.now();
       const paso = (now) => {
         const p = Math.min(1, (now - t) / 1100), e = 1 - Math.pow(1 - p, 3);
         el.textContent = p < 1 ? fmt(fin * e, dec) : txt;
@@ -313,7 +321,7 @@
   card.addEventListener('pointercancel', () => { soltar(); largo = true; });
   card.addEventListener('pointerleave', soltar);
   card.addEventListener('click', (ev) => {
-    if (largo || ev.target.closest('button, #again')) { largo = false; return; }
+    if (largo || ev.target.closest('button, .r-acciones')) { largo = false; return; }
     const r = card.getBoundingClientRect();
     if (ev.clientX - r.left < r.width * 0.3) show(idx - 1);
     else if (idx < lista.length - 1) show(idx + 1);
@@ -375,7 +383,12 @@
 
   // Para la vista previa y las pruebas: ?pantalla=N abre directo en esa pantalla, quieta.
   const q = new URLSearchParams(location.search);
-  window.ClimaRecap = { show: (i) => show(i), pausar: (on) => { pausa = on; } };
+  window.ClimaRecap = {
+    show: (i) => show(i), pausar: (on) => { pausa = on; },
+    // Para el video (recap-video.js).
+    card, year: () => year, actual: () => idx, pantallas: () => lista.map(x => ({ tema: x.tema, gotitas: x.gotitas || 0 })),
+    pintar: (i) => pintar(i),
+  };
 
   if (window.RecapSonido) RecapSonido.montar(card);
   load().then(() => {

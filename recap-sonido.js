@@ -9,7 +9,7 @@
   'use strict';
   const KEY = 'climaRecapSonido';
   const AC = window.AudioContext || window.webkitAudioContext;
-  let ctx = null, master, musica, filtro, lluviaGain, eco, timer = 0, paso = 0, proxima = 0;
+  let ctx = null, master, comp, recDest = null, mutedAntes = null, musica, filtro, lluviaGain, eco, timer = 0, paso = 0, proxima = 0;
   let activo = false, pausado = false, tema = 0;
   let muted = false;
   try { localStorage.removeItem(KEY); } catch (e) {} // antes se guardaba el silencio
@@ -29,7 +29,7 @@
     ctx = new AC();
     master = ctx.createGain();
     master.gain.value = 0;
-    const comp = ctx.createDynamicsCompressor();
+    comp = ctx.createDynamicsCompressor();
     master.connect(comp).connect(ctx.destination);
     // Música (pasa por un filtro que cada pantalla abre o cierra).
     filtro = ctx.createBiquadFilter();
@@ -220,6 +220,23 @@
         const t = ctx.currentTime + 0.48 + 0.2; // misma demora que la animación de las gotitas
         for (let i = 0; i < gotitas; i++) gota(t + i * 0.12, 76 + [0, 2, 4, 7, 9, 12, 14, 16][i % 8]);
       }
+    },
+    // Para el video: la música suena aunque esté silenciada y sale también por una pista de grabación.
+    grabar(on) {
+      if (!AC) return null;
+      if (on) {
+        if (mutedAntes === null) mutedAntes = muted;
+        muted = false;
+        pausado = false;
+        if (!ctx) crear();
+        arrancar();
+        ctx.resume();
+        if (!recDest) { recDest = ctx.createMediaStreamDestination(); comp.connect(recDest); }
+        return recDest.stream.getAudioTracks()[0] || null;
+      }
+      if (mutedAntes !== null) { muted = mutedAntes; mutedAntes = null; if (muted) parar(); }
+      boton();
+      return null;
     },
     pausar(on) {
       if (!ctx || !activo || on === pausado) return;
