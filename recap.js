@@ -347,8 +347,34 @@
   card.addEventListener('dblclick', () => { if (document.body.classList.contains('story')) setStory(false); });
   if (new URLSearchParams(location.search).has('historia')) setStory(true);
 
+  // Compartir abre un menú chico: la pantalla que se ve como imagen, o todo el recap en video.
   const shareBtn = $('share-btn');
-  shareBtn.addEventListener('click', async () => {
+  const toolbar = document.querySelector('.toolbar');
+  const menuC = document.createElement('div');
+  menuC.className = 'mas-menu r-share-menu';
+  menuC.setAttribute('role', 'menu');
+  menuC.hidden = true;
+  menuC.innerHTML =
+    '<button type="button" class="tbtn icon-btn" data-op="imagen" role="menuitem" aria-label="Compartir esta pantalla como imagen">' +
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.7"/><path d="M4 17l4.5-4.5 3.5 3.5 2.5-2.5 5.5 5"/></svg></button>' +
+    '<button type="button" class="tbtn icon-btn" data-op="video" role="menuitem" aria-label="Compartir todo el recap en video">' +
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="12.5" height="12" rx="2.5"/><path d="M16 10.5l4.5-2.5v8L16 13.5"/></svg></button>';
+  (toolbar || document.body).appendChild(menuC);
+  const abrirC = (on) => { menuC.hidden = !on; shareBtn.setAttribute('aria-expanded', on ? 'true' : 'false'); if (toolbar) toolbar.classList.toggle('menu-abierto', on); };
+  shareBtn.setAttribute('aria-haspopup', 'true');
+  shareBtn.addEventListener('click', (e) => { e.stopPropagation(); abrirC(menuC.hidden); });
+  menuC.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-op]');
+    if (!b) return;
+    e.stopPropagation();
+    abrirC(false);
+    if (b.dataset.op === 'video') { if (window.RecapVideo) RecapVideo.hacer(); }
+    else compartirImagen();
+  });
+  document.addEventListener('click', (e) => { if (!menuC.hidden && !menuC.contains(e.target)) abrirC(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menuC.hidden) abrirC(false); });
+
+  async function compartirImagen() {
     shareBtn.disabled = true;
     pausa = true;
     setStatus('Generando imagen…');
@@ -379,7 +405,7 @@
       shareBtn.disabled = false;
       pausa = false;
     }
-  });
+  }
 
   // Para la vista previa y las pruebas: ?pantalla=N abre directo en esa pantalla, quieta.
   const q = new URLSearchParams(location.search);

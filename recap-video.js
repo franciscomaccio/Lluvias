@@ -36,19 +36,6 @@
 
   let trabajando = false, cancelado = false, rec = null, archivo = null;
 
-  // Botón también en el menú "⋯" de arriba.
-  const acciones = document.querySelector('.toolbar-actions');
-  if (acciones) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'tbtn icon-btn video-btn';
-    b.setAttribute('aria-label', 'Compartir el recap en video');
-    b.title = 'Compartir el recap en video';
-    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="12.5" height="12" rx="2.5"/><path d="M16 10.5l4.5-2.5v8L16 13.5"/></svg>';
-    b.addEventListener('click', () => hacer());
-    acciones.insertBefore(b, document.getElementById('share-btn'));
-  }
-
   const espera = (ms) => new Promise(ok => setTimeout(ok, ms));
   const cuadro = () => new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok)));
 
