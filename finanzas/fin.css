@@ -253,6 +253,7 @@ h3 { margin: 14px 0 6px; font-size: .95rem; font-weight: 600; }
 .planilla td button:focus-visible { outline: 0; }
 .celda-editor { display: block; min-width: 84px; min-height: 32px; padding: 4px 9px; border: 2px solid var(--marca); border-radius: 0; font-size: inherit; text-align: right; font-variant-numeric: tabular-nums; }
 .enlace { text-decoration: underline; text-decoration-color: var(--suave); text-underline-offset: 3px; }
+.enlace.movimiento { justify-self: start; border: 0; padding: 0; background: none; text-align: left; }
 .detalle-gastos { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .detalle-gastos th, .detalle-gastos td { padding: 0 0 0 10px; border-bottom: 1px solid var(--linea); text-align: right; font-weight: 400; }
 .detalle-gastos th:first-child { padding-left: 0; text-align: left; }

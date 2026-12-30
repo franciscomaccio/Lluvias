@@ -82,6 +82,8 @@ de Chaparrón, solo en la suya.
   la diferencia de su mes y, como ya están en los pesos de hoy, se apartan del saldo del mes en curso
   ("Ya cobrado de enero") para no contarlos dos veces. En el mes en curso, la diferencia cuenta todo lo
   del mes, también lo ya cobrado o pagado.
+- **Inversiones y dólares del mes** (Resumen): cada carga es un movimiento que se suma. En "Mes a mes" se
+  toca lo invertido, comprado o usado para ver los movimientos, sumar otro o corregirlos.
 - **Color de cada mes en la planilla de Gastos**: rojo si los gastos superan los ingresos y amarillo
   si sobra menos del 10 % de los ingresos. Cuenta todo el mes, también lo pagado; sin ingresos
   cargados no se marca.

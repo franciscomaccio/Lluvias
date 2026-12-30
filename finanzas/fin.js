@@ -1611,17 +1611,18 @@
   const montoAhorro = (a) => (enDolares(a.tipo) ? usd(a.monto) : pesos(a.monto));
   let horizonte = 12;
 
+  const lugaresAhorro = () => [...new Set([...S.cuentas.filter((c) => c.seccion === 'usd_invertido').map((c) => c.nombre), ...S.ahorros.map((x) => x.lugar)])].filter(Boolean).sort();
+
   function editarAhorro(a, m) {
     const tipo = inOpciones(TIPOS, a ? a.tipo : 'inversion'), monto = inMonto(a && a.monto), lugar = inTexto(a && a.lugar, { list: 'lugares' });
     const cuando = h('input', { type: 'month', value: (a ? a.mes : m).slice(0, 7), max: C.hoy().slice(0, 7), required: true });
-    const lugares = [...new Set([...S.cuentas.filter((c) => c.seccion === 'usd_invertido').map((c) => c.nombre), ...S.ahorros.map((x) => x.lugar)])].filter(Boolean).sort();
     const titulo = h('span'), campoLugar = campo('Dónde', lugar);
     const ajustar = () => { titulo.textContent = enDolares(tipo.value) ? 'Monto en dólares' : 'Monto en pesos'; campoLugar.hidden = enDolares(tipo.value); };
     tipo.addEventListener('change', ajustar);
     ajustar();
     dialogo(a ? 'Editar movimiento' : 'Registrar movimiento', [
       campo('Qué hice', tipo), campo(titulo, monto), campoLugar, campo('Mes', cuando),
-      h('datalist', { id: 'lugares' }, lugares.map((x) => h('option', { value: x }))),
+      h('datalist', { id: 'lugares' }, lugaresAhorro().map((x) => h('option', { value: x }))),
     ], {
       guardar: () => {
         const n = leer(monto);
@@ -1633,6 +1634,39 @@
       borrar: a && { hacer: () => guardar(() => ok(db.from('fin_movimientos').delete().eq('id', a.id))) },
     });
   }
+  // Los movimientos de un mes de una columna del Resumen, con un campo para sumar otro a lo que ya hay.
+  const COLUMNAS_AHORRO = {
+    inversion: { titulo: 'Invertí', tipos: ['inversion', 'rescate'], resta: 'rescate' },
+    compra: { titulo: 'Compré', tipos: ['compra'] },
+    uso: { titulo: 'Usé', tipos: ['uso'] },
+  };
+  const sumaAhorro = (m, k) => S.ahorros.filter((a) => a.mes === m && COLUMNAS_AHORRO[k].tipos.includes(a.tipo)).reduce((n, a) => n + (a.tipo === COLUMNAS_AHORRO[k].resta ? -a.monto : a.monto), 0);
+  function verAhorros(m, k) {
+    const { titulo, tipos, resta } = COLUMNAS_AHORRO[k], filas = S.ahorros.filter((a) => a.mes === m && tipos.includes(a.tipo));
+    const formato = enDolares(k) ? usd : pesos, total = sumaAhorro(m, k), ultima = filas.filter((a) => a.tipo === k).pop();
+    const mas = inMonto(null), lugar = inTexto(ultima && ultima.lugar, { list: 'lugares' }), nota = h('p', { class: 'chico suave' });
+    const ver = () => {
+      const n = C.leerNumero(mas.value);
+      nota.textContent = n > 0 ? `El mes queda en ${formato(C.r2(total + n))}.` : filas.length ? 'Tocá un movimiento para corregirlo o borrarlo.' : '';
+    };
+    mas.addEventListener('input', ver);
+    ver();
+    dialogo(`${titulo} en ${mesLargo(m).toLowerCase()}`, [
+      filas.length > 0 && h('div', { class: 'renglones' }, filas.map((a) => [
+        h('button', { type: 'button', class: 'enlace movimiento', onclick: () => { D.close(); editarAhorro(a); alCerrar = () => verAhorros(m, k); } }, a.tipo === 'rescate' ? 'Retiré' + (a.lugar ? ' de ' + a.lugar : '') : a.lugar || titulo),
+        h('span', {}, (a.tipo === resta ? '−' : '') + formato(a.monto))]),
+      h('strong', {}, 'Total del mes'), h('strong', {}, formato(total))),
+      campo(enDolares(k) ? 'Sumar, en dólares' : 'Sumar, en pesos', mas), !enDolares(k) && campo('Dónde', lugar), nota,
+      h('datalist', { id: 'lugares' }, lugaresAhorro().map((x) => h('option', { value: x }))),
+    ].filter(Boolean), {
+      textoGuardar: 'Sumar',
+      guardar: () => {
+        const n = leer(mas);
+        if (!(n > 0)) throw new Error('El monto tiene que ser mayor que cero.');
+        return guardar(() => ok(db.from('fin_movimientos').insert({ mes: m, tipo: k, monto: n, lugar: enDolares(k) ? '' : lugar.value.trim() })), 'Sumado');
+      },
+    });
+  }
   function editarCierre(m) {
     const actual = m === C.mesDe(C.hoy()), c = S.cierres.find((x) => x.mes === m) || {};
     const cot = inMonto(c.cotizacion), comentario = inTexto(c.comentario, { maxlength: '200' });
@@ -1642,7 +1676,7 @@
       h('div', {}, S.ahorros.filter((a) => a.mes === m).map((a) => h('div', { class: 'fila' }, h('span'),
         h('button', { type: 'button', class: 'nombre', onclick: () => abrir(() => editarAhorro(a)) }, TIPOS.find(([k]) => k === a.tipo)[1] + (a.lugar ? ', ' + a.lugar : '')),
         h('span', { class: 'num' }, montoAhorro(a))))),
-      h('button', { type: 'button', class: 'boton', onclick: () => abrir(() => editarAhorro(null, m)) }, 'Registrar movimiento'),
+      h('button', { type: 'button', class: 'boton', onclick: () => abrir(() => editarAhorro(null, m)) }, 'Sumar un movimiento'),
       actual ? h('p', { class: 'chico suave' }, 'Los saldos y el dólar de este mes salen de las otras pestañas. Al terminar el mes queda guardado lo último.')
         : [campo('Cotización del dólar en el mes', cot), campo('Pesos al cierre', p), h('div', { class: 'mitades' }, campo('Dólares líquidos', l), campo('Dólares invertidos', i))],
       campo('Comentario', comentario),
@@ -1761,6 +1795,7 @@
     const cambio = (n) => h('td', { class: n < -0.5 ? 'negativo' : '' }, n == null ? '–' : (n > 0.5 ? '+' : n < -0.5 ? '−' : '') + num(Math.abs(n)));
     const total = (de) => filas.reduce((a, f) => a + (de(f) || 0), 0);
     const columnas = ['Mes', 'Pesos al cierre', 'Pesos en u$s', 'Gasté $', 'Compré u$s', 'Usé u$s', 'Líquido u$s', 'Cambio', 'Invertí $', 'Invertido u$s', 'Cambio', 'Resultado u$s', 'Ahorro u$s', 'Cambio', 'Con pesos u$s', 'Dólar', 'Comentario'];
+    const celdaAhorro = (f, k) => h('td', {}, h('button', { type: 'button', class: 'valor enlace', 'aria-label': `${COLUMNAS_AHORRO[k].titulo} en ${mesLargo(f.mes)}: ${f[k] ? num(f[k]) : 'nada'}. Ver o sumar`, onclick: () => verAhorros(f.mes, k) }, f[k] ? num(f[k]) : '–'));
     const conSigno = (n) => (n > 0.5 ? '+' : n < -0.5 ? '−' : '') + num(Math.abs(n));
     const meta = S.config.meta_usd, lado = window.innerWidth >= 1100;
     const maximo = Math.max(hoy.total, ...series.filter((s) => !s.soloDetalle).flatMap((s) => s.valores));
@@ -1792,7 +1827,8 @@
         // En el celular, lo principal de los últimos meses; la tabla completa se abre con "Ver todo".
         !verTabla && h('div', { class: 'solo-celular' }, [...filas].reverse().slice(0, 4).map((f) => h('div', { class: 'fila corta' },
           h('div', {}, h('button', { type: 'button', class: 'nombre', onclick: () => editarCierre(f.mes) }, h('span', { class: 'mayuscula' }, mesLargo(f.mes)), f.enCurso && h('small', {}, 'En curso')),
-            f.gastado != null && h('button', { type: 'button', class: 'enlace chico', onclick: () => verGastos(f.mes) }, 'Gasté ' + pesos(f.gastado))),
+            f.gastado != null && h('button', { type: 'button', class: 'enlace chico', onclick: () => verGastos(f.mes) }, 'Gasté ' + pesos(f.gastado)),
+            ['inversion', 'compra'].filter((k) => f[k] || f.enCurso).map((k) => h('button', { type: 'button', class: 'enlace chico', onclick: () => verAhorros(f.mes, k) }, k === 'compra' ? 'Compré ' + usd(f.compra) : 'Invertí ' + pesos(f.inversion)))),
           h('p', { class: 'valor' }, cifra(f.total), f.cambioTotal != null && h('small', { class: f.cambioTotal < -0.5 ? 'negativo' : 'sube' }, conSigno(f.cambioTotal))))))),
       h('div', { class: 'tabla-marco' + (verTabla ? '' : ' solo-pc') }, h('table', { class: 'tabla-simple' },
         h('thead', {}, h('tr', {}, columnas.map((t) => h('th', { scope: 'col' }, t)))),
@@ -1800,13 +1836,13 @@
           h('th', { scope: 'row' }, h('button', { type: 'button', onclick: () => editarCierre(f.mes) }, mesCorto(f.mes) + (f.enCurso ? ', en curso' : ''))),
           h('td', {}, cifra(f.pesos)), h('td', {}, cifra(f.pesosUsd)),
           h('td', {}, f.gastado == null ? '–' : h('button', { type: 'button', class: 'valor enlace', 'aria-label': `Gastos de ${mesLargo(f.mes)}: ${num(f.gastado)}. Ver detalle`, onclick: () => verGastos(f.mes) }, num(f.gastado))),
-          h('td', {}, cifra(f.compra || null)), h('td', {}, cifra(f.uso || null)),
+          celdaAhorro(f, 'compra'), celdaAhorro(f, 'uso'),
           h('td', { class: f.estimado ? 'proyectado' : '' }, cifra(f.liquido)), cambio(f.cambioLiquido),
-          h('td', {}, cifra(f.inversion || null)), h('td', {}, cifra(f.invertido)), cambio(f.cambioInvertido), cambio(f.resultado),
+          celdaAhorro(f, 'inversion'), h('td', {}, cifra(f.invertido)), cambio(f.cambioInvertido), cambio(f.resultado),
           h('td', { class: 'fuerte' }, cifra(f.total)), cambio(f.cambioTotal), h('td', {}, cifra(f.conPesos)), h('td', {}, cifra(f.cotizacion)), h('td', { class: 'comentario' }, f.comentario))),
         h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Suma'), h('td'), h('td'), h('td', {}, num(total((f) => f.gastado))), h('td', {}, num(total((f) => f.compra))), h('td', {}, num(total((f) => f.uso))), h('td'), h('td'),
           h('td', {}, num(total((f) => f.inversion))), h('td'), h('td'), cambio(total((f) => f.resultado)), h('td'), h('td'), h('td'), h('td'), h('td'))))),
-      h('p', { class: 'chico suave' + (verTabla ? '' : ' solo-pc') }, 'Pesos en u$s: los dólares que podrías comprar con los pesos del cierre, al valor de venta de ese mes. Resultado: lo que cambió lo invertido, menos los pesos que pusiste ese mes pasados a dólares. En cursiva, el líquido estimado con tus compras y usos, en los meses sin cierre. Tocá un mes para editarlo, o lo gastado para ver el detalle. Los gastos se registran desde enero de 2027.'),
+      h('p', { class: 'chico suave' + (verTabla ? '' : ' solo-pc') }, 'Pesos en u$s: los dólares que podrías comprar con los pesos del cierre, al valor de venta de ese mes. Resultado: lo que cambió lo invertido, menos los pesos que pusiste ese mes pasados a dólares. En cursiva, el líquido estimado con tus compras y usos, en los meses sin cierre. Tocá un mes para editarlo, lo gastado para ver el detalle, o lo que invertiste, compraste o usaste para sumar más. Los gastos se registran desde enero de 2027.'),
     ];
   }
 
