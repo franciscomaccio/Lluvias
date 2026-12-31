@@ -3,13 +3,14 @@
 (() => {
   'use strict';
 
-  const VERSION = '3.3';
-  const VERSION_DATE = '27 de diciembre de 2026';
+  const VERSION = '3.4';
+  const VERSION_DATE = '31 de diciembre de 2026';
 
   const ALL_PAGES = [
     { id: 'station', href: './', name: 'Estación' },
     // Privadas: solo aparecen para los usuarios habilitados (ver privado.js).
     { id: 'indoor', href: 'adentro.html', name: 'Adentro', card: 'indoor', privado: true },
+    { id: 'conviene', href: 'conviene.html', name: '¿Qué conviene hoy?', corto: 'Qué conviene', card: 'conv' },
     { id: 'forecast', href: 'extendido.html', name: 'Pronóstico extendido', corto: 'Extendido', card: 'fcst' },
     { id: 'weekly', href: 'semanal.html', name: 'Semana', card: 'week' },
     { id: 'recap', href: 'recap.html', name: 'Recap del año', corto: 'Recap ' + new Date().getFullYear(), card: 'recap' },
@@ -23,7 +24,7 @@
   // Las tarjetas se agrupan en 4 pestañas. Dentro de cada una se respeta el orden elegido en
   // Configuración. Las Alertas SMN no ocupan lugar: aparecen como franja arriba solo si hay aviso.
   const GRUPOS = [
-    { id: 'ahora', name: 'Ahora', ids: ['station', 'indoor', 'sky', 'smn'],
+    { id: 'ahora', name: 'Ahora', ids: ['station', 'indoor', 'conviene', 'sky', 'smn'],
       icon: '<path d="M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 11v5.5"/>' },
     { id: 'pron', name: 'Pronóstico', ids: ['forecast', 'radar'],
       icon: '<path d="M8 3.5v1.2M3.5 8h1.2M4.8 4.8l.9.9M11.2 4.8l-.9.9"/><path d="M5.6 10.4a3 3 0 1 1 5.2-2.6"/><path d="M8.5 20h9a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6 1.2A3 3 0 0 0 8.5 20z"/>' },
@@ -335,6 +336,7 @@
     '<dt>Ríos</dt><dd>Alturas de la Red Hidrológica Nacional, publicadas por el <a href="https://alerta.ina.gob.ar/" target="_blank" rel="noopener">INA</a> (Sistema de Información y Alerta Hidrológico).</dd>' +
     '<dt>Incendios</dt><dd>Peligro estimado con el índice FWI canadiense, calculado con datos de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). No es el índice oficial: ver el del <a href="https://www.smn.gob.ar/" target="_blank" rel="noopener">SMN</a>. Focos de calor de <a href="https://firms.modaps.eosdis.nasa.gov/" target="_blank" rel="noopener">NASA FIRMS</a> (VIIRS).</dd>' +
     '<dt>Sol, luna y aire</dt><dd>Salida y puesta del sol y fases de la luna con cálculo astronómico propio (fórmulas de SunCalc). Índice UV de mi estación y de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>; calidad del aire de Open-Meteo con el modelo CAMS de Copernicus (CC BY 4.0).</dd>' +
+    '<dt>Qué conviene</dt><dd>Estimación propia con mi estación y el pronóstico por hora de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0).</dd>' +
     '<dt>Eventos</dt><dd>Fechas y horas calculadas para Córdoba con <a href="https://github.com/cosinekitty/astronomy" target="_blank" rel="noopener">Astronomy Engine</a>. Máximos de las lluvias de estrellas según la <a href="https://www.imo.net/" target="_blank" rel="noopener">IMO</a>. Cada foto lleva el nombre de su autor.</dd>' +
     '<dt>Versión</dt><dd>' + VERSION + ' · ' + VERSION_DATE + '</dd>' +
     '</dl>' +
