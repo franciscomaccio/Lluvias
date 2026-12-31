@@ -300,15 +300,39 @@
 <PartText name="hora" x="0" y="112" width="450" height="140">
   <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="124" weight="BLACK" color="#fff2f6f8"><Template>%s:%s<Parameter expression="[HOUR_0_23_Z]" /><Parameter expression="[MINUTE_Z]" /></Template></Font></Text>
 </PartText>
-<ComplicationSlot slotId="2" name="@string/slot_dato" displayName="@string/slot_dato" x="20" y="256" width="410" height="88" supportedTypes="LONG_TEXT EMPTY" isCustomizable="FALSE">
-  <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="ar.garuafinito.reloj/ar.garuafinito.reloj.PluvioDatoComplicacion" primaryProviderType="LONG_TEXT" />
-  <BoundingBox x="0" y="0" width="410" height="88" />
-<Complication type="LONG_TEXT">
+<ComplicationSlot slotId="2" name="@string/slot_dato" displayName="@string/slot_dato" x="20" y="256" width="410" height="60" supportedTypes="RANGED_VALUE EMPTY" isCustomizable="FALSE">
+  <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="ar.garuafinito.reloj/ar.garuafinito.reloj.PluvioDatoComplicacion" primaryProviderType="RANGED_VALUE" />
+  <BoundingBox x="0" y="0" width="410" height="60" />
+<Complication type="RANGED_VALUE">
+<Condition>
+  <Expressions>
+    <Expression name="conLado"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] > 0]]></Expression>
+  </Expressions>
+  <Compare expression="conLado">
+<Group name="conLado" x="0" y="0" width="450" height="450">
+<PartText name="grandeIzq" x="0" y="0" width="218" height="60">
+  <Text align="END" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="50" weight="BLACK" color="#fff2f6f8"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+<PartText name="ladoDer" x="230" y="14" width="180" height="40">
+  <Text align="START" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="26" weight="BOLD" color="#ffc9d6df"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text>
+</PartText>
+</Group>
+  </Compare>
+  <Default>
 <PartText name="grande" x="0" y="0" width="410" height="60">
   <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="50" weight="BLACK" color="#fff2f6f8"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
 </PartText>
-<PartText name="chico" x="0" y="60" width="410" height="26">
-  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="17" weight="MEDIUM" color="#ffc9d6df"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text>
+  </Default>
+</Condition>
+</Complication>
+  <Complication type="EMPTY" />
+</ComplicationSlot>
+<ComplicationSlot slotId="4" name="@string/slot_sub" displayName="@string/slot_sub" x="20" y="316" width="410" height="28" supportedTypes="LONG_TEXT EMPTY" isCustomizable="FALSE">
+  <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="ar.garuafinito.reloj/ar.garuafinito.reloj.PluvioSubComplicacion" primaryProviderType="LONG_TEXT" />
+  <BoundingBox x="0" y="0" width="410" height="28" />
+<Complication type="LONG_TEXT">
+<PartText name="chico" x="0" y="0" width="410" height="28">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="17" weight="MEDIUM" color="#ffc9d6df"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
 </PartText>
 </Complication>
   <Complication type="EMPTY" />
@@ -371,28 +395,28 @@
 </Group>
   </Compare>
 </Condition>
-<PartText name="pasos" x="40" y="386" width="150" height="28">
-  <Text align="END" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="17" weight="BOLD" color="#ffffb070"><Template>%s<Parameter expression="[STEP_COUNT]" /></Template></Font></Text>
+<PartText name="pasos" x="20" y="380" width="168" height="34">
+  <Text align="END" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="23" weight="BOLD" color="#ffffb070"><Template>%s<Parameter expression="[STEP_COUNT]" /></Template></Font></Text>
 </PartText>
-  <PartImage name="corazon" x="202" y="392" width="17" height="16"><Image resource="corazon" /></PartImage>
+  <PartImage name="corazon" x="198" y="388" width="22" height="20"><Image resource="corazon" /></PartImage>
 <Condition>
   <Expressions>
     <Expression name="sinPulso"><![CDATA[[HEART_RATE] <= 0]]></Expression>
   </Expressions>
   <Compare expression="sinPulso">
-<PartText name="pulso0" x="224" y="386" width="46" height="28">
-  <Text align="START" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="17" weight="BOLD" color="#fff2f6f8">--</Font></Text>
+<PartText name="pulso0" x="225" y="380" width="56" height="34">
+  <Text align="START" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="23" weight="BOLD" color="#fff2f6f8">--</Font></Text>
 </PartText>
   </Compare>
   <Default>
-<PartText name="pulso" x="224" y="386" width="46" height="28">
-  <Text align="START" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="17" weight="BOLD" color="#fff2f6f8"><Template>%s<Parameter expression="[HEART_RATE]" /></Template></Font></Text>
+<PartText name="pulso" x="225" y="380" width="56" height="34">
+  <Text align="START" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="23" weight="BOLD" color="#fff2f6f8"><Template>%s<Parameter expression="[HEART_RATE]" /></Template></Font></Text>
 </PartText>
   </Default>
 </Condition>
-  <PartDraw name="pila" x="274" y="393" width="9" height="15"><RoundRectangle x="0" y="0" width="9" height="15" cornerRadiusX="2" cornerRadiusY="2"><Fill color="#ff7fe0b4" /></RoundRectangle></PartDraw>
-<PartText name="bat" x="288" y="386" width="70" height="28">
-  <Text align="START" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="17" weight="BOLD" color="#fff2f6f8"><Template>%s<Parameter expression="[BATTERY_PERCENT]" /></Template>%</Font></Text>
+  <PartDraw name="pila" x="284" y="387" width="11" height="20"><RoundRectangle x="0" y="0" width="11" height="20" cornerRadiusX="2" cornerRadiusY="2"><Fill color="#ff7fe0b4" /></RoundRectangle></PartDraw>
+<PartText name="bat" x="301" y="380" width="90" height="34">
+  <Text align="START" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="23" weight="BOLD" color="#fff2f6f8"><Template>%s<Parameter expression="[BATTERY_PERCENT]" /></Template>%</Font></Text>
 </PartText>
 </Group>
   </Scene>

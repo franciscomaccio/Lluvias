@@ -76,9 +76,15 @@ estado_slot = slot(0, "@string/slot_estado", 0, 0, 450, 450, "RANGED_VALUE", "Pl
                    f'<Complication type="RANGED_VALUE">\n{estados}\n</Complication>', ambient=0)
 agua_slot = slot(1, "@string/slot_agua", 0, 0, 450, 450, "RANGED_VALUE", "PluvioAguaComplicacion",
                  f'<Complication type="RANGED_VALUE">\n{agua}\n</Complication>')
-dato_slot = slot(2, "@string/slot_dato", 20, 256, 410, 88, "LONG_TEXT", "PluvioDatoComplicacion",
-                 '<Complication type="LONG_TEXT">\n' + texto("grande", 0, 0, 410, 60, 50, INK, tpl("%s", "[COMPLICATION.TEXT]"), "BLACK")
-                 + "\n" + texto("chico", 0, 60, 410, 26, 17, SOFT, tpl("%s", "[COMPLICATION.TITLE]"), "MEDIUM") + "\n</Complication>")
+TXT = tpl("%s", "[COMPLICATION.TEXT]"); TIT = tpl("%s", "[COMPLICATION.TITLE]")
+dato_cont = condicion([("conLado", f"{V} > 0", grupo("conLado",
+    texto("grandeIzq", 0, 0, 218, 60, 50, INK, TXT, "BLACK", "END") + "\n" +
+    texto("ladoDer", 230, 14, 180, 40, 26, SOFT, TIT, "BOLD", "START")))],
+    texto("grande", 0, 0, 410, 60, 50, INK, TXT, "BLACK"))
+dato_slot = slot(2, "@string/slot_dato", 20, 256, 410, 60, "RANGED_VALUE", "PluvioDatoComplicacion",
+                 f'<Complication type="RANGED_VALUE">\n{dato_cont}\n</Complication>')
+sub_slot = slot(4, "@string/slot_sub", 20, 316, 410, 28, "LONG_TEXT", "PluvioSubComplicacion",
+                '<Complication type="LONG_TEXT">\n' + texto("chico", 0, 0, 410, 28, 17, SOFT, TIT.replace("TITLE", "TEXT"), "MEDIUM") + "\n</Complication>")
 linea_slot = slot(3, "@string/slot_linea", 70, 346, 310, 28, "LONG_TEXT", "PluvioLineaComplicacion",
                   '<Complication type="LONG_TEXT">\n' + texto("linea", 0, 0, 310, 28, 15, CEL, tpl("%s", "[COMPLICATION.TEXT]"), "MEDIUM") + "\n</Complication>", ambient=0)
 def arco(r, a1, a2, expr, color, th=10):
@@ -99,12 +105,12 @@ abajo = f'''<Group name="bordes" x="0" y="0" width="450" height="450">
   </PartDraw>
 {bateria}
 {meta}
-{texto("pasos", 40, 386, 150, 28, 17, NARANJA, tpl("%s", "[STEP_COUNT]"), "BOLD", "END")}
-  <PartImage name="corazon" x="202" y="392" width="17" height="16"><Image resource="corazon" /></PartImage>
-{condicion([("sinPulso", "[HEART_RATE] <= 0", texto("pulso0", 224, 386, 46, 28, 17, INK, "--", "BOLD", "START"))],
-           texto("pulso", 224, 386, 46, 28, 17, INK, tpl("%s", "[HEART_RATE]"), "BOLD", "START"))}
-  <PartDraw name="pila" x="274" y="393" width="9" height="15"><RoundRectangle x="0" y="0" width="9" height="15" cornerRadiusX="2" cornerRadiusY="2"><Fill color="{VERDE}" /></RoundRectangle></PartDraw>
-{texto("bat", 288, 386, 70, 28, 17, INK, tpl("%s", "[BATTERY_PERCENT]") + "%", "BOLD", "START")}
+{texto("pasos", 20, 380, 168, 34, 23, NARANJA, tpl("%s", "[STEP_COUNT]"), "BOLD", "END")}
+  <PartImage name="corazon" x="198" y="388" width="22" height="20"><Image resource="corazon" /></PartImage>
+{condicion([("sinPulso", "[HEART_RATE] <= 0", texto("pulso0", 225, 380, 56, 34, 23, INK, "--", "BOLD", "START"))],
+           texto("pulso", 225, 380, 56, 34, 23, INK, tpl("%s", "[HEART_RATE]"), "BOLD", "START"))}
+  <PartDraw name="pila" x="284" y="387" width="11" height="20"><RoundRectangle x="0" y="0" width="11" height="20" cornerRadiusX="2" cornerRadiusY="2"><Fill color="{VERDE}" /></RoundRectangle></PartDraw>
+{texto("bat", 301, 380, 90, 34, 23, INK, tpl("%s", "[BATTERY_PERCENT]") + "%", "BOLD", "START")}
 </Group>'''
 fecha = texto("fecha", 75, 86, 300, 30, 20, CEL, "<Upper>" + tpl("%s %s %s", "[DAY_OF_WEEK_S]", "[DAY]", "[MONTH_S]") + "</Upper>", "BOLD")
 hora = texto("hora", 0, 112, 450, 140, 124, INK, tpl("%s:%s", "[HOUR_0_23_Z]", "[MINUTE_Z]"), "BLACK")
@@ -119,6 +125,7 @@ xml = f'''<?xml version="1.0" encoding="utf-8"?>
 {fecha}
 {hora}
 {dato_slot}
+{sub_slot}
 {linea_slot}
 {abajo}
   </Scene>

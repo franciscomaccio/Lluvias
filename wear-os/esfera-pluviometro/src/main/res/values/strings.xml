@@ -4,5 +4,6 @@
     <string name="slot_estado">Clima animado</string>
     <string name="slot_agua">Agua del pluviómetro</string>
     <string name="slot_dato">Dato principal</string>
+    <string name="slot_sub">Detalle</string>
     <string name="slot_linea">Línea de abajo</string>
 </resources>

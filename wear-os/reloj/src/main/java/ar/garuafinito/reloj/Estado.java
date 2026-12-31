@@ -19,6 +19,8 @@ final class Estado {
 
     final int valor;
     final String grande, chico, linea;
+    /** Dato chico al lado del grande (la humedad cuando el grande es la temperatura). */
+    String lado = "";
     final double mm, escala;
 
     private Estado(int valor, String grande, String chico, String linea, double mm, double escala) {
@@ -28,6 +30,12 @@ final class Estado {
     static Estado calcular(Context ctx) { return calcular(Datos.guardado(ctx), Extras.guardado(ctx), System.currentTimeMillis()); }
 
     static Estado calcular(JSONObject d, JSONObject x, long ahora) {
+        Estado e = calcular0(d, x, ahora);
+        if (e != null && e.grande.endsWith("°") && !Double.isNaN(Formato.num(d, "humidity"))) e.lado = "hum " + Formato.humedad(d);
+        return e;
+    }
+
+    private static Estado calcular0(JSONObject d, JSONObject x, long ahora) {
         if (d == null) return null;
         double mm = val(d, "rain_daily_mm", 0), tasa = val(d, "rain_rate_mmh", 0), rafaga = val(d, "gust_kmh", 0);
         double temp = Formato.num(d, "temp_c"), hum = val(d, "humidity", 0), viento = val(d, "wind_kmh", 0);
@@ -93,7 +101,7 @@ final class Estado {
             int fase = (int) Math.round(f[2] / 45.0) % 8;
             return new Estado(90 + fase, tempTxt, "noche despejada · luna " + Math.round(f[0] * 100) + "%", linea, mm, escala);
         }
-        String datos = (maxmin.isEmpty() ? "" : maxmin + " · ") + "hum " + Formato.humedad(d) + " · " + Formato.viento(d);
+        String datos = (maxmin.isEmpty() ? "" : maxmin + " · ") + "viento " + Formato.viento(d);
         return new Estado(0, tempTxt, datos, linea, mm, escala);
     }
 

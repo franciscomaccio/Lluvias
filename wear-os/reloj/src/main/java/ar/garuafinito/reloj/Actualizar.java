@@ -46,7 +46,7 @@ public class Actualizar extends Worker {
         Class<?>[] comps = {TempComplicacion.class, LluviaComplicacion.class, ExtraComplicacion.class,
                 LluviaOMaxMinComplicacion.class, UvComplicacion.class, PresionComplicacion.class,
                 ExtraCortaComplicacion.class, PluvioEstadoComplicacion.class, PluvioAguaComplicacion.class,
-                PluvioDatoComplicacion.class, PluvioLineaComplicacion.class, CieloComplicacion.class, CieloTextoComplicacion.class};
+                PluvioDatoComplicacion.class, PluvioSubComplicacion.class, PluvioLineaComplicacion.class, CieloComplicacion.class, CieloTextoComplicacion.class};
         for (Class<?> c : comps) {
             try {
                 ComplicationDataSourceUpdateRequester.create(ctx, new ComponentName(ctx, c)).requestUpdateAll();
