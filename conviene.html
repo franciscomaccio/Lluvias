@@ -26,7 +26,7 @@
 (function(d){var e=sessionStorage.getItem('cardEnter');d.className+=' cargando'+(e?' entra-'+e:'');setTimeout(function(){d.classList.remove('cargando')},4000)})(document.documentElement);</script>
 <link rel="stylesheet" href="estacion.css?v=202612311900">
 <link rel="stylesheet" href="diques.css?v=202612062200">
-<link rel="stylesheet" href="conviene.css?v=202612311900">
+<link rel="stylesheet" href="conviene.css?v=202612312000">
 </head>
 <body>
 <main class="wrap">
@@ -55,6 +55,8 @@
 
       <div class="cv-now" id="now">&nbsp;</div>
 
+      <div class="cv-grupos" id="grupos" role="group" aria-label="Qué actividades mostrar"></div>
+
       <!-- Una fila por actividad: tocarla explica cómo se decide. La dibuja conviene.js. -->
       <section class="cv-list" id="list"></section>
 
@@ -77,8 +79,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
 <script src="config.js?v=5bde630"></script>
-<script src="conviene-reglas.js?v=202612311900"></script>
-<script src="conviene.js?v=202612311900"></script>
+<script src="conviene-reglas.js?v=202612312000"></script>
+<script src="conviene.js?v=202612312000"></script>
 <script src="privado.js?v=202612071200"></script>
 <script src="foto.js?v=202612081400"></script>
 <script src="estaciones.js?v=202612090130"></script>

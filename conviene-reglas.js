@@ -1,4 +1,5 @@
-// Reglas de la tarjeta "¿Qué conviene hoy?": tender la ropa, regar, lavar el auto y hacer un asado.
+// Reglas de la tarjeta "¿Qué conviene hoy?": ropa, riego, auto, pasto, ventilar, caminar, bici,
+// perro, sol y asado.
 // Son cuentas propias y simples con el pronóstico por hora de Open-Meteo, corregido en la hora
 // actual con lo que mide la estación. No tocan la página: reciben datos y devuelven textos.
 //
@@ -30,7 +31,9 @@
       out.push({
         from, hour: +h.time[i].slice(11, 13), day: h.time[i].slice(0, 10),
         temp: Number(h.temperature_2m[i]), hum: num(h.relative_humidity_2m[i], 60), wind: num(h.wind_speed_10m[i], 0),
-        light: !!h.is_day[i],
+        light: !!h.is_day[i], feels: num(h.apparent_temperature && h.apparent_temperature[i], Number(h.temperature_2m[i])),
+        uv: Math.round(Math.max(num(h.uv_index && h.uv_index[i], 0), num(h.uv_index && h.uv_index[i + 1], 0))),
+        nubes: num(h.cloud_cover && h.cloud_cover[i], 0),
         // Lluvia, ráfagas y sol son de la hora que TERMINA en cada valor: se toma el siguiente.
         gust: num(h.wind_gusts_10m[i + 1], 0), sun: num(h.shortwave_radiation[i + 1], 0),
         prob: Number(h.precipitation_probability[i + 1]), rain: num(h.precipitation[i + 1], 0),
@@ -40,7 +43,7 @@
     if (out.length && out[0].from <= now && est && est.fresh) {
       const c = out[0];
       c.temp = num(est.temp, c.temp); c.hum = num(est.hum, c.hum); c.wind = num(est.wind, c.wind);
-      c.gust = Math.max(c.gust, num(est.gust, 0));
+      c.gust = Math.max(c.gust, num(est.gust, 0)); c.feels = num(est.feels, c.feels); c.uv = Math.round(num(est.uv, c.uv));
       if (est.raining) { c.prob = 100; c.raining = true; }
     }
     return out;
@@ -198,16 +201,118 @@
     return { niveles, tono: 'no', titulo: 'Mejor adentro', motivo: cap(x.nombre) + ': ' + x.why.charAt(0).toLowerCase() + x.why.slice(1) + '.' };
   }
 
+  // ---------- Actividades que se deciden hora por hora ----------
+  // regla(c, k) devuelve [nivel, motivo]; bien(c) describe una hora buena.
+  function porHora(hs, regla, bien) {
+    const hoy = hs[0].day, dia = hs.slice(0, AHEAD), r = dia.map(regla);
+    const niveles = r.map(x => x[0]), why = r[0][1], a = niveles[0];
+    if (a === 2) {
+      const fin = niveles.findIndex(x => x !== 2);
+      return { niveles, tono: 'si', titulo: 'Sí, ahora', motivo: cap(bien(dia[0])) + (fin > 0 ? '. Hasta ' + textoHora(dia[fin], hoy).replace(/^a /, '') : '') + '.' };
+    }
+    const k = primera(niveles, 2);
+    if (a === 1) return { niveles, tono: 'mas', titulo: 'Se puede', motivo: why + (k > 0 ? '. Mejor ' + desdeHora(dia[k], hoy) : '') + '.' };
+    if (k > 0) return { niveles, tono: 'mas', titulo: cap(desdeHora(dia[k], hoy)), motivo: why + '. Después, ' + bien(dia[k]) + '.' };
+    const k1 = primera(niveles, 1);
+    if (k1 > 0) return { niveles, tono: 'mas', titulo: 'Quizás ' + textoHora(dia[k1], hoy), motivo: r[k1][1] + '.' };
+    return { niveles, tono: 'no', titulo: 'Mejor no', motivo: why + ', y no mejora en las próximas 24 h.' };
+  }
+  const g0 = (v) => Math.round(v) + '°';
+  const lluviaEn = (c) => c.raining ? 'Está lloviendo' : 'Puede llover (' + c.prob + '%)';
+  const deMadrugada = (c) => c.hour < 6 || c.hour >= 23;
+
+  // Lo común a moverse al aire libre: lluvia, calor o frío que se siente, y sol fuerte (la OMS pide
+  // protegerse desde UV 3 y extremar cuidados desde 8).
+  function aireLibre(c, calor, calorFuerte) {
+    if (c.prob >= POSIBLE) return [0, lluviaEn(c)];
+    if (c.feels >= calorFuerte) return [0, 'Mucho calor: se sienten ' + g0(c.feels)];
+    if (c.feels <= -2) return [0, 'Mucho frío: se sienten ' + g0(c.feels)];
+    if (c.uv >= 11) return [0, 'El sol está extremo (UV ' + Math.round(c.uv) + ')'];
+    if (c.uv >= 8) return [1, 'Sol muy fuerte (UV ' + Math.round(c.uv) + '): gorra, protector y agua'];
+    if (c.feels >= calor) return [1, 'Hace calor, se sienten ' + g0(c.feels) + ': llevá agua'];
+    if (c.feels <= 4) return [1, 'Hace frío, se sienten ' + g0(c.feels) + ': abrigate'];
+    if (c.prob >= DUDOSA) return [1, 'Hay algo de chance de lluvia (' + c.prob + '%)'];
+    return null;
+  }
+  const lindo = (c) => 'se sienten ' + g0(c.feels) + ', sin lluvia ni viento fuerte';
+
+  const caminar = (hs) => porHora(hs, (c) => {
+    if (deMadrugada(c)) return [null, 'Es muy tarde para salir'];
+    if (c.gust >= 55) return [0, 'Ráfagas de ' + Math.round(c.gust) + ' km/h'];
+    return aireLibre(c, 28, 33) || (c.gust >= 40 ? [1, 'Ráfagas de ' + Math.round(c.gust) + ' km/h'] : [2, '']);
+  }, lindo);
+
+  // En bici el viento pesa más, y de noche hacen falta luces.
+  const bici = (hs) => porHora(hs, (c) => {
+    if (deMadrugada(c)) return [null, 'Es muy tarde para salir'];
+    if (c.wind >= 32 || c.gust >= 50) return [0, 'Demasiado viento: ráfagas de ' + Math.round(c.gust) + ' km/h'];
+    const a = aireLibre(c, 30, 34);
+    if (a) return a;
+    if (c.wind >= 20 || c.gust >= 35) return [1, 'Viento de ' + Math.round(c.wind) + ' km/h, con ráfagas de ' + Math.round(c.gust)];
+    return c.light ? [2, ''] : [1, 'Está oscuro: llevá luces y algo reflectante'];
+  }, lindo);
+
+  // Asfalto al sol, a ojo: con 25° de aire y sol pleno ronda los 50°. Guarda calor un rato.
+  const asfalto = (hs, k) => Math.max(hs[k].temp + hs[k].sun * 0.03, k ? hs[k - 1].temp + hs[k - 1].sun * 0.022 : 0);
+  const perro = (hs) => porHora(hs, (c, k) => {
+    if (deMadrugada(c)) return [null, 'Es muy tarde para salir'];
+    if (c.prob >= POSIBLE) return [0, lluviaEn(c)];
+    const piso = asfalto(hs, k);
+    if (piso >= 50) return [0, 'El asfalto puede quemarle las patas (' + g0(piso) + ')'];
+    if (c.feels >= 32) return [0, 'Mucho calor para el perro: se sienten ' + g0(c.feels)];
+    if (piso >= 43) return [1, 'El asfalto está caliente: andá por la sombra o el pasto'];
+    if (c.gust >= 55) return [0, 'Ráfagas de ' + Math.round(c.gust) + ' km/h'];
+    if (c.feels >= 27) return [1, 'Hace calor, se sienten ' + g0(c.feels) + ': llevale agua'];
+    if (c.feels <= 2) return [1, 'Hace frío, se sienten ' + g0(c.feels) + ': vuelta corta'];
+    if (c.prob >= DUDOSA) return [1, 'Hay algo de chance de lluvia (' + c.prob + '%)'];
+    return [2, ''];
+  }, (c) => 'se sienten ' + g0(c.feels) + ' y el piso no quema');
+
+  const uvTxt = (c) => 'UV ' + Math.round(c.uv);
+  const sol = (hs) => porHora(hs, (c) => {
+    if (!c.light || c.uv < 1) return [null, c.light ? 'Hay muy poco sol' : 'No hay sol'];
+    if (c.prob >= POSIBLE) return [0, lluviaEn(c)];
+    if (c.uv >= 8) return [0, 'Sol demasiado fuerte (' + uvTxt(c) + ')'];
+    if (c.feels >= 35) return [0, 'Mucho calor: se sienten ' + g0(c.feels)];
+    if (c.uv >= 6) return [1, 'Sol fuerte (' + uvTxt(c) + '): poco rato y con protector'];
+    if (c.nubes >= 80) return [1, 'Está muy nublado'];
+    if (c.feels <= 14) return [1, 'Está fresco para tomar sol, se sienten ' + g0(c.feels)];
+    return [2, ''];
+  }, (c) => uvTxt(c) + (c.uv >= 3 ? ', moderado: usá protector' : ', bajo: el sol está suave'));
+
+  const ventilar = (hs) => porHora(hs, (c) => {
+    if (c.raining || c.prob >= 50) return [0, lluviaEn(c)];
+    if (c.gust >= 45) return [0, 'Ráfagas de ' + Math.round(c.gust) + ' km/h: entra tierra'];
+    if (c.temp >= 29) return [0, 'Afuera hace ' + g0(c.temp) + ': entraría calor'];
+    if (c.temp >= 26) return [1, 'Afuera hace ' + g0(c.temp) + ', refresca poco'];
+    if (c.temp < 14) return [1, 'Afuera hace ' + g0(c.temp) + ': con 10 minutos alcanza'];
+    if (c.hum >= 90) return [1, 'El aire de afuera está muy húmedo'];
+    return [2, ''];
+  }, (c) => 'afuera hace ' + g0(c.temp) + ', ideal para abrir todo');
+
+  // El pasto mojado se corta mal: se esperan unas horas después de la lluvia y del rocío.
+  const pasto = (hs, llovio) => porHora(hs, (c, k) => {
+    if (c.prob >= POSIBLE) return [0, lluviaEn(c)];
+    if (!c.light || c.hour < 8 || c.hour >= 21) return [null, c.light ? 'Es temprano para hacer ruido' : 'Está oscuro'];
+    if ((k < 4 && llovio && llovio.h6 >= 1) || hs.slice(Math.max(0, k - 5), k).some(x => x.raining || (x.prob >= 50 && x.rain >= 0.5))) return [0, 'El pasto está mojado por la lluvia'];
+    if (c.hum >= 88) return [0, 'El pasto está mojado por la humedad'];
+    if (c.feels >= 33) return [0, 'Mucho calor: se sienten ' + g0(c.feels)];
+    if (c.uv >= 8) return [1, 'Sol muy fuerte (' + uvTxt(c) + '): gorra, protector y agua'];
+    if (c.feels >= 29) return [1, 'Hace calor, se sienten ' + g0(c.feels)];
+    if (c.prob >= DUDOSA) return [1, 'Hay algo de chance de lluvia (' + c.prob + '%)'];
+    return [2, ''];
+  }, (c) => 'pasto seco y se sienten ' + g0(c.feels));
+
   // Lluvia caída según el contador diario de la estación (vuelve a cero a medianoche).
   // filas: [{ observed_at, rain_daily_mm }] ascendentes. dayOf: ms → fecha local.
   function lluviaCaida(filas, now, dayOf) {
     const v = (filas || []).filter(r => isNum(r.rain_daily_mm)).map(r => ({ t: Date.parse(r.observed_at), d: Number(r.rain_daily_mm) }));
     if (v.length < 2) return null;
-    const out = { h24: 0, h48: 0, h72: 0 };
+    const out = { h6: 0, h24: 0, h48: 0, h72: 0 };
     for (let i = 1; i < v.length; i++) {
       const a = v[i - 1], c = v[i];
       const mm = c.d >= a.d ? c.d - a.d : dayOf(a.t) !== dayOf(c.t) ? c.d : 0;
-      [24, 48, 72].forEach(h => { if (c.t > now - h * H) out['h' + h] += mm; });
+      [6, 24, 48, 72].forEach(h => { if (c.t > now - h * H) out['h' + h] += mm; });
     }
     Object.keys(out).forEach(k => { out[k] = Math.round(out[k] * 10) / 10; });
     return out;
@@ -217,7 +322,8 @@
   function calcular({ om, now, est, llovio }) {
     const hs = horas(om, now, est);
     if (hs.length < AHEAD + LIMPIO_H || hs[0].from > now) return null;
-    return { horas: hs.slice(0, AHEAD), ropa: ropa(hs, now), riego: riego(hs, now, llovio), auto: auto(hs), asado: asado(hs, now) };
+    return { horas: hs.slice(0, AHEAD), ropa: ropa(hs, now), riego: riego(hs, now, llovio), auto: auto(hs),
+      pasto: pasto(hs, llovio), ventilar: ventilar(hs), caminar: caminar(hs), bici: bici(hs), perro: perro(hs), sol: sol(hs), asado: asado(hs, now) };
   }
 
   window.ConvieneReglas = { calcular, lluviaCaida };
