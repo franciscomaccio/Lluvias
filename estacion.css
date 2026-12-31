@@ -535,3 +535,18 @@ dialog.evento-dlg .ev-datos dd { font-size: 15px; color: var(--ink); }
   color: var(--ink); font: 400 14.5px/1.35 var(--font-body); text-align: left; cursor: pointer; }
 .ev-lista button span { flex: 0 0 52px; color: var(--accent); }
 .ev-lista button:hover { color: var(--accent); }
+
+/* Cartel de año nuevo: dibujo y lluvia del año que terminó. */
+.ev-dibujo svg { display: block; width: 100%; height: auto; }
+.ev-dibujo text { font: 600 78px var(--font-display); fill: #fff; }
+.ev-titila { animation: ev-titila 3.4s ease-in-out infinite; }
+.ev-fugaz { animation: ev-fugaz 7s ease-out infinite; }
+@keyframes ev-titila { 50% { opacity: .15; } }
+@keyframes ev-fugaz { 0% { transform: translateX(-60px); opacity: 0; } 5% { opacity: 1; } 16%, 100% { transform: translateX(70px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ev-titila, .ev-fugaz { animation: none; } }
+.ev-total { margin: 0 0 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.ev-total span { display: block; font-size: 14px; line-height: 1.45; color: var(--ink-soft); }
+.ev-total b { display: block; margin: 2px 0 4px; font: 600 50px/1.05 var(--font-display); color: var(--accent); }
+.ev-total small { font-size: 22px; }
+dialog.evento-dlg .ev-datos.ev-dos { display: grid; grid-template-columns: 1fr 1fr; }
+.ev-recap { display: block; box-sizing: border-box; width: 100%; height: auto; padding: 12px; text-align: center; text-decoration: none; }

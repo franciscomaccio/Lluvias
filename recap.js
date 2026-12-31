@@ -70,6 +70,8 @@
     const y0 = +firstDay.slice(0, 4), y1 = +today().slice(0, 4);
     years = [];
     for (let y = y0; y <= y1; y++) years.push(y);
+    const pedido = +new URLSearchParams(location.search).get('anio'); // ?anio=2026 abre ese año
+    if (years.includes(pedido)) year = pedido;
     build();
   }
 
