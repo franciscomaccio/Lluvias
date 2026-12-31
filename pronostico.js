@@ -1,4 +1,10 @@
-// Pronóstico corto (próximas 6 a 12 h) con los datos de la estación.
+// Pronóstico corto (próximas 12 h).
+// 1) pronosticoCombinado: la lluvia sale del pronóstico por hora de Open-Meteo y la estación dice
+//    si ya está lloviendo. Es lo que se muestra en la tarjeta.
+// 2) pronosticoCorto: solo con la estación, método Zambretti. Queda en el detalle y se muestra en
+//    la tarjeta únicamente si no hay pronóstico de Open-Meteo. En diciembre de 2026 se comparó con
+//    25 días de lecturas y casi no anticipaba la lluvia.
+//
 // Método Zambretti (barómetro de Negretti & Zambra, 1915) adaptado al hemisferio sur:
 // usa la presión, su tendencia en 3 h, el viento y la época del año. Además:
 // - compara la presión con la normal de Córdoba para ese mes,
@@ -137,5 +143,53 @@
     };
   }
 
+  // ---------- Combinado: Open-Meteo + lluvia medida ----------
+  const HOUR = 3600e3, AHEAD = 12;
+  const POSIBLE = 40, PROBABLE = 60; // % de probabilidad de lluvia en la hora más comprometida
+  // om: { t: [ms], prob: [%], rain: [mm], code: [WMO] } por hora; cada valor de lluvia es de la hora
+  // que TERMINA en t. now: ms. raining: si la estación está midiendo lluvia ahora.
+  // Devuelve null si el pronóstico no cubre las próximas horas (viejo o incompleto).
+  function combined(om, opts) {
+    if (!om || !om.t) return null;
+    const now = opts.now, raining = !!opts.raining;
+    const hrs = [];
+    om.t.forEach((t, i) => {
+      if (t <= now || t > now + AHEAD * HOUR || !isNum(om.prob && om.prob[i])) return;
+      hrs.push({ from: t - HOUR, t, prob: Number(om.prob[i]), rain: om.rain && isNum(om.rain[i]) ? Number(om.rain[i]) : null,
+        code: om.code && isNum(om.code[i]) ? Number(om.code[i]) : null });
+    });
+    if (hrs.length < AHEAD - 1) return null;
+
+    const peak = hrs.reduce((a, h) => h.prob > a.prob ? h : a);
+    const start = hrs.find(h => h.prob >= POSIBLE) || null;
+    const mm = hrs.every(h => h.rain === null) ? null : hrs.reduce((a, h) => a + (h.rain || 0), 0);
+    const storm = hrs.some(h => h.code >= 95 && h.prob >= POSIBLE);
+
+    // Cielo: lo que más se repite en las 12 h (los códigos de lluvia cuentan como nublado).
+    const sky = { sol: 0, parcial: 0, nublado: 0 };
+    hrs.forEach(h => { if (h.code !== null) sky[h.code <= 1 ? 'sol' : h.code === 2 ? 'parcial' : 'nublado']++; });
+    const cielo = Object.keys(sky).reduce((a, k) => sky[k] > sky[a] ? k : a, 'parcial');
+
+    // Hora desde la que puede llover; null si es ya mismo.
+    const since = start && start.from > now ? start.from : null;
+    let text, icon;
+    if (raining) {
+      // Si pasadas las próximas 2 h todavía hay chances, no se dice que para.
+      const sigue = hrs.some(h => h.from >= now + 2 * HOUR && h.prob >= POSIBLE);
+      icon = storm ? 'tormenta' : 'lluvia';
+      text = sigue ? 'Llueve y puede seguir' : 'Llueve, después pararía';
+    } else if (peak.prob >= POSIBLE) {
+      const fuerte = peak.prob >= PROBABLE;
+      icon = storm ? 'tormenta' : 'lluvia';
+      text = storm ? (fuerte ? 'Tormentas probables' : 'Posibles tormentas') : (fuerte ? 'Lluvia probable' : 'Puede llover');
+    } else if (peak.prob >= 20) {
+      icon = cielo === 'sol' ? 'parcial' : cielo; text = 'Poca chance de lluvia';
+    } else {
+      icon = cielo; text = 'Sin lluvia a la vista';
+    }
+    return { text, icon, since: raining ? null : since, prob: peak.prob, peakFrom: peak.from, peakTo: peak.t, mm, raining };
+  }
+
   window.pronosticoCorto = forecast;
+  window.pronosticoCombinado = combined;
 })();
