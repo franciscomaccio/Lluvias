@@ -47,9 +47,81 @@
     return t.charAt(0).toUpperCase() + t.slice(1);
   };
 
-  async function mostrar(ev) {
+  // ---------- Año nuevo: dibujo y lluvia del año que terminó ----------
+  const num = (v) => Math.round(v).toLocaleString('es-AR');
+  const conCero = (p) => String(p).padStart(2, '0');
+  async function tabla(ruta) {
+    const r = await fetch(SUPABASE_URL + '/rest/v1/' + ruta, { headers: { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + SUPABASE_ANON_KEY }, signal: AbortSignal.timeout(5000) });
+    if (!r.ok) throw new Error(ruta.split('?')[0] + ' ' + r.status);
+    return r.json();
+  }
+  // Mismas cuentas que el Recap: registro de la zona principal y, si falta un día, lo que midió la estación.
+  async function lluviaDelAnio(y) {
+    const [zona] = await tabla('profiles?select=id&is_default=eq.true&limit=1');
+    const rango = (c) => c + '=gte.' + (y - 1) + '-01-01&' + c + '=lte.' + y + '-12-31';
+    const [reg, est] = await Promise.all([
+      tabla('rain_entries?select=date,mm&user_id=eq.' + zona.id + '&' + rango('date')),
+      tabla('station_daily?select=day,rain_mm&' + rango('day')),
+    ]);
+    const mm = new Map(est.map(r => [r.day, Number(r.rain_mm) || 0]));
+    reg.forEach(r => mm.set(r.date, Number(r.mm)));
+    const s = { total: 0, previo: 0, dias: 0, top: null, topMm: 0, seca: 0, enCurso: hoy() <= y + '-12-31' };
+    let racha = 0;
+    for (let t = Date.UTC(y - 1, 0, 1); ; t += 864e5) {
+      const f = new Date(t), d = f.getUTCFullYear() + '-' + conCero(f.getUTCMonth() + 1) + '-' + conCero(f.getUTCDate());
+      if (d > y + '-12-31' || d > hoy()) break;
+      const v = mm.get(d) || 0;
+      if (+d.slice(0, 4) < y) { s.previo += v; continue; }
+      s.total += v;
+      if (v >= 0.5) { s.dias++; racha = 0; } else s.seca = Math.max(s.seca, ++racha);
+      if (v > s.topMm) { s.topMm = v; s.top = d; }
+    }
+    if (!s.total) throw new Error('sin lluvia de ' + y);
+    return s;
+  }
+  function resumenLluvia(y, s) {
+    const dif = s.total - s.previo;
+    const top = new Date(s.top + 'T12:00:00-03:00').toLocaleDateString('es-AR', { timeZone: TZ, day: 'numeric', month: 'long' });
+    const datos = [
+      ['Días con lluvia', num(s.dias)],
+      ['El día que más llovió', top + ', ' + num(s.topMm) + ' mm'],
+      ['Más días seguidos sin lluvia', num(s.seca)],
+    ];
+    if (s.previo) datos.push(['Contra ' + (y - 1), Math.abs(dif) < 1 ? 'casi igual' : num(Math.abs(dif)) + ' mm ' + (dif > 0 ? 'más' : 'menos')]);
+    return '<div class="ev-total"><span>' + (s.enCurso ? 'En ' + y + ' llovieron, hasta hoy' : 'En ' + y + ' llovieron') + '</span>' +
+      '<b>' + num(s.total) + ' <small>mm</small></b>' +
+      '<span>Son ' + num(s.total) + ' litros de agua en cada metro cuadrado de patio.</span></div>' +
+      '<dl class="ev-datos ev-dos">' + datos.map(d => '<div><dt>' + esc(d[0]) + '</dt><dd>' + esc(d[1]) + '</dd></div>').join('') + '</dl>';
+  }
+  // Las sierras de noche, con fuegos artificiales y unas gotas.
+  function dibujoAnioNuevo(anio) {
+    const fuego = (x, y, r, color, demora) => {
+      let h = '';
+      for (let i = 0; i < 14; i++) {
+        const g = i * Math.PI / 7, l = i % 2 ? r : r * .72, c = Math.cos(g), s = Math.sin(g);
+        h += '<path d="M' + (c * l * .38).toFixed(1) + ' ' + (s * l * .38).toFixed(1) + 'L' + (c * l).toFixed(1) + ' ' + (s * l).toFixed(1) + '"/>' +
+          '<circle cx="' + (c * l * 1.13).toFixed(1) + '" cy="' + (s * l * 1.13).toFixed(1) + '" r="1.5"/>';
+      }
+      return '<g transform="translate(' + x + ' ' + y + ')"><g class="ev-fuego" style="animation-delay:' + demora + 's" stroke="' + color + '" fill="' + color + '">' + h + '</g></g>';
+    };
+    let gotas = '';
+    for (let i = 0; i < 16; i++) gotas += '<path class="ev-gota" style="animation-delay:-' + (i * .37 % 1.9).toFixed(2) + 's" d="M' + (12 + i * 25.5) + ' ' + (-14 + i * 53 % 40) + 'l-2.5 11"/>';
+    return '<div class="ev-dibujo"><svg viewBox="0 0 400 230" role="img" aria-label="Fuegos artificiales sobre las sierras, con el número ' + anio + '">' +
+      '<defs><linearGradient id="ev-cielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#071525"/><stop offset=".65" stop-color="#123a5c"/><stop offset="1" stop-color="#2b6a8c"/></linearGradient></defs>' +
+      '<rect width="400" height="230" fill="url(#ev-cielo)"/><g>' + gotas + '</g>' +
+      fuego(78, 62, 42, '#ffc83d', 0) + fuego(318, 54, 36, '#5cc8f5', -1.1) + fuego(204, 40, 28, '#ff8f70', -2.1) +
+      '<path fill="#0d2a40" d="M0 186L52 158L96 178L150 146L206 176L262 150L318 180L362 160L400 176V230H0Z"/>' +
+      '<path fill="#081a28" d="M0 208Q60 184 124 203T262 200T400 196V230H0Z"/>' +
+      '<text x="200" y="146" text-anchor="middle">' + anio + '</text></svg></div>';
+  }
+
+  async function mostrar(ev, solo) {
     const t = (await json('tipos'))[ev.tipo];
     if (!t) return;
+    const anioNuevo = ev.tipo === 'anio-nuevo', anio = +ev.fecha.slice(0, 4) - 1; // anio: el que terminó
+    const lluvia = anioNuevo ? await lluviaDelAnio(anio).then(s => resumenLluvia(anio, s)).catch(e => { console.error(e); return ''; }) : '';
+    // Al entrar no se pone encima de otro cuadro que se haya abierto mientras cargaba.
+    if (solo && document.querySelector('dialog[open]')) return;
     if (!dlg) crear();
     const f = t.foto;
     // Fuera del día del evento (desde Configuración), "Hoy" y "Esta noche" no corresponden.
@@ -60,16 +132,18 @@
       titulo = titulo.charAt(0).toUpperCase() + titulo.slice(1);
     }
     dlg.dataset.id = enFecha ? ev.id : ''; // mirarlo antes desde Configuración no cuenta como visto
-    dlg.innerHTML =
+    dlg.innerHTML = (anioNuevo ? dibujoAnioNuevo(anio + 1) : '') +
       (f ? '<figure class="ev-foto"><img src="eventos/fotos/' + esc(f.archivo) + '" alt="' + esc(f.alt) + '">' +
         '<figcaption>' + esc(f.nota) + '. Foto: <a href="' + esc(f.url) + '" target="_blank" rel="noopener">' + esc(f.autor) + '</a></figcaption></figure>' : '') +
       '<button type="button" class="ev-x" data-cerrar aria-label="Cerrar">×</button>' +
-      '<div class="ev-cuerpo"><p class="ev-fecha">' + esc(fechaLarga(ev.fecha)) + '</p>' +
+      '<div class="ev-cuerpo">' + (anioNuevo ? '' : '<p class="ev-fecha">' + esc(fechaLarga(ev.fecha)) + '</p>') +
       '<h2 id="ev-titulo">' + esc(titulo) + '</h2>' +
-      (enFecha ? '<p class="ev-resumen">' + esc(ev.avisos[0].texto) + '</p>' : '') +
+      (anioNuevo ? '<p class="ev-resumen">Gracias por acompañarnos, con lluvia o con sol.</p>' + lluvia
+        : enFecha ? '<p class="ev-resumen">' + esc(ev.avisos[0].texto) + '</p>' : '') +
       (ev.datos.length ? '<dl class="ev-datos">' + ev.datos.map(d => '<div><dt>' + esc(d[0]) + '</dt><dd>' + esc(d[1]) + '</dd></div>').join('') + '</dl>' : '') +
       t.info.map(p => '<p>' + esc(p) + '</p>').join('') +
-      '<button type="button" class="tbtn primary ev-ok" data-cerrar>Entendido</button></div>';
+      (lluvia ? '<a class="tbtn ev-recap" data-cerrar href="recap.html?anio=' + anio + '">Ver el recap de ' + anio + '</a>' : '') +
+      '<button type="button" class="tbtn primary ev-ok" data-cerrar>' + (anioNuevo ? '¡Feliz año!' : 'Entendido') + '</button></div>';
     const img = dlg.querySelector('img');
     if (img) img.addEventListener('error', () => img.closest('figure').remove());
     if (!dlg.open) dlg.showModal();
@@ -86,7 +160,7 @@
     const ev = (await delAnio(hoy().slice(0, 4))).find(e =>
       ahora >= Date.parse(e.desde) && ahora < Date.parse(e.hasta) && !ya.includes(e.id));
     if (!ev || document.querySelector('dialog[open]') || document.body.classList.contains('story')) return;
-    await mostrar(ev);
+    await mostrar(ev, true);
     poner(SESION, hoy(), sessionStorage);
   }
   const pedido = new URLSearchParams(location.search).get('evento');
