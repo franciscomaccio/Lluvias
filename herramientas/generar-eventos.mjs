@@ -175,6 +175,17 @@ for (let y = DESDE; y <= HASTA; y++) {
   deDia('santa-rosa', 'clima', y + '-08-30', 'Hoy es Santa Rosa: ¿llega la tormenta?',
     'En 57 de cada 100 años hubo tormenta entre el 25 de agosto y el 4 de septiembre, según el SMN.',
     [['Con tormenta', '67 de 118 años (1906 a 2023)']]);
+  // Nochebuena y fin de año: aviso y cartel desde las 19 hasta la medianoche.
+  for (const [d, titulo] of [[y + '-12-24', 'Nochebuena sin pirotecnia'], [y + '-12-31', 'Fin de año sin pirotecnia']]) {
+    sumar('pirotecnia', 'clima', d, titulo,
+      [[a(d, '19:00'), titulo, 'Cuidemos el aire, el monte, los animales y a quienes sufren el ruido. Esta noche, que brillen las estrellas.']],
+      a(d, '19:00'), a(masDias(d, 1), '00:00'), [
+        ['El aire', 'El humo deja partículas finas que respiramos durante horas y tapa las estrellas'],
+        ['El fuego', 'Una chispa en el pasto seco puede terminar en un incendio'],
+        ['Los animales', 'El estruendo los aterra: se escapan, se pierden y se lastiman'],
+        ['Las personas', 'Sufren el ruido bebés, personas mayores y muchas personas con autismo'],
+      ]);
+  }
   deDia('tormentas', 'clima', y + '-10-01', 'Empieza la época de tormentas en Córdoba',
     'De octubre a marzo cae más del 80 % de la lluvia del año. En primavera son más probables las de granizo.',
     [['Lluvia normal', '679 de 816 mm, de octubre a marzo'], ['Mes más lluvioso', 'diciembre, 144 mm']]);
