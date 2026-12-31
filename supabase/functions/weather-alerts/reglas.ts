@@ -8,6 +8,7 @@
 //   helada   afuera bajó de 0°
 //   cielo    solsticios, eclipses, lluvias de estrellas... (calendario de /eventos)
 //   clima    fechas del clima: Santa Rosa, época de tormentas... (calendario de /eventos)
+//   resumen  todos los días a las 8: máxima, mínima, lluvia, viento y UV (ver resumen.ts)
 // De noche (23 a 7 h) solo se manda granizo; el resumen de una lluvia nocturna
 // y la helada se avisan a la mañana.
 
@@ -22,7 +23,7 @@ export const NIGHT_TO = 7;
 const MIN = 60e3;
 const HOUR = 3600e3;
 
-export type Kind = "lluvia" | "rafaga" | "granizo" | "presion" | "helada" | "smn" | "cielo" | "clima";
+export type Kind = "lluvia" | "rafaga" | "granizo" | "presion" | "helada" | "smn" | "cielo" | "clima" | "resumen";
 
 export interface Reading {
   observed_at: string;
@@ -67,13 +68,14 @@ export interface State {
   frostDay?: string;
   smnSent?: Record<string, number>; // alerta del SMN (id + nivel) -> cuándo se avisó
   eventosSent?: Record<string, number>; // aviso del calendario (id + hora) -> cuándo se mandó
+  resumenDay?: string; // último día con el resumen de la mañana mandado
 }
 
-const isNum = (v: unknown): v is number => v !== null && v !== undefined && v !== "" && !isNaN(Number(v));
+export const isNum = (v: unknown): v is number => v !== null && v !== undefined && v !== "" && !isNaN(Number(v));
 const ms = (r: Reading) => new Date(r.observed_at).getTime();
-const fmt = (v: number, d = 0) =>
+export const fmt = (v: number, d = 0) =>
   Number(v).toLocaleString("es-AR", { minimumFractionDigits: d, maximumFractionDigits: d });
-const hourOf = (t: number) =>
+export const hourOf = (t: number) =>
   Number(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hourCycle: "h23" }).format(new Date(t)));
 export const timeLabel = (t: number) =>
   new Date(t).toLocaleTimeString("es-AR", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -85,7 +87,7 @@ export function isNight(t: number): boolean {
 }
 
 const DIRS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
-const dirName = (deg: number) => DIRS[Math.round(((deg % 360) + 360) % 360 / 22.5) % 16];
+export const dirName = (deg: number) => DIRS[Math.round(((deg % 360) + 360) % 360 / 22.5) % 16];
 
 function duration(msec: number): string {
   const m = Math.max(1, Math.round(msec / MIN));

@@ -4,11 +4,12 @@
 //
 // POST {"prueba": true} con la sesión de un usuario habilitado: le manda un aviso de prueba
 // solo a sus celulares.
-// ?debug: calcula todo pero no manda ni guarda nada.
+// ?debug: calcula todo pero no manda ni guarda nada; incluye cómo sería el resumen de la mañana ahora.
 // POST {"clave": true}: devuelve la clave pública VAPID para suscribir el celular.
 import { createClient, SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import * as webpush from "jsr:@negrel/webpush@0.5.0";
 import { Alert, dayKey, evaluate, evaluateEventos, evaluateSmn, Evento, Forecast, HOME, Kind, SmnAlert, State, TZ } from "./reglas.ts";
+import { armarResumen, PorHora, tocaResumen } from "./resumen.ts";
 
 const CONTACT = "https://climatejas.pages.dev";
 
@@ -70,6 +71,24 @@ async function forecast(): Promise<Forecast | null> {
       hailCode: codes.some((c) => c === 96 || c === 99),
     };
   } catch (_e) {
+    return null;
+  }
+}
+
+// Pronóstico por hora de hoy para el resumen de la mañana, en la ubicación de la estación principal.
+async function porHora(db: SupabaseClient): Promise<PorHora | null> {
+  try {
+    const { data: st } = await db.from("stations").select("lat, lon").eq("builtin", true).maybeSingle();
+    const u = "https://api.open-meteo.com/v1/forecast?latitude=" + (st?.lat ?? HOME.lat) + "&longitude=" + (st?.lon ?? HOME.lon) +
+      "&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_gusts_10m,wind_direction_10m,uv_index" +
+      "&forecast_days=2&timeformat=unixtime&timezone=" + encodeURIComponent(TZ);
+    const r = await fetch(u, { signal: AbortSignal.timeout(10000) });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const h = (await r.json()).hourly;
+    return { t: h.time.map((s: number) => s * 1000), temp: h.temperature_2m, prob: h.precipitation_probability, rain: h.precipitation,
+      code: h.weather_code, gust: h.wind_gusts_10m, dir: h.wind_direction_10m, uv: h.uv_index };
+  } catch (e) {
+    console.error("resumen", String(e)); // se reintenta en la próxima pasada
     return null;
   }
 }
@@ -160,7 +179,15 @@ Deno.serve(async (req: Request) => {
   const state = ev.state;
   const info = station.info;
 
-  if (url.searchParams.has("debug")) return json({ ok: true, alerts, state, info, fc, eventos: evs.length });
+  const debug = url.searchParams.has("debug");
+  const toca = tocaResumen(state, now);
+  const resumen = toca || debug ? armarResumen(await porHora(db), series, now) : null;
+  if (toca && resumen) {
+    state.resumenDay = dayKey(now);
+    alerts.push(resumen);
+  }
+
+  if (debug) return json({ ok: true, resumen, alerts, state, info, fc, eventos: evs.length });
 
   const { error: stErr } = await db.from("alert_state")
     .upsert({ id: "main", data: state, updated_at: new Date().toISOString() });

@@ -6,6 +6,7 @@
 (() => {
   'use strict';
   const KINDS = [
+    ['resumen', 'Resumen de la mañana', 'Todos los días a las 8: máxima, mínima, chance de lluvia y a qué hora, viento y UV.'],
     ['lluvia', 'Lluvia', 'Cuando empieza a llover en la estación, y cuánto cayó cuando para.'],
     ['rafaga', 'Ráfaga fuerte', 'Ráfagas de 60 km/h o más.'],
     ['granizo', 'Riesgo de granizo alto', 'Estimación con el pronóstico de tormentas. Es el único que llega de noche.'],
@@ -15,7 +16,7 @@
     ['cielo', 'Eventos del cielo', 'Solsticios, equinoccios, eclipses, lluvias de estrellas, superluna y planetas.'],
     ['clima', 'Fechas del clima', 'Santa Rosa, veranito de San Juan, comienzo de la época de tormentas y de incendios.'],
   ];
-  const DEFAULTS = { lluvia: true, rafaga: true, granizo: true, presion: true, helada: true, smn: true, cielo: true, clima: true };
+  const DEFAULTS = { resumen: true, lluvia: true, rafaga: true, granizo: true, presion: true, helada: true, smn: true, cielo: true, clima: true };
   const PREFS_KEY = 'climaAvisos';
   const QUIERE_KEY = 'climaAvisosActivos';   // 'si' o 'no': lo último que se eligió en este celular
   const POSTERGADO_KEY = 'climaAvisosDespues'; // hasta cuándo no mostrar el cartelito ("Ahora no")
