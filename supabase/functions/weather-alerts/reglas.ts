@@ -6,6 +6,9 @@
 //   granizo  riesgo de granizo alto (estimación con Open-Meteo)
 //   presion  la presión baja rápido (sin contar la marea diaria)
 //   helada   afuera bajó de 0°
+//   cielo    solsticios, eclipses, lluvias de estrellas... (calendario de /eventos)
+//   clima    fechas del clima: Santa Rosa, época de tormentas... (calendario de /eventos)
+//   resumen  todos los días a las 8: máxima, mínima, lluvia, viento y UV (ver resumen.ts)
 // De noche (23 a 7 h) solo se manda granizo; el resumen de una lluvia nocturna
 // y la helada se avisan a la mañana.
 
@@ -20,7 +23,7 @@ export const NIGHT_TO = 7;
 const MIN = 60e3;
 const HOUR = 3600e3;
 
-export type Kind = "lluvia" | "rafaga" | "granizo" | "presion" | "helada" | "smn";
+export type Kind = "lluvia" | "rafaga" | "granizo" | "presion" | "helada" | "smn" | "cielo" | "clima" | "resumen";
 
 export interface Reading {
   observed_at: string;
@@ -64,13 +67,15 @@ export interface State {
   hailAt?: number;
   frostDay?: string;
   smnSent?: Record<string, number>; // alerta del SMN (id + nivel) -> cuándo se avisó
+  eventosSent?: Record<string, number>; // aviso del calendario (id + hora) -> cuándo se mandó
+  resumenDay?: string; // último día con el resumen de la mañana mandado
 }
 
-const isNum = (v: unknown): v is number => v !== null && v !== undefined && v !== "" && !isNaN(Number(v));
+export const isNum = (v: unknown): v is number => v !== null && v !== undefined && v !== "" && !isNaN(Number(v));
 const ms = (r: Reading) => new Date(r.observed_at).getTime();
-const fmt = (v: number, d = 0) =>
+export const fmt = (v: number, d = 0) =>
   Number(v).toLocaleString("es-AR", { minimumFractionDigits: d, maximumFractionDigits: d });
-const hourOf = (t: number) =>
+export const hourOf = (t: number) =>
   Number(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hourCycle: "h23" }).format(new Date(t)));
 export const timeLabel = (t: number) =>
   new Date(t).toLocaleTimeString("es-AR", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -82,7 +87,7 @@ export function isNight(t: number): boolean {
 }
 
 const DIRS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
-const dirName = (deg: number) => DIRS[Math.round(((deg % 360) + 360) % 360 / 22.5) % 16];
+export const dirName = (deg: number) => DIRS[Math.round(((deg % 360) + 360) % 360 / 22.5) % 16];
 
 function duration(msec: number): string {
   const m = Math.max(1, Math.round(msec / MIN));
@@ -364,5 +369,42 @@ export function evaluateSmn(rows: SmnAlert[], prev: State, now: number): { alert
   // Se olvidan las de hace más de 3 días.
   for (const k of Object.keys(sent)) if (now - sent[k] > 72 * HOUR) delete sent[k];
   st.smnSent = sent;
+  return { alerts, state: st };
+}
+
+// ---------- Eventos del año ----------
+// Calendario de eventos/AAAA.json (lo genera herramientas/generar-eventos.mjs). Cada aviso trae su
+// hora, siempre de día; si la función estuvo caída, se manda igual hasta 3 horas después.
+export interface Evento {
+  id: string;
+  tipo: string;
+  grupo: "cielo" | "clima";
+  avisos: { t: string; titulo: string; texto: string }[];
+}
+const EVENTO_TARDE = 3 * HOUR;
+
+export function evaluateEventos(eventos: Evento[], prev: State, now: number): { alerts: Alert[]; state: State } {
+  const st: State = JSON.parse(JSON.stringify(prev || {}));
+  const sent = st.eventosSent ?? {};
+  const alerts: Alert[] = [];
+  for (const e of eventos) {
+    e.avisos.forEach((a, i) => {
+      const t = Date.parse(a.t), key = e.id + "|" + i;
+      // El segundo aviso de un eclipse ("en un rato empieza") no sirve si ya empezó.
+      const late = i > 0 ? HOUR : EVENTO_TARDE;
+      if (now < t || now >= t + late || sent[key]) return;
+      sent[key] = now;
+      alerts.push({
+        kind: e.grupo,
+        title: a.titulo,
+        body: a.texto,
+        url: "./?evento=" + e.id,
+        tag: "evento-" + e.tipo,
+        ttl: i > 0 ? 3600 : 6 * 3600,
+      });
+    });
+  }
+  for (const k of Object.keys(sent)) if (now - sent[k] > 72 * HOUR) delete sent[k];
+  st.eventosSent = sent;
   return { alerts, state: st };
 }

@@ -134,7 +134,24 @@ body.story .card { border-radius: 0; }
 .c-hero { position: relative; }
 .wx-icon { position: absolute; right: 0; top: 30px; width: 260px; text-align: center; }
 .wx-icon:empty { display: none; }
-.wx-icon svg { width: 260px; height: 260px; }
+.wx-icon svg { width: 260px; height: 260px; overflow: visible; }
+/* Ícono animado. Al compartir (.quieta, .con-foto) queda quieto, así las gotas salen siempre. */
+.wx-icon .wx-rayos { animation: wx-gira 40s linear infinite; }
+.wx-icon .wx-nube { animation: wx-pasea 7s ease-in-out infinite; }
+.wx-icon .wx-gota { animation: wx-cae 1.3s linear infinite; }
+.wx-icon .wx-gota:nth-of-type(2) { animation-delay: -.45s; }
+.wx-icon .wx-gota:nth-of-type(3) { animation-delay: -.9s; }
+.wx-icon .wx-luna { transform-origin: 52px 50px; animation: wx-hamaca 9s ease-in-out infinite; }
+.wx-icon .wx-estrella { animation: wx-titila 3s ease-in-out infinite; }
+.wx-icon .wx-estrella:nth-of-type(2) { animation-delay: -1s; }
+.wx-icon .wx-estrella:nth-of-type(3) { animation-delay: -2.1s; }
+@keyframes wx-gira { to { transform: rotate(360deg); } }
+@keyframes wx-pasea { 0%, 100% { transform: translateX(-4px); } 50% { transform: translateX(5px); } }
+@keyframes wx-cae { 0% { transform: translate(3px, -9px); opacity: 0; } 25%, 65% { opacity: 1; } 100% { transform: translate(-4px, 11px); opacity: 0; } }
+@keyframes wx-hamaca { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+@keyframes wx-titila { 50% { opacity: .2; } }
+.card.quieta .wx-icon *, .card.con-foto .wx-icon * { animation: none; }
+@media (prefers-reduced-motion: reduce) { .wx-icon * { animation: none !important; } }
 .wx-label { font: 500 32px var(--font-body); color: var(--ink-soft); margin-top: -6px; }
 
 /* ---------- Puntitos de página (deslizar entre tarjetas) ---------- */
@@ -277,6 +294,14 @@ dialog.av-dlg h2 { padding-right: 24px; }
 .av-sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .av-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--line); }
 .av-msg { font-size: 13px; color: var(--ink-soft); }
+/* Cartelito cuando los avisos dejaron de andar en este celular. */
+.av-cartel { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 35; width: min(440px, calc(100vw - 24px));
+  padding: 14px 16px; border-radius: 16px; background: #12283a; border: 1px solid rgba(124, 196, 236, .35);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .45); color: var(--ink); font: 500 14.5px/1.45 var(--font-body); }
+.av-cartel p { margin: 0; }
+.av-cartel div { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+body.con-pestanas .av-cartel { bottom: calc(82px + env(safe-area-inset-bottom)); }
+body.story .av-cartel { display: none; }
 
 /* ---------- Compartir con foto de fondo (foto.js) ---------- */
 /* Mientras se captura: sin fondo propio y con recuadros más oscuros para que se lean sobre la foto. */
@@ -323,6 +348,8 @@ dialog.cfg-dlg { width: min(440px, calc(100vw - 24px)); max-height: calc(100vh -
   border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; }
 .cfg-form input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
 .cfg-form .tbtn { align-self: flex-start; padding: 9px 18px; }
+.cfg-form .cfg-hint { margin: 0; }
+.cfg-botones { display: flex; gap: 8px; }
 .cfg-pw { position: relative; display: block; }
 .cfg-pw input { padding-right: 44px !important; }
 .cfg-eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border: 0; background: none;
@@ -505,3 +532,46 @@ body.con-pestanas .widget-aviso { bottom: calc(82px + env(safe-area-inset-bottom
 .alerta-strip.flotante .as-dot { width: 7px; height: 7px; }
 .alerta-strip.flotante .as-text { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
 .alerta-strip.flotante .as-more { font-size: 10.5px; }
+
+/* ---------- Cartel de eventos del año (eventos.js) ---------- */
+dialog.evento-dlg { width: min(440px, calc(100vw - 28px)); max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); overflow-y: auto; padding: 0; }
+dialog.evento-dlg[open] { animation: ev-entra .28s ease-out; }
+@keyframes ev-entra { from { opacity: 0; transform: translateY(18px); } }
+@media (prefers-reduced-motion: reduce) { dialog.evento-dlg[open] { animation: none; } }
+.ev-foto { margin: 0; }
+.ev-foto img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: #0a131a; }
+.ev-foto figcaption { padding: 6px 22px 0; font-size: 11.5px; line-height: 1.4; color: var(--ink-faint); }
+dialog.evento-dlg .ev-foto a { color: inherit; }
+.ev-x { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border: 0; border-radius: 50%; cursor: pointer;
+  background: rgba(6, 12, 18, .62); color: #fff; font-size: 22px; line-height: 1; }
+.ev-cuerpo { padding: 14px 22px 22px; }
+.ev-cuerpo p { margin: 0 0 12px; font-size: 14.5px; line-height: 1.55; color: var(--ink-soft); }
+.ev-cuerpo .ev-fecha { margin: 0 0 4px; padding-right: 36px; font-size: 13px; color: var(--accent); }
+dialog.evento-dlg h2 { margin: 0 0 10px; font-size: 23px; line-height: 1.2; text-wrap: balance; }
+.ev-cuerpo .ev-resumen { font-size: 15.5px; color: var(--ink); }
+dialog.evento-dlg .ev-datos { display: flex; flex-wrap: wrap; gap: 10px 22px; margin: 0 0 14px; padding: 12px 0;
+  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+dialog.evento-dlg .ev-datos dt { text-transform: none; letter-spacing: 0; font-size: 12px; padding: 0; }
+dialog.evento-dlg .ev-datos dd { font-size: 15px; color: var(--ink); }
+.ev-ok { width: 100%; margin-top: 6px; padding: 12px; }
+.ev-prox { margin: 8px 0 4px; font-size: 12.5px; color: var(--ink-faint); }
+.ev-lista { list-style: none; margin: 0; padding: 0; }
+.ev-lista button { display: flex; gap: 12px; width: 100%; padding: 9px 0; border: 0; border-top: 1px solid var(--line); background: none;
+  color: var(--ink); font: 400 14.5px/1.35 var(--font-body); text-align: left; cursor: pointer; }
+.ev-lista button span { flex: 0 0 52px; color: var(--accent); }
+.ev-lista button:hover { color: var(--accent); }
+
+/* Cartel de año nuevo: dibujo y lluvia del año que terminó. */
+.ev-dibujo svg { display: block; width: 100%; height: auto; }
+.ev-dibujo text { font: 600 78px var(--font-display); fill: #fff; }
+.ev-titila { animation: ev-titila 3.4s ease-in-out infinite; }
+.ev-fugaz { animation: ev-fugaz 7s ease-out infinite; }
+@keyframes ev-titila { 50% { opacity: .15; } }
+@keyframes ev-fugaz { 0% { transform: translateX(-60px); opacity: 0; } 5% { opacity: 1; } 16%, 100% { transform: translateX(70px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ev-titila, .ev-fugaz { animation: none; } }
+.ev-total { margin: 0 0 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.ev-total span { display: block; font-size: 14px; line-height: 1.45; color: var(--ink-soft); }
+.ev-total b { display: block; margin: 2px 0 4px; font: 600 50px/1.05 var(--font-display); color: var(--accent); }
+.ev-total small { font-size: 22px; }
+dialog.evento-dlg .ev-datos.ev-dos { display: grid; grid-template-columns: 1fr 1fr; }
+.ev-recap { display: block; box-sizing: border-box; width: 100%; height: auto; padding: 12px; text-align: center; text-decoration: none; }

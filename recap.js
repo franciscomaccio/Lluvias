@@ -70,6 +70,8 @@
     const y0 = +firstDay.slice(0, 4), y1 = +today().slice(0, 4);
     years = [];
     for (let y = y0; y <= y1; y++) years.push(y);
+    const pedido = +new URLSearchParams(location.search).get('anio'); // ?anio=2026 abre ese año
+    if (years.includes(pedido)) year = pedido;
     build();
   }
 
@@ -243,7 +245,8 @@
       (e && e.gust ? fila('Ráfaga', fmt(e.gust.gust_max) + ' km/h') : '') +
       '</div>' +
       (s.completo ? '' : '<p class="r-text small">Datos hasta el ' + fecha(s.end) + '.</p>') +
-      '<div class="r-again no-captura" id="again">↺ Ver de nuevo</div>' });
+      '<div class="r-acciones no-captura"><div class="r-again" id="again">↺ Ver de nuevo</div>' +
+      '<div class="r-again r-video-btn" id="hacer-video">▶ Compartir en video</div></div>' });
     return L;
   }
 
@@ -260,14 +263,21 @@
     cont.innerHTML = lista.map((sl, i) => '<section class="r-slide" data-i="' + i + '">' + sl.html + '</section>').join('');
     const again = $('again');
     if (again) again.addEventListener('click', (ev) => { ev.stopPropagation(); show(0); });
+    const vid = $('hacer-video');
+    if (vid) vid.addEventListener('click', (ev) => { ev.stopPropagation(); if (window.RecapVideo) RecapVideo.hacer(); });
     show(0);
+  }
+
+  // Deja a la vista una pantalla, sin animaciones ni sonido (lo usa también el video).
+  function pintar(i) {
+    card.dataset.tema = lista[i].tema;
+    [...cont.children].forEach((el, k) => el.classList.toggle('on', k === i));
   }
 
   function show(i) {
     idx = Math.max(0, Math.min(lista.length - 1, i));
     fin = false;
-    card.dataset.tema = lista[idx].tema;
-    [...cont.children].forEach((el, k) => el.classList.toggle('on', k === idx));
+    pintar(idx);
     [...barras.children].forEach((b, k) => { b.firstChild.style.width = k < idx ? '100%' : '0%'; });
     contar(cont.children[idx]);
     if (window.RecapSonido) RecapSonido.pantalla(lista[idx].tema, lista[idx].gotitas || 0);
@@ -291,7 +301,7 @@
   // Los números grandes cuentan desde 0 hasta el valor.
   function contar(sl) {
     sl.querySelectorAll('.r-num[data-n]').forEach(el => {
-      const fin = +el.dataset.n, txt = el.textContent, dec = /,/.test(txt) ? 1 : 0, t = performance.now();
+      const fin = +el.dataset.n, txt = el.dataset.final || (el.dataset.final = el.textContent), dec = /,/.test(txt) ? 1 : 0, t = performance.now();
       const paso = (now) => {
         const p = Math.min(1, (now - t) / 1100), e = 1 - Math.pow(1 - p, 3);
         el.textContent = p < 1 ? fmt(fin * e, dec) : txt;
@@ -313,7 +323,7 @@
   card.addEventListener('pointercancel', () => { soltar(); largo = true; });
   card.addEventListener('pointerleave', soltar);
   card.addEventListener('click', (ev) => {
-    if (largo || ev.target.closest('button, #again')) { largo = false; return; }
+    if (largo || ev.target.closest('button, .r-acciones')) { largo = false; return; }
     const r = card.getBoundingClientRect();
     if (ev.clientX - r.left < r.width * 0.3) show(idx - 1);
     else if (idx < lista.length - 1) show(idx + 1);
@@ -339,8 +349,34 @@
   card.addEventListener('dblclick', () => { if (document.body.classList.contains('story')) setStory(false); });
   if (new URLSearchParams(location.search).has('historia')) setStory(true);
 
+  // Compartir abre un menú chico: la pantalla que se ve como imagen, o todo el recap en video.
   const shareBtn = $('share-btn');
-  shareBtn.addEventListener('click', async () => {
+  const toolbar = document.querySelector('.toolbar');
+  const menuC = document.createElement('div');
+  menuC.className = 'mas-menu r-share-menu';
+  menuC.setAttribute('role', 'menu');
+  menuC.hidden = true;
+  menuC.innerHTML =
+    '<button type="button" class="tbtn icon-btn" data-op="imagen" role="menuitem" aria-label="Compartir esta pantalla como imagen">' +
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.7"/><path d="M4 17l4.5-4.5 3.5 3.5 2.5-2.5 5.5 5"/></svg></button>' +
+    '<button type="button" class="tbtn icon-btn" data-op="video" role="menuitem" aria-label="Compartir todo el recap en video">' +
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="12.5" height="12" rx="2.5"/><path d="M16 10.5l4.5-2.5v8L16 13.5"/></svg></button>';
+  (toolbar || document.body).appendChild(menuC);
+  const abrirC = (on) => { menuC.hidden = !on; shareBtn.setAttribute('aria-expanded', on ? 'true' : 'false'); if (toolbar) toolbar.classList.toggle('menu-abierto', on); };
+  shareBtn.setAttribute('aria-haspopup', 'true');
+  shareBtn.addEventListener('click', (e) => { e.stopPropagation(); abrirC(menuC.hidden); });
+  menuC.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-op]');
+    if (!b) return;
+    e.stopPropagation();
+    abrirC(false);
+    if (b.dataset.op === 'video') { if (window.RecapVideo) RecapVideo.hacer(); }
+    else compartirImagen();
+  });
+  document.addEventListener('click', (e) => { if (!menuC.hidden && !menuC.contains(e.target)) abrirC(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menuC.hidden) abrirC(false); });
+
+  async function compartirImagen() {
     shareBtn.disabled = true;
     pausa = true;
     setStatus('Generando imagen…');
@@ -371,11 +407,16 @@
       shareBtn.disabled = false;
       pausa = false;
     }
-  });
+  }
 
   // Para la vista previa y las pruebas: ?pantalla=N abre directo en esa pantalla, quieta.
   const q = new URLSearchParams(location.search);
-  window.ClimaRecap = { show: (i) => show(i), pausar: (on) => { pausa = on; } };
+  window.ClimaRecap = {
+    show: (i) => show(i), pausar: (on) => { pausa = on; },
+    // Para el video (recap-video.js).
+    card, year: () => year, actual: () => idx, pantallas: () => lista.map(x => ({ tema: x.tema, gotitas: x.gotitas || 0 })),
+    pintar: (i) => pintar(i),
+  };
 
   if (window.RecapSonido) RecapSonido.montar(card);
   load().then(() => {

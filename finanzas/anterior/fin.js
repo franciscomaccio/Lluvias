@@ -1,0 +1,1661 @@
+(() => {
+  'use strict';
+  const C = window.Calc;
+  const $ = (id) => document.getElementById(id);
+  const COLORES = ['azul', 'amarillo', 'naranja', 'violeta', 'verde', 'gris'];
+
+  // Solo funciona en su propia dirección: así no comparte almacenamiento con Chaparrón,
+  // que publica este mismo repositorio completo.
+  const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+  if (!local && !/^\/anterior\/(index\.html)?$/.test(location.pathname)) {
+    document.body.textContent = 'Esta página se abre desde su propia dirección.';
+    return;
+  }
+
+  // La sesión sigue al cerrar la app, hasta una hora sin uso (ver sesion.js).
+  const db = window.supabase.createClient(window.FIN_SUPABASE_URL, window.FIN_SUPABASE_KEY, {
+    auth: { storage: window.localStorage, storageKey: Sesion.CLAVE, detectSessionInUrl: false, experimental: { passkey: true } },
+  });
+
+  let S = null;              // todos los datos, como están en la base
+  let solapa = 'pesos';
+  let mes = C.mesDe(C.hoy());
+  let modo = localStorage.getItem('finanzas-modo') || (matchMedia('(min-width: 900px)').matches ? 'planilla' : 'mes');
+
+  // ---------- utilidades ----------
+  // Todo texto entra por textContent, nunca como HTML.
+  function h(tag, props, ...hijos) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(props || {})) {
+      if (v == null || v === false) continue;
+      if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else if (k === 'class') e.className = v;
+      else if (k in e && typeof v !== 'string') e[k] = v;
+      else e.setAttribute(k, v);
+    }
+    e.append(...hijos.flat(Infinity).filter((x) => x != null && x !== false));
+    return e;
+  }
+  const nf = (d) => new Intl.NumberFormat('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const nf0 = nf(0), nf2 = nf(2), nfEdit = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 3 });
+  const cero = (n) => (Math.abs(n) < 0.005 ? 0 : n);
+  const num = (n) => nf0.format(cero(Math.round(n)));
+  const pesos = (n) => (Math.round(n) < 0 ? '−$ ' : '$ ') + nf0.format(Math.abs(cero(Math.round(n))));
+  const pesos2 = (n) => (n < -0.004 ? '−$ ' : '$ ') + nf2.format(Math.abs(cero(n)));
+  const usd = (n) => (n < -0.004 ? '−' : '') + 'u$s ' + nf2.format(Math.abs(cero(n)));
+  const editable = (n) => (n == null ? '' : nfEdit.format(n));
+  const fechaMes = (m, op) => new Intl.DateTimeFormat('es-AR', { timeZone: 'UTC', ...op }).format(new Date(m + 'T00:00:00Z'));
+  const mesLargo = (m) => fechaMes(m, { month: 'long', year: 'numeric' });
+  const mesCorto = (m) => fechaMes(m, { month: 'short', year: '2-digit' });
+  const dia = (f) => f.split('-').reverse().join('/');
+  const porOrden = (a, b) => a.orden - b.orden || a.id - b.id;
+
+  // Total en grande con un ojo para taparlo, como en los bancos. Se recuerda en cada dispositivo.
+  const OCULTOS = 'finanzas-ocultos';
+  let ocultos;
+  try { ocultos = new Set(JSON.parse(localStorage.getItem(OCULTOS)) || []); } catch (e) { ocultos = new Set(); }
+  function iconoOjo(tapado) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    ['M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z', 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', ...(tapado ? ['M4 4l16 16'] : [])].forEach((d) => {
+      const t = document.createElementNS(svg.namespaceURI, 'path');
+      t.setAttribute('d', d);
+      svg.append(t);
+    });
+    return svg;
+  }
+  function totalGrande(clave, titulo, valor, detalle) {
+    const tapado = ocultos.has(clave);
+    return h('div', {}, h('p', { class: 'suave' }, titulo),
+      h('div', { class: 'con-ojo' },
+        h('p', { class: 'total-grande' }, tapado ? '••••••' : valor),
+        h('button', {
+          type: 'button', class: 'ojo', 'aria-pressed': String(tapado), 'aria-label': 'Ocultar ' + titulo,
+          onclick: () => {
+            if (tapado) ocultos.delete(clave); else ocultos.add(clave);
+            localStorage.setItem(OCULTOS, JSON.stringify([...ocultos]));
+            pintar();
+          },
+        }, iconoOjo(tapado))),
+      detalle && !tapado && h('p', { class: 'suave' }, detalle));
+  }
+
+  let relojAviso;
+  function avisar(t) {
+    $('aviso').textContent = t;
+    $('aviso').hidden = false;
+    clearTimeout(relojAviso);
+    relojAviso = setTimeout(() => { $('aviso').hidden = true; }, 4500);
+  }
+
+  // ---------- datos ----------
+  // Un monto que no dice ser en dólares es en pesos: borra el de dólares que hubiera.
+  const completos = (filas) => filas.map((f) => ({ monto_usd: null, ...f }));
+  const TABLAS = {
+    cuentas: ['fin_cuentas', 'id'], items: ['fin_items', 'id'], montos: ['fin_montos', 'item_id,mes'],
+    tarjetas: ['fin_tarjetas', 'id'], consumos: ['fin_consumos', 'id'], consumoMontos: ['fin_consumo_montos', 'consumo_id,mes'],
+    pagos: ['fin_tarjeta_pagos', 'tarjeta_id,mes'],
+    ahorros: ['fin_movimientos', 'id'], gastosMes: ['fin_gastos', 'mes,clave'], cierres: ['fin_cierres', 'mes'],
+  };
+  async function todo(tabla, orden) {
+    const filas = [], N = 1000; // la API devuelve de a 1000
+    for (let i = 0; ; i += N) {
+      let q = db.from(tabla).select('*');
+      orden.split(',').forEach((c) => { q = q.order(c); });
+      const { data, error } = await q.range(i, i + N - 1);
+      if (error) throw error;
+      filas.push(...data);
+      if (data.length < N) return filas;
+    }
+  }
+  // Lo escrito en la planilla de gastos se ve enseguida y se guarda en orden, de a uno.
+  let cola = Promise.resolve(), pendientes = 0, version = 0;
+  async function cargar() {
+    let v;
+    do { await cola; v = version; await leerTodo(() => v === version); } while (v !== version);
+  }
+  async function leerTodo(vale) {
+    const claves = Object.keys(TABLAS);
+    const [config, ...res] = await Promise.all([
+      db.from('fin_config').select('*').single().then(({ data, error }) => { if (error) throw error; return data; }),
+      ...claves.map((k) => todo(...TABLAS[k])),
+    ]);
+    const n = { config };
+    claves.forEach((k, i) => { n[k] = res[i]; });
+    if (vale()) S = n;
+  }
+  const ok = async (consulta) => {
+    const { data, error } = await consulta;
+    if (error) throw error;
+    return data;
+  };
+  // Corre los cambios y vuelve a leer: la pantalla siempre muestra lo que quedó guardado.
+  async function guardar(cambios, mensaje) {
+    pila.length = 0; // deshacer solo vale para lo último hecho en la planilla
+    try {
+      await cambios();
+      await cargar();
+      pintar();
+      if (mensaje) avisar(mensaje);
+      registrarCierre();
+      return true;
+    } catch (e) {
+      console.error(e);
+      avisar('No se pudo guardar. Revisá la conexión y probá de nuevo.');
+      try { await cargar(); pintar(); } catch (_) { /* sin red: queda lo que había */ }
+      return false;
+    }
+  }
+  // Guarda cómo está el mes en curso. Al empezar otro mes, lo último guardado queda como cierre.
+  async function registrarCierre() {
+    if (!S) return;
+    registrarGastos();
+    const t = C.totales(S, C.hoy()), m = C.mesDe(C.hoy());
+    const previo = S.cierres.find((c) => c.mes === m);
+    const fila = { mes: m, pesos: C.r2(t.pesosCierre), liquido_usd: C.r2(t.liquido), invertido_usd: C.r2(t.invertido),
+      cotizacion: S.config.cotiz_usd || (previo && previo.cotizacion) || null };
+    if (previo && Object.keys(fila).every((k) => previo[k] === fila[k])) return;
+    try {
+      await ok(db.from('fin_cierres').upsert(fila));
+      if (!S) return;
+      if (previo) Object.assign(previo, fila); else S.cierres.push({ comentario: '', ...fila });
+    } catch (e) { console.error(e); }
+  }
+  // Guarda el detalle de gastos del mes en curso, y el de un mes cerrado si no se había guardado.
+  let registro = Promise.resolve();
+  function registrarGastos() {
+    registro = registro.then(async () => {
+      if (!S) return;
+      const actual = C.mesDe(C.hoy()), subir = [], sobran = [];
+      for (let m = C.DESDE_GASTOS; m <= actual; m = C.masMeses(m, 1)) {
+        const previos = new Map(S.gastosMes.filter((g) => g.mes === m).map((g) => [g.clave, g]));
+        if (m < actual && previos.size) continue;
+        const filas = C.gastosMes(S, m);
+        subir.push(...filas.filter((f) => { const p = previos.get(f.clave); return !p || Object.keys(f).some((k) => p[k] !== f[k]); }));
+        const claves = new Set(filas.map((f) => f.clave));
+        if (m === actual) sobran.push(...[...previos.keys()].filter((k) => !claves.has(k)));
+      }
+      if (subir.length) await ok(db.from('fin_gastos').upsert(subir));
+      if (sobran.length) await ok(db.from('fin_gastos').delete().eq('mes', actual).in('clave', sobran));
+      if (!S) return;
+      const cambiada = new Set([...subir.map((f) => f.mes + f.clave), ...sobran.map((k) => actual + k)]);
+      S.gastosMes = [...S.gastosMes.filter((g) => !cambiada.has(g.mes + g.clave)), ...subir];
+    }).catch((e) => { console.error(e); });
+  }
+  const proximoOrden = (xs) => Math.max(0, ...xs.map((x) => x.orden)) + 1;
+
+  // ---------- diálogos ----------
+  const D = $('dialogo');
+  let alCerrar = null; // para volver a la ventana anterior
+  D.addEventListener('close', () => { if (D.open || !alCerrar) return; const f = alCerrar; alCerrar = null; if (S) f(); });
+  function dialogo(titulo, campos, { guardar: alGuardar, borrar, textoGuardar = 'Guardar' }) {
+    const error = h('p', { class: 'error', role: 'alert' });
+    const botones = [];
+    const correr = async (fn) => {
+      error.textContent = '';
+      botones.forEach((b) => { b.disabled = true; });
+      try { if (await fn() !== false) D.close(); }
+      catch (e) { error.textContent = e.message; }
+      finally { botones.forEach((b) => { b.disabled = false; }); }
+    };
+    if (borrar) {
+      let seguro = !borrar.confirmar;
+      const b = h('button', { type: 'button', class: 'boton peligro' }, borrar.texto || 'Borrar');
+      b.addEventListener('click', () => {
+        if (!seguro) { seguro = true; b.textContent = borrar.confirmar; return; }
+        correr(borrar.hacer);
+      });
+      botones.push(b);
+    }
+    botones.push(h('button', { type: 'button', class: 'boton', onclick: () => D.close() }, alGuardar ? 'Cancelar' : 'Cerrar'));
+    if (alGuardar) botones.push(h('button', { type: 'submit', class: 'boton principal' }, textoGuardar));
+    const form = h('form', { onsubmit: (e) => { e.preventDefault(); if (alGuardar) correr(alGuardar); } },
+      h('h2', {}, titulo), campos, error, h('div', { class: 'pie' }, botones));
+    D.replaceChildren(form);
+    D.showModal();
+    const primero = form.querySelector('input:not([type=checkbox])');
+    if (primero) { primero.focus(); primero.select(); }
+  }
+  const campo = (texto, input) => h('label', {}, texto, input);
+  const tilde = (texto, input) => h('label', { class: 'tilde' }, input, h('span', {}, texto));
+  const inMonto = (v, extra) => h('input', { type: 'text', inputmode: 'text', autocomplete: 'off', class: 'monto', value: editable(v), ...extra });
+  const inTexto = (v, extra) => h('input', { type: 'text', autocomplete: 'off', value: v || '', maxlength: '80', ...extra });
+  const inTilde = (v, extra) => h('input', { type: 'checkbox', checked: !!v, ...extra });
+  const inOpciones = (ops, v) => {
+    const s = h('select', {}, ops.map(([val, t]) => h('option', { value: val }, t)));
+    s.value = v;
+    return s;
+  };
+  const inDia = (v) => h('input', { type: 'number', min: '1', max: '31', step: '1', inputmode: 'numeric', placeholder: 'Sin aviso', value: v || '' });
+  const leerDia = (input) => {
+    if (input.value === '' && !input.validity.badInput) return null;
+    if (!input.validity.valid) throw new Error('El día de vencimiento va de 1 a 31.');
+    return Number(input.value);
+  };
+  const inColor = (v) => inOpciones(COLORES.map((c) => [c, c[0].toUpperCase() + c.slice(1)]), v);
+  function leer(input, { vacio = null, min } = {}) {
+    const n = C.leerNumero(input.value);
+    if (Number.isNaN(n)) throw new Error('Ese número no se entiende. Escribilo como 1.234,56.');
+    if (n == null) return vacio;
+    if (min != null && n < min) throw new Error('El número tiene que ser ' + min + ' o más.');
+    return n;
+  }
+  function leerNombre(input) {
+    const t = input.value.trim();
+    if (!t) throw new Error('Falta el nombre.');
+    return t;
+  }
+  // Subir o bajar una fila dentro de su grupo, salteando las que no se ven
+  function botonesOrden(tabla, fila, hermanos, seVe = () => true) {
+    const lista = [...hermanos].sort(porOrden);
+    const visibles = lista.filter((x) => x.id === fila.id || seVe(x));
+    const i = visibles.findIndex((x) => x.id === fila.id);
+    const mover = async (d) => {
+      const nueva = lista.filter((x) => x.id !== fila.id);
+      nueva.splice(nueva.indexOf(visibles[i + d]) + (d > 0 ? 1 : 0), 0, fila);
+      const cambian = nueva.map((x, k) => [x, k + 1]).filter(([x, k]) => x.orden !== k);
+      if (await guardar(() => Promise.all(cambian.map(([x, k]) => ok(db.from(tabla).update({ orden: k }).eq('id', x.id)))))) D.close();
+    };
+    return h('div', { class: 'acciones' },
+      h('button', { type: 'button', class: 'boton', disabled: i <= 0, onclick: () => mover(-1) }, 'Subir'),
+      h('button', { type: 'button', class: 'boton', disabled: i >= visibles.length - 1, onclick: () => mover(1) }, 'Bajar'));
+  }
+
+  // ---------- pesos y dólares ----------
+  function entradaDirecta(valor, etiqueta, alCambiar) {
+    const i = inMonto(valor, { 'aria-label': etiqueta });
+    const antes = i.value;
+    i.addEventListener('focus', () => i.select());
+    i.addEventListener('keydown', (e) => { if (e.key === 'Enter') i.blur(); });
+    i.addEventListener('change', () => {
+      const n = C.leerNumero(i.value);
+      if (Number.isNaN(n)) { avisar('Ese número no se entiende. Escribilo como 1.234,56.'); i.value = antes; return; }
+      alCambiar(n || 0);
+    });
+    return i;
+  }
+  const cambiarCuenta = (c, cambio) => guardar(() => ok(db.from('fin_cuentas').update(cambio).eq('id', c.id)), 'Guardado');
+
+  // Fondos donde cada cuenta pone la plata, con el nombre que usa la Cámara de Fondos.
+  const FONDOS = [['Fima Premium - Clase A', 'FIMA Premium, de Galicia'], ['Mercado Fondo - Clase A', 'Mercado Fondo, de Mercado Pago'], ['Delta Pesos - Clase X', 'Delta Pesos, de Personal Pay']];
+  const TNA_ESTIMADA = 18;
+  const pctTna = (n) => nf2.format(n) + ' %';
+  function editarCuenta(c, seccion) {
+    const nombre = inTexto(c && c.nombre);
+    const enPesos = seccion === 'pesos';
+    const otros = c && c.suma_fima ? inMonto(c.monto) : null;
+    const resta = inTilde(c && c.resta), teorico = inTilde(c ? c.en_teorico : true), sumaFima = inTilde(c && c.suma_fima), adelanta = inTilde(c && c.adelanta);
+    const rinde = inOpciones([['', 'No rinde'], ...FONDOS.map(([f, t]) => [f, 'Tasa de ' + t]), ['mano', 'Tasa que escribo yo']], !c || c.tna == null ? '' : c.fondo || 'mano');
+    const tna = inMonto(c && c.tna != null ? c.tna : TNA_ESTIMADA), campoTna = campo('TNA, en %', tna);
+    const tildeAdelanta = tilde('El primer día no hábil ya suma lo de todo el fin de semana o feriado', adelanta);
+    const verTna = () => { campoTna.hidden = rinde.value !== 'mano'; tildeAdelanta.hidden = !rinde.value; };
+    rinde.addEventListener('change', verTna);
+    verTna();
+    dialogo(c ? 'Editar ' + c.nombre : 'Agregar', [
+      campo('Nombre', nombre),
+      otros && campo('Otros rendimientos, además de los calculados', otros),
+      enPesos && tilde('Es una deuda: resta del total', resta),
+      enPesos && tilde('Cuenta en el total teórico en dólares', teorico),
+      enPesos && !(c && c.suma_fima) && [campo('Rendimiento', rinde), campoTna, tildeAdelanta],
+      enPesos && tilde('Sumarle el rendimiento esperado de las otras cuentas', sumaFima),
+      c && botonesOrden('fin_cuentas', c, S.cuentas.filter((x) => x.seccion === seccion)),
+    ], {
+      guardar: () => {
+        const fila = { nombre: leerNombre(nombre) };
+        if (enPesos) Object.assign(fila, { resta: resta.checked, en_teorico: teorico.checked, suma_fima: sumaFima.checked, adelanta: adelanta.checked,
+          tna: !rinde.value ? null : rinde.value === 'mano' ? leer(tna, { vacio: 0, min: 0 }) : (c && c.tna) ?? TNA_ESTIMADA,
+          fondo: rinde.value && rinde.value !== 'mano' ? rinde.value : null });
+        if (fila.tna > 1000) throw new Error('Esa tasa es demasiado alta.');
+        if (otros) fila.monto = leer(otros, { vacio: 0 });
+        const cambiaFondo = fila.fondo && fila.fondo !== (c && c.fondo);
+        return guardar(() => ok(c ? db.from('fin_cuentas').update(fila).eq('id', c.id)
+          : db.from('fin_cuentas').insert({ ...fila, seccion, orden: proximoOrden(S.cuentas.filter((x) => x.seccion === seccion)) })))
+          .then((bien) => { if (bien && cambiaFondo) traerTasas(); return bien; });
+      },
+      borrar: c && { confirmar: 'Confirmar borrado', hacer: () => guardar(() => ok(db.from('fin_cuentas').delete().eq('id', c.id))) },
+    });
+  }
+
+  // La tasa de cada fondo sale del valor de cuotaparte que publica la Cámara de Fondos. Se
+  // consulta al entrar y queda guardada: si no responde, se usa la última.
+  let tasas = null; // null: consultando; false: falló; si no, la fecha del dato de cada fondo
+  async function traerTasas() {
+    if (!S || !S.cuentas.some((c) => c.fondo)) return;
+    try {
+      const traer = async (cual) => {
+        const r = await fetch('https://api.argentinadatos.com/v1/finanzas/fci/mercadoDinero/' + cual, { credentials: 'omit' });
+        if (!r.ok) throw new Error('tasas HTTP ' + r.status);
+        return r.json();
+      };
+      const [ultimos, previos] = await Promise.all([traer('ultimo'), traer('penultimo')]);
+      if (!S) return;
+      const leidas = new Map(FONDOS.map(([f]) => [f, C.tasaFondo(ultimos, previos, f, C.hoy())]).filter(([, t]) => t));
+      tasas = new Map([...leidas].map(([f, t]) => [f, t.fecha]));
+      const cambian = S.cuentas.filter((c) => c.fondo && leidas.has(c.fondo) && leidas.get(c.fondo).tna !== c.tna);
+      if (cambian.length) {
+        await guardar(async () => { for (const c of cambian) await ok(db.from('fin_cuentas').update({ tna: leidas.get(c.fondo).tna }).eq('id', c.id).eq('fondo', c.fondo)); });
+        return;
+      }
+    } catch (e) { console.error(e); tasas = false; }
+    pintar();
+  }
+  function verRendimientos(suma) {
+    const filas = C.rendimientos(S, C.hoy());
+    const abrir = (c) => { D.close(); editarCuenta(c, 'pesos'); alCerrar = () => verRendimientos(suma); };
+    const origen = (c) => (!c.fondo ? 'a mano' : tasas && tasas.has(c.fondo) ? 'dato del ' + dia(tasas.get(c.fondo)).slice(0, 5) : 'última guardada');
+    dialogo('Rendimiento esperado', [
+      h('p', {}, h('strong', {}, pesos2(C.rendimientoEsperado(S, C.hoy()))), h('span', { class: 'suave' }, ' que falta acreditar del mes')),
+      h('table', { class: 'detalle-gastos rendimientos' },
+        h('thead', {}, h('tr', {}, ['Cuenta', 'TNA', 'Días', 'Rinde'].map((t) => h('th', { scope: 'col' }, t)))),
+        h('tbody', {}, filas.map((f) => h('tr', {},
+          h('th', { scope: 'row' }, h('button', { type: 'button', onclick: () => abrir(f.cuenta) }, h('span', {}, f.cuenta.nombre, h('br'), h('span', { class: 'chico suave' }, origen(f.cuenta))))),
+          h('td', {}, pctTna(f.cuenta.tna)), h('td', {}, String(f.dias)), h('td', {}, pesos2(f.monto)))))),
+      h('p', { class: 'chico suave' }, 'Son los días que todavía no están en tu saldo, con fines de semana y feriados. La tasa sale del último valor publicado de cada fondo. Tocá una cuenta para cambiarla o escribirla vos.'),
+      h('button', { type: 'button', class: 'boton liso', onclick: () => abrir(suma) }, 'Editar esta fila'),
+    ], {});
+  }
+  function listaCuentas(seccion) {
+    const conEuros = seccion === 'usd_liquido';
+    const filas = S.cuentas.filter((c) => c.seccion === seccion).sort(porOrden).map((c) => {
+      const f = c.suma_fima ? C.rendimientoEsperado(S, C.hoy()) : 0;
+      return h('div', { class: 'cuenta' + (conEuros ? ' dos' : '') },
+        h('button', { type: 'button', class: 'nombre', onclick: () => editarCuenta(c, seccion) }, c.nombre),
+        // El rendimiento se calcula solo, y al tocarlo se ve de qué cuentas sale.
+        c.suma_fima
+          ? h('button', { type: 'button', class: 'calculado num', 'aria-label': `${c.nombre}: ${pesos(c.monto + f)}. Ver detalle`, onclick: () => verRendimientos(c) }, num(c.monto + f))
+          : entradaDirecta(c.monto, c.nombre, (n) => cambiarCuenta(c, { monto: n })),
+        conEuros && entradaDirecta(c.monto_eur, c.nombre + ' en euros', (n) => cambiarCuenta(c, { monto_eur: n })),
+        c.suma_fima && h('p', { class: 'nota chico suave' },
+          `Lo que falta del mes${c.monto ? `: ${pesos(f)}, más ${pesos(c.monto)} de otros` : ''}`));
+    });
+    return [
+      conEuros && h('div', { class: 'cuenta dos titulos' }, h('span'), h('span', {}, 'US$'), h('span', {}, 'Euros')),
+      filas,
+      h('button', { type: 'button', class: 'boton liso', onclick: () => editarCuenta(null, seccion) }, 'Agregar cuenta'),
+    ];
+  }
+
+  function vistaPesos() {
+    const t = C.totales(S, C.hoy());
+    return [
+      h('section', { class: 'angosto' }, totalGrande('pesos', 'Total en pesos', pesos(t.pesos))),
+      h('section', { class: 'panel angosto' }, listaCuentas('pesos')),
+    ];
+  }
+
+  // Cotización del BNA (billetes, compra y venta). Se consulta al entrar y queda guardada: si el
+  // banco no responde se usa la última, y ahí se puede corregir a mano.
+  let bna = null; // null: consultando; false: falló; si no, { usd, eur, usdCompra, eurCompra, fecha, hora }
+  async function traerCotizacion() {
+    bna = null;
+    try {
+      const { data, error } = await db.functions.invoke('fin-cotizacion');
+      if (error) throw error;
+      if (![data.usd, data.eur, data.usdCompra, data.eurCompra].every((n) => n > 0)) throw new Error('cotización inválida');
+      bna = data;
+    } catch (e) { console.error(e); bna = false; }
+    if (!S) return;
+    const nueva = bna && { cotiz_usd: bna.usd, cotiz_eur: bna.eur, cotiz_usd_compra: bna.usdCompra, cotiz_eur_compra: bna.eurCompra };
+    if (nueva && Object.keys(nueva).some((k) => S.config[k] !== nueva[k])) {
+      await guardar(() => ok(db.from('fin_config').update(nueva).eq('id', true)));
+    } else { pintar(); registrarCierre(); }
+  }
+
+  function vistaDolares() {
+    const t = C.totales(S, C.hoy());
+    const cot = (clave, texto) => (bna !== false ? h('div', {}, h('p', { class: 'chico suave' }, texto), h('p', { class: 'num' }, pesos2(S.config[clave]))) : campo(texto, entradaDirecta(S.config[clave], texto, (n) => {
+      if (n < 0) { avisar('La cotización no puede ser negativa.'); pintar(); return; }
+      guardar(() => ok(db.from('fin_config').update({ [clave]: n }).eq('id', true)), 'Guardado');
+    })));
+    const par = (a, b, fuerte) => [h('span', { class: fuerte ? 'fuerte' : '' }, a), h('span', { class: fuerte ? 'fuerte' : '' }, b)];
+    return [
+      h('section', { class: 'columnas' },
+        totalGrande('dolares', 'Total', usd(t.total), pesos(t.totalPesos)),
+        totalGrande('teorico', 'Total teórico, con los pesos', usd(t.teorico), pesos(t.teoricoPesos))),
+      h('section', { class: 'columnas' },
+        h('div', { class: 'panel' }, h('h2', {}, 'Líquido'), listaCuentas('usd_liquido')),
+        h('div', { class: 'panel' }, h('h2', {}, 'Invertido'), listaCuentas('usd_invertido')),
+        h('div', { class: 'panel' }, h('h2', {}, 'Resumen'),
+          h('div', { class: 'mitades' }, cot('cotiz_usd_compra', 'Dólar, compra'), cot('cotiz_usd', 'Dólar, venta'), cot('cotiz_eur_compra', 'Euro, compra'), cot('cotiz_eur', 'Euro, venta')),
+          h('p', { class: 'chico suave' }, bna ? `BNA, billetes, ${dia(bna.fecha)}${bna.hora ? ' a las ' + bna.hora : ''}.`
+            : bna === false ? 'No se pudo consultar el BNA. Son los últimos valores guardados; podés corregirlos.' : 'Consultando el BNA…',
+            ' De dólares a pesos se usa compra; de pesos a dólares, venta.'),
+          h('br'),
+          h('div', { class: 'renglones' },
+            par('Líquido en dólares', usd(t.liquidoUsd)),
+            t.euros ? par('Líquido con euros', usd(t.liquido)) : [],
+            par('Líquido en pesos', pesos(t.liquidoPesos)),
+            par('Invertido', usd(t.invertido)),
+            par('Parte invertida', nf2.format(t.pctInvertido * 100) + ' %'),
+            par('Total', usd(t.total), true),
+            par('Total en pesos', pesos(t.totalPesos), true),
+            par('Poder de compra de los pesos', usd(t.poder)),
+            par('Total teórico', usd(t.teorico), true),
+            par('Total teórico en pesos', pesos(t.teoricoPesos), true)))),
+    ];
+  }
+
+  // ---------- meses: controles comunes ----------
+  const selectorMes = () => h('div', { class: 'selector-mes' },
+    h('button', { type: 'button', class: 'boton', 'aria-label': 'Mes anterior', onclick: () => { mes = C.masMeses(mes, -1); pintar(); } }, '‹'),
+    h('strong', {}, mesLargo(mes)),
+    h('button', { type: 'button', class: 'boton', 'aria-label': 'Mes siguiente', onclick: () => { mes = C.masMeses(mes, 1); pintar(); } }, '›'));
+  const selectorModo = () => h('div', { class: 'modo', role: 'group', 'aria-label': 'Forma de ver' },
+    [['mes', 'Un mes'], ['planilla', 'Planilla']].map(([v, t]) => h('button', {
+      type: 'button', 'aria-pressed': String(modo === v),
+      onclick: () => { modo = v; localStorage.setItem('finanzas-modo', v); pintar(); },
+    }, t)));
+  const MESES = 24; // lo que muestran las planillas y alcanza la proyección por IPC
+  const mesesPlanilla = () => Array.from({ length: MESES }, (_, i) => C.masMeses(mes, i));
+  const punto = (color) => h('span', { class: 'punto c-' + color });
+
+  // ---------- gastos previstos ----------
+  // Planilla como en Excel: seleccionar, escribir, copiar, pegar, borrar y deshacer.
+  const pila = [];      // para deshacer: por cada cambio, las celdas tocadas y su fila anterior
+  let planilla = null;  // lo que está en pantalla: { items, ms, celdas }
+  let sel = null;       // { ancla, foco }, cada una { id, mes }
+  let editor = null;    // la celda que se está escribiendo
+  const lugar = (p) => ({ f: planilla.items.findIndex((i) => i.id === p.id), c: planilla.ms.indexOf(p.mes) });
+  const celda = (f, c) => ({ id: planilla.items[f].id, mes: planilla.ms[c] });
+  const limitar = (n, max) => Math.max(0, Math.min(max, n));
+  function rango() {
+    if (!planilla || !sel) return null;
+    const a = lugar(sel.ancla), b = lugar(sel.foco);
+    if (Math.min(a.f, a.c, b.f, b.c) < 0) return null;
+    return { f1: Math.min(a.f, b.f), f2: Math.max(a.f, b.f), c1: Math.min(a.c, b.c), c2: Math.max(a.c, b.c), foco: b, ancla: a };
+  }
+  function marcarSeleccion(enfocar) {
+    if (!planilla) return;
+    const r = rango();
+    planilla.celdas.forEach((fila, f) => fila.forEach((b, c) => {
+      const dentro = !!r && f >= r.f1 && f <= r.f2 && c >= r.c1 && c <= r.c2;
+      b.classList.toggle('sel', dentro);
+      b.classList.toggle('ancla', !!r && f === r.ancla.f && c === r.ancla.c);
+      b.tabIndex = (r ? f === r.foco.f && c === r.foco.c : !f && !c) ? 0 : -1;
+    }));
+    planilla.detalle.disabled = !r;
+    planilla.deshacer.disabled = !pila.length;
+    if (r && enfocar) {
+      const b = planilla.celdas[r.foco.f][r.foco.c];
+      b.focus({ preventScroll: true });
+      b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }
+  function seleccionar(f, c, extender) {
+    const p = celda(limitar(f, planilla.items.length - 1), limitar(c, planilla.ms.length - 1));
+    sel = { ancla: extender && rango() ? sel.ancla : p, foco: p };
+    marcarSeleccion(true);
+  }
+
+  // Aplica en pantalla y manda a guardar. Si algo falla, se vuelve a leer lo que quedó en la base.
+  let fallo = false;
+  function aplicarMontos(filas, borrar) {
+    const clave = (x) => x.item_id + '|' + x.mes, fuera = new Set([...filas, ...borrar].map(clave));
+    S.montos = [...S.montos.filter((m) => !fuera.has(clave(m))), ...filas];
+    version++;
+    pendientes++;
+    const porMes = new Map();
+    borrar.forEach((x) => porMes.set(x.mes, [...(porMes.get(x.mes) || []), x.item_id]));
+    cola = cola.then(async () => {
+      if (filas.length) await ok(db.from('fin_montos').upsert(completos(filas)));
+      for (const [m, ids] of porMes) await ok(db.from('fin_montos').delete().eq('mes', m).in('item_id', ids));
+    }).catch((e) => { console.error(e); fallo = true; });
+    cola.then(async () => {
+      if (--pendientes) return;
+      if (!fallo) { registrarGastos(); return; }
+      fallo = false;
+      pila.length = 0;
+      avisar('No se pudo guardar todo. Revisá la conexión y lo que quedó en la planilla.');
+      try { if (S) { await cargar(); pintar(); } } catch (e) { console.error(e); }
+    });
+    pintar();
+  }
+  function escribir(cambios) {
+    const { filas, borrar } = C.cambiosPlanilla(S.montos, S.config.ipc_mensual, cambios, S.items, C.mesDe(C.hoy()));
+    return anotar(filas, borrar);
+  }
+  // Vaciar un gasto del mes en curso es haberlo pagado: sale del saldo, queda registrado como
+  // gasto del mes y lo proyectado no cambia. Para borrar el monto está el clic derecho.
+  function vaciarCeldas(cambios) {
+    const actual = C.mesDe(C.hoy()), pagos = [], resto = [];
+    cambios.forEach((x) => {
+      const m = montoDe(x.item_id, x.mes), i = S.items.find((y) => y.id === x.item_id);
+      if (m && m.monto && x.mes === actual && i.tipo === 'gasto' && !i.de_a_poco) pagos.push({ ...m, hecho: true }); else resto.push(x);
+    });
+    const { filas, borrar } = C.cambiosPlanilla(S.montos, S.config.ipc_mensual, resto, S.items, actual);
+    if (anotar([...filas, ...pagos.filter((x) => !montoDe(x.item_id, x.mes).hecho)], borrar) && pagos.length) {
+      avisar('Marcado como pagado. Si querías borrar el monto, usá el clic derecho.');
+    }
+  }
+  // Guarda un cambio de la planilla y lo deja listo para deshacer.
+  function anotar(filas, borrar) {
+    if (!filas.length && !borrar.length) return false;
+    pila.push([...filas, ...borrar].map((x) => ({ item_id: x.item_id, mes: x.mes, fila: montoDe(x.item_id, x.mes) })));
+    if (pila.length > 30) pila.shift();
+    aplicarMontos(filas, borrar);
+    return true;
+  }
+  function deshacer() {
+    const antes = pila.pop();
+    if (!antes) return;
+    aplicarMontos(antes.filter((x) => x.fila).map((x) => x.fila), antes.filter((x) => !x.fila));
+    avisar('Deshecho');
+  }
+  window.addEventListener('beforeunload', (e) => { if (pendientes) e.preventDefault(); });
+
+  function editarCelda(texto) {
+    const r = rango();
+    if (!r) return;
+    const { f, c } = r.foco, p = celda(f, c), boton = planilla.celdas[f][c], x = montoDe(p.id, p.mes);
+    sel = { ancla: p, foco: p };
+    marcarSeleccion(false);
+    const i = h('input', { type: 'text', autocomplete: 'off', class: 'celda-editor', 'aria-label': `${planilla.items[f].nombre}, ${mesLargo(p.mes)}` });
+    i.value = texto == null ? editable(x && cuenta(planilla.items[f], x)) : texto;
+    // Devuelve false si lo escrito no es un número y hay que seguir en la celda.
+    const cerrar = (guardarlo, df, dc, insistir) => {
+      if (editor !== cerrar) return true;
+      const n = guardarlo ? C.leerNumero(i.value) : null;
+      const mal = guardarlo && (Number.isNaN(n) || Math.abs(n) >= 1e13);
+      if (mal) avisar('Ese número no se entiende. Escribilo como 1.234,56.');
+      if (mal && insistir) return false;
+      editor = null;
+      i.replaceWith(boton);
+      if (df || dc) seleccionar(f + df, c + dc); else marcarSeleccion(insistir);
+      if (guardarlo && !mal) {
+        if (n) escribir([{ item_id: p.id, mes: p.mes, monto: C.r2(n) }]);
+        else if (n == null || (x && x.monto && p.mes === C.mesDe(C.hoy()))) vaciarCeldas([{ item_id: p.id, mes: p.mes, monto: null }]);
+        else escribir([{ item_id: p.id, mes: p.mes, monto: 0 }]);
+      }
+      if (pintarDespues) pintar();
+      return true;
+    };
+    editor = cerrar;
+    i.addEventListener('blur', () => cerrar(true, 0, 0, false));
+    i.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      const mover = { Enter: [e.shiftKey ? -1 : 1, 0], Tab: [0, e.shiftKey ? -1 : 1],
+        ...(texto == null ? {} : { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }) }[e.key];
+      if (mover) { e.preventDefault(); cerrar(true, ...mover, true); }
+      else if (e.key === 'Escape') { e.preventDefault(); cerrar(false, 0, 0, true); }
+    });
+    boton.replaceWith(i);
+    i.focus();
+    if (texto == null) i.select();
+  }
+  function vaciarSeleccion(borrarlos) {
+    const r = rango(), cambios = [];
+    if (!r) return;
+    for (let f = r.f1; f <= r.f2; f++) for (let c = r.c1; c <= r.c2; c++) { const p = celda(f, c); cambios.push({ item_id: p.id, mes: p.mes, monto: null }); }
+    if (!borrarlos) { vaciarCeldas(cambios); return; }
+    const { filas, borrar } = C.cambiosPlanilla(S.montos, S.config.ipc_mensual, cambios);
+    anotar(filas, borrar);
+  }
+  function pegar(texto) {
+    const r = rango();
+    if (!r || !texto) return;
+    let datos;
+    try { datos = C.leerPegado(texto); } catch (e) { avisar(`No se pegó nada: ${e.message}. Copiá solo las celdas con montos.`); return; }
+    const alto = datos.length, ancho = Math.max(...datos.map((x) => x.length));
+    // Si lo seleccionado es un múltiplo de lo copiado, se repite hasta llenarlo.
+    const veces = (hay, trae) => (hay % trae ? trae : hay);
+    const filas = veces(r.f2 - r.f1 + 1, alto), columnas = veces(r.c2 - r.c1 + 1, ancho);
+    const cambios = [];
+    let afuera = 0;
+    for (let i = 0; i < filas; i++) for (let j = 0; j < columnas; j++) {
+      const monto = datos[i % alto][j % ancho];
+      if (monto === undefined) continue;
+      const f = r.f1 + i, c = r.c1 + j;
+      if (f >= planilla.items.length || c >= planilla.ms.length) { if (monto != null) afuera++; continue; }
+      const p = celda(f, c);
+      cambios.push({ item_id: p.id, mes: p.mes, monto });
+    }
+    sel = { ancla: celda(r.f1, r.c1), foco: celda(limitar(r.f1 + filas - 1, planilla.items.length - 1), limitar(r.c1 + columnas - 1, planilla.ms.length - 1)) };
+    if (!escribir(cambios)) marcarSeleccion(true);
+    if (afuera) avisar(`${afuera === 1 ? 'Un monto quedó' : afuera + ' montos quedaron'} afuera de la planilla y no se ${afuera === 1 ? 'pegó' : 'pegaron'}.`);
+  }
+  // Clic derecho: lo más usado, para todas las filas elegidas. De cada fila se toma el
+  // primer mes elegido que tenga monto.
+  function basesElegidas() {
+    const r = rango(), bases = [];
+    for (let f = r.f1; f <= r.f2; f++) {
+      const m = planilla.ms.slice(r.c1, r.c2 + 1).find((x) => montoDe(planilla.items[f].id, x));
+      if (m) bases.push(montoDe(planilla.items[f].id, m));
+    }
+    return bases;
+  }
+  const hijosDe = (b) => S.montos.filter((x) => x.item_id === b.item_id && x.base_mes === b.mes);
+  function proyectarElegidas() {
+    const hechas = basesElegidas().map((b) => C.proyeccion(S.montos, S.config.ipc_mensual, b, MESES));
+    const salteados = hechas.reduce((a, x) => a + x.salteados, 0);
+    if (anotar(hechas.flatMap((x) => x.filas), [])) {
+      avisar(salteados ? `Proyectado. ${salteados === 1 ? 'Un mes ya cargado quedó' : salteados + ' meses ya cargados quedaron'} como estaba${salteados === 1 ? '' : 'n'}.` : 'Proyectado');
+    }
+  }
+  function quitarProyeccion() {
+    const hijos = basesElegidas().flatMap(hijosDe);
+    if (anotar(hijos.filter((x) => x.hecho).map((x) => ({ ...x, base_mes: null })), hijos.filter((x) => !x.hecho))) avisar('Proyección quitada');
+  }
+  let cerrarMenu = () => {};
+  function menuPlanilla(e) {
+    const p = posicionDe(e.target);
+    if (!p || punteroTactil) return;
+    e.preventDefault();
+    cerrarMenu();
+    if (editor) editor(true, 0, 0, false);
+    const r = rango();
+    if (!r || p[0] < r.f1 || p[0] > r.f2 || p[1] < r.c1 || p[1] > r.c2) seleccionar(...p); else marcarSeleccion(true);
+    const bases = basesElegidas(), actual = C.mesDe(C.hoy());
+    const pagables = bases.filter((b) => b.mes <= actual), pagados = pagables.length > 0 && pagables.every((b) => b.hecho);
+    const opcion = (texto, hacer, activa = true) => h('button', { type: 'button', role: 'menuitem', disabled: !activa, onclick: () => { cerrarMenu(); hacer(); } }, texto);
+    const foco = celda(rango().foco.f, rango().foco.c), item = planilla.items[rango().foco.f];
+    const menu = h('div', { class: 'menu', role: 'menu', 'aria-label': 'Opciones de la celda' },
+      opcion(`Proyectar por IPC (${nfEdit.format(S.config.ipc_mensual)} %) a ${MESES} meses`, proyectarElegidas, bases.length > 0),
+      bases.some((b) => hijosDe(b).length) && opcion('Quitar la proyección', quitarProyeccion),
+      pagables.length > 0 && opcion(pagados ? 'Desmarcar como hecho' : 'Marcar como pagado o cobrado', () => anotar(pagables.map((b) => ({ ...b, hecho: !pagados })), [])),
+      opcion('Borrar el monto', () => vaciarSeleccion(true), bases.length > 0),
+      opcion(vaDeAPoco(item, foco.mes) ? 'Anotar un gasto…' : 'Más opciones…', () => editarMonto(item, foco.mes)));
+    const afuera = (ev) => { if (!menu.contains(ev.target)) cerrarMenu(); };
+    cerrarMenu = () => {
+      cerrarMenu = () => {};
+      menu.remove();
+      document.removeEventListener('pointerdown', afuera, true);
+      document.removeEventListener('scroll', afuera, true);
+      marcarSeleccion(true);
+    };
+    menu.addEventListener('contextmenu', (ev) => ev.preventDefault());
+    menu.addEventListener('keydown', (ev) => {
+      const ops = [...menu.querySelectorAll('button:not(:disabled)')], d = { ArrowDown: 1, ArrowUp: -1 }[ev.key];
+      if (d) ops[(ops.indexOf(document.activeElement) + d + ops.length) % ops.length].focus();
+      else if (ev.key === 'Escape' || ev.key === 'Tab') cerrarMenu();
+      else return;
+      ev.preventDefault();
+    });
+    document.body.append(menu);
+    // Con el teclado no hay puntero: se abre debajo de la celda.
+    const b = planilla.celdas[rango().foco.f][rango().foco.c].getBoundingClientRect();
+    const x = e.clientX || b.left, y = e.clientY || b.bottom;
+    menu.style.left = Math.max(8, Math.min(x, window.innerWidth - menu.offsetWidth - 8)) + 'px';
+    menu.style.top = Math.max(8, Math.min(y, window.innerHeight - menu.offsetHeight - 8)) + 'px';
+    (menu.querySelector('button:not(:disabled)') || menu).focus({ preventScroll: true });
+    document.addEventListener('pointerdown', afuera, true);
+    document.addEventListener('scroll', afuera, true);
+  }
+  const enPlanilla = (e) => !!planilla && !editor && !!e && !!e.closest && !!e.closest('.planilla td');
+  const copiar = (e) => {
+    const r = enPlanilla(document.activeElement) && rango();
+    if (!r) return false;
+    const filas = [];
+    for (let f = r.f1; f <= r.f2; f++) {
+      filas.push(planilla.ms.slice(r.c1, r.c2 + 1).map((m) => { const x = montoDe(planilla.items[f].id, m); return x ? String(cuenta(planilla.items[f], x)).replace('.', ',') : ''; }).join('\t'));
+    }
+    e.preventDefault();
+    e.clipboardData.setData('text/plain', filas.join('\n'));
+    return true;
+  };
+  document.addEventListener('copy', copiar);
+  document.addEventListener('cut', (e) => { if (copiar(e)) vaciarSeleccion(true); });
+  document.addEventListener('paste', (e) => {
+    if (!enPlanilla(document.activeElement) || !rango()) return;
+    e.preventDefault();
+    pegar(e.clipboardData.getData('text/plain'));
+  });
+  function teclaPlanilla(e) {
+    if (!enPlanilla(e.target)) return;
+    if (!rango()) { const i = planilla.celdas.findIndex((x) => x.includes(e.target)); sel = { ancla: celda(i, planilla.celdas[i].indexOf(e.target)) }; sel.foco = sel.ancla; }
+    const r = rango(), { f, c } = r.foco, ctrl = e.ctrlKey || e.metaKey, F = planilla.items.length - 1, M = planilla.ms.length - 1;
+    const flecha = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+    if (flecha) { const paso = ctrl ? 1000 : 1; seleccionar(f + flecha[0] * paso, c + flecha[1] * paso, e.shiftKey); }
+    else if (e.key === 'Home') seleccionar(ctrl ? 0 : f, 0, e.shiftKey);
+    else if (e.key === 'End') seleccionar(ctrl ? F : f, M, e.shiftKey);
+    else if (e.key === 'Tab') { const n = c + (e.shiftKey ? -1 : 1); if (n < 0 || n > M) return; seleccionar(f, n); }
+    else if (e.key === 'Enter' || e.key === 'F2') editarCelda();
+    else if (e.key === 'Delete' || e.key === 'Backspace') vaciarSeleccion();
+    else if (e.key === 'Escape') seleccionar(f, c);
+    else if (e.key === ' ') { if (e.shiftKey) { sel = { ancla: celda(r.f1, 0), foco: celda(r.f2, M) }; marcarSeleccion(true); } }
+    else if (ctrl && e.key.toLowerCase() === 'z' && !e.shiftKey) deshacer();
+    else if (ctrl && e.key.toLowerCase() === 'a') { sel = { ancla: celda(0, 0), foco: celda(F, M) }; marcarSeleccion(false); }
+    else if (!ctrl && !e.altKey && /^[\d,.-]$/.test(e.key)) editarCelda(e.key);
+    else return;
+    e.preventDefault();
+  }
+  // Con el mouse se selecciona, y arrastrando se elige un rango. Con el dedo se abre la ventana del monto.
+  let punteroTactil = true;
+  const posicionDe = (e) => { const b = e && e.closest && e.closest('[data-f]'); return b && [Number(b.dataset.f), Number(b.dataset.c)]; };
+  function punteroPlanilla(e) {
+    punteroTactil = e.pointerType === 'touch';
+    const p = posicionDe(e.target);
+    if (punteroTactil || !p || e.button) return;
+    if (editor) editor(true, 0, 0, false);
+    seleccionar(...p, e.shiftKey);
+    const mover = (ev) => {
+      if (!planilla) return;
+      const marco = document.querySelector('.planilla'), m = marco.getBoundingClientRect();
+      marco.scrollBy(ev.clientX > m.right - 24 ? 24 : ev.clientX < m.left + 150 ? -24 : 0, ev.clientY > m.bottom - 24 ? 24 : ev.clientY < m.top + 40 ? -24 : 0);
+      const q = posicionDe(document.elementFromPoint(ev.clientX, ev.clientY));
+      const r = rango();
+      if (q && r && (q[0] !== r.foco.f || q[1] !== r.foco.c)) { sel = { ancla: sel.ancla, foco: celda(...q) }; marcarSeleccion(false); }
+    };
+    const soltar = () => {
+      document.removeEventListener('pointermove', mover);
+      document.removeEventListener('pointerup', soltar);
+      document.removeEventListener('pointercancel', soltar);
+    };
+    document.addEventListener('pointermove', mover);
+    document.addEventListener('pointerup', soltar);
+    document.addEventListener('pointercancel', soltar);
+  }
+
+  const montoDe = (id, m) => S.montos.find((x) => x.item_id === id && x.mes === m);
+  // Lo que se ve y se suma: en los gastos que se pagan de a poco, lo que queda de este mes.
+  const cuenta = (item, x) => C.queda(item, x, C.mesDe(C.hoy()));
+  const vaDeAPoco = (item, m) => item.de_a_poco && m === C.mesDe(C.hoy());
+  const claseMonto = (m) => (!m ? 'vacio' : m.hecho ? 'hecho' : m.base_mes ? 'proyectado' : '');
+
+  function editarMonto(item, m) {
+    const actual = montoDe(item.id, m);
+    const hijos = S.montos.filter((x) => x.item_id === item.id && x.base_mes === m);
+    const monto = inMonto(actual && actual.monto);
+    const proyecta = inTilde(hijos.length > 0), pisar = inTilde(false), hecho = inTilde(actual && actual.hecho);
+    const parcial = !!actual && vaDeAPoco(item, m);
+    const gasto = inMonto(null), resto = inMonto(actual && cuenta(item, actual));
+    const nota = h('p', { class: 'chico suave' });
+    const proximos = Array.from({ length: MESES }, (_, i) => C.masMeses(m, i + 1));
+    const manuales = proximos.filter((x) => { const r = montoDe(item.id, x); return r && !r.base_mes; });
+    const filaPisar = tilde(`Reemplazar también ${manuales.length === 1 ? 'el mes cargado' : 'los ' + manuales.length + ' meses cargados'} a mano`, pisar);
+    const refrescar = () => {
+      filaPisar.hidden = !proyecta.checked || !manuales.length;
+      const n = C.leerNumero(monto.value);
+      nota.textContent = proyecta.checked && n
+        ? `${nfEdit.format(S.config.ipc_mensual)} % por mes: llega a ${pesos(C.proyectar(n, S.config.ipc_mensual, MESES))} en ${mesLargo(proximos[MESES - 1])}.`
+        : actual && actual.base_mes ? `Proyectado desde ${mesLargo(actual.base_mes)}. Si lo cambiás, queda fijo.` : '';
+    };
+    [monto, proyecta].forEach((x) => x.addEventListener('input', refrescar));
+    refrescar();
+    // Lo que queda sigue a lo que se escribe en los otros dos campos.
+    const recalcular = () => {
+      const n = C.leerNumero(monto.value), g = C.leerNumero(gasto.value) || 0;
+      if (n != null && !Number.isNaN(n)) resto.value = editable(Math.max(0, C.r2(n - (actual.gastado || 0) - g)));
+    };
+    if (parcial) {
+      [monto, gasto].forEach((x) => x.addEventListener('input', recalcular));
+      resto.addEventListener('input', () => { gasto.value = ''; });
+    }
+    const borrarProyeccion = () => ok(db.from('fin_montos').delete().eq('item_id', item.id).eq('base_mes', m));
+
+    dialogo(`${item.nombre}, ${mesLargo(m)}`, [
+      parcial && [campo('Gasté ahora', gasto), campo('Queda por gastar este mes', resto)],
+      campo(parcial ? 'Monto de todo el mes' : 'Monto', monto),
+      tilde(`Proyectar por inflación (IPC) los próximos ${MESES} meses`, proyecta),
+      filaPisar, nota,
+      m <= C.mesDe(C.hoy()) && tilde(item.tipo === 'ingreso' ? 'Ya lo cobré' : 'Ya lo pagué', hecho),
+    ], {
+      guardar: () => {
+        const n = leer(monto);
+        if (n == null) throw new Error('Falta el monto.');
+        let gastado = (actual && actual.gastado) || 0;
+        if (parcial) {
+          const g = leer(gasto, { min: 0 });
+          const q = leer(resto, { vacio: 0, min: 0 });
+          if (q > n) throw new Error('Lo que queda no puede ser más que el monto de todo el mes.');
+          gastado = g ? C.r2(gastado + g) : q === Math.max(0, C.r2(n - gastado)) ? gastado : C.r2(n - q); // se puede gastar más que lo previsto
+        }
+        const igual = actual && actual.monto === n;
+        // Un proyectado que solo se marca como pagado sigue siendo proyectado.
+        const base = igual && !proyecta.checked ? actual.base_mes : null;
+        const filas = [{ item_id: item.id, mes: m, monto: n, base_mes: base, hecho: hecho.checked, gastado }];
+        if (proyecta.checked) {
+          const destinos = new Set(proximos.filter((x) => pisar.checked || !manuales.includes(x)));
+          hijos.forEach((x) => destinos.add(x.mes));
+          destinos.forEach((x) => filas.push({
+            item_id: item.id, mes: x, base_mes: m, hecho: false, gastado: (montoDe(item.id, x) || {}).gastado || 0,
+            monto: C.proyectar(n, S.config.ipc_mensual, C.difMeses(m, x)),
+          }));
+        }
+        return guardar(async () => {
+          await ok(db.from('fin_montos').upsert(completos(filas)));
+          if (!proyecta.checked && hijos.length) await borrarProyeccion();
+        }, proyecta.checked ? 'Guardado y proyectado' : 'Guardado');
+      },
+      borrar: actual && {
+        texto: 'Vaciar',
+        confirmar: hijos.length ? 'Vaciar también lo proyectado' : null,
+        hacer: () => guardar(async () => {
+          if (hijos.length) await borrarProyeccion();
+          await ok(db.from('fin_montos').delete().eq('item_id', item.id).eq('mes', m));
+        }),
+      },
+    });
+  }
+
+  function editarItem(item) {
+    const nombre = inTexto(item && item.nombre);
+    const tipo = inOpciones([['gasto', 'Gasto'], ['ingreso', 'Ingreso']], item ? item.tipo : 'gasto');
+    const color = inColor(item ? item.color : 'gris'), poco = inTilde(item && item.de_a_poco);
+    const filaPoco = tilde('Lo voy pagando de a poco durante el mes', poco);
+    const vence = inDia(item && item.vence_dia), filaVence = campo('Día en que vence, para avisarte', vence);
+    const verFilas = () => { filaPoco.hidden = tipo.value !== 'gasto'; filaVence.hidden = tipo.value !== 'gasto' || poco.checked; vence.disabled = filaVence.hidden; };
+    tipo.addEventListener('change', verFilas);
+    poco.addEventListener('change', verFilas);
+    verFilas();
+    dialogo(item ? 'Editar ' + item.nombre : 'Agregar ítem', [
+      campo('Nombre', nombre), h('div', { class: 'mitades' }, campo('Tipo', tipo), campo('Color', color)),
+      filaPoco, filaVence,
+      item && botonesOrden('fin_items', item, S.items.filter((x) => x.tipo === item.tipo)),
+    ], {
+      guardar: () => {
+        const fila = { nombre: leerNombre(nombre), tipo: tipo.value, color: color.value, de_a_poco: tipo.value === 'gasto' && poco.checked, vence_dia: filaVence.hidden ? null : leerDia(vence) };
+        return guardar(() => ok(item ? db.from('fin_items').update(fila).eq('id', item.id)
+          : db.from('fin_items').insert({ ...fila, orden: proximoOrden(S.items) })));
+      },
+      borrar: item && { confirmar: 'Borrar con todos sus meses', hacer: () => guardar(() => ok(db.from('fin_items').delete().eq('id', item.id))) },
+    });
+  }
+
+  // Al cambiar el IPC se rehace todo lo proyectado de este mes en adelante.
+  async function cambiarIpc(ipc) {
+    const actual = C.mesDe(C.hoy());
+    const filas = S.montos.filter((m) => m.base_mes && m.mes >= actual && !m.hecho).map((m) => {
+      const base = montoDe(m.item_id, m.base_mes);
+      return base && { ...m, monto: C.proyectar(base.monto, ipc, C.difMeses(m.base_mes, m.mes)) };
+    }).filter(Boolean);
+    return guardar(async () => {
+      await ok(db.from('fin_config').update({ ipc_mensual: ipc }).eq('id', true));
+      if (filas.length) await ok(db.from('fin_montos').upsert(completos(filas)));
+    }, 'Proyecciones actualizadas');
+  }
+  function editarIpc() {
+    const ipc = inMonto(S.config.ipc_mensual);
+    const nota = h('p', { class: 'chico suave' }, 'Al guardar se recalculan los meses proyectados.');
+    const traer = h('button', { type: 'button', class: 'boton' }, 'Usar el último IPC publicado');
+    traer.addEventListener('click', async () => {
+      traer.disabled = true;
+      try {
+        const r = await fetch('https://api.argentinadatos.com/v1/finanzas/indices/inflacion', { credentials: 'omit' });
+        if (!r.ok) throw new Error(r.status);
+        const u = (await r.json()).filter((x) => x.fecha && Number.isFinite(x.valor)).sort((a, b) => (a.fecha < b.fecha ? -1 : 1)).pop();
+        ipc.value = editable(u.valor);
+        nota.textContent = `INDEC, ${mesLargo(C.mesDe(u.fecha))}: ${nfEdit.format(u.valor)} %. Al guardar se recalculan los meses proyectados.`;
+      } catch (e) {
+        nota.textContent = 'No se pudo traer el IPC. Escribilo a mano.';
+      }
+      traer.disabled = false;
+    });
+    dialogo('Inflación mensual para proyectar', [campo('IPC por mes, en %', ipc), traer, nota], {
+      guardar: () => {
+        const n = leer(ipc);
+        if (n == null) throw new Error('Falta el IPC.');
+        if (n <= -100 || n > 100) throw new Error('El IPC mensual tiene que ser un porcentaje razonable.');
+        return cambiarIpc(n);
+      },
+    });
+  }
+
+  const botonMonto = (item, m, extra) => {
+    const x = montoDe(item.id, m), n = x && cuenta(item, x);
+    const total = x && vaDeAPoco(item, m) ? ` de ${num(x.monto)}` : '';
+    return h('button', {
+      ...extra, ...(total && { title: `Quedan ${num(n)}${total}` }),
+      type: 'button', class: 'valor ' + claseMonto(x), 'aria-label': `${item.nombre}, ${mesLargo(m)}: ${x ? num(n) + total : 'sin monto'}`,
+      onclick: () => { if (!extra || punteroTactil) editarMonto(item, m); },
+    }, x ? num(n) : '–');
+  };
+
+  function vistaGastos() {
+    const actual = C.mesDe(C.hoy());
+    const gastos = S.items.filter((i) => i.tipo === 'gasto').sort(porOrden);
+    const ingresos = S.items.filter((i) => i.tipo === 'ingreso').sort(porOrden);
+    const cabeza = h('section', { class: 'cabeza' }, selectorMes(), h('div', { class: 'acciones' }, selectorModo(),
+      h('button', { type: 'button', class: 'boton', onclick: editarIpc }, `IPC ${nfEdit.format(S.config.ipc_mensual)} %`),
+      h('button', { type: 'button', class: 'boton', onclick: () => editarItem(null) }, 'Agregar ítem')));
+    const irATarjetas = () => { solapa = 'tarjetas'; pintar(); };
+    const saldo = (n) => h('span', { class: n < 0 ? 'negativo' : '' }, num(n));
+    const enDolares = (n) => n && S.config.cotiz_usd ? h('span', { class: 'chico suave' }, 'u$s ' + num(n / S.config.cotiz_usd)) : null;
+
+    if (modo === 'mes') {
+      const f = C.flujo(S, [mes], C.hoy())[mes];
+      const fila = (i) => h('div', { class: 'fila' }, punto(i.color),
+        h('button', { type: 'button', class: 'nombre', onclick: () => editarItem(i) }, i.nombre,
+          vaDeAPoco(i, mes) && montoDe(i.id, mes) && h('span', { class: 'chico suave' }, ` ${num(montoDe(i.id, mes).monto)} en todo el mes`)), botonMonto(i, mes));
+      return [cabeza, h('section', { class: 'columnas' },
+        h('div', { class: 'panel' }, h('h2', {}, 'Gastos'),
+          h('div', { class: 'fila' }, punto('gris'),
+            h('button', { type: 'button', class: 'nombre', onclick: irATarjetas }, 'Tarjetas'),
+            h('button', { type: 'button', class: 'valor', onclick: irATarjetas }, num(f.tarjetas))),
+          gastos.map(fila),
+          h('div', { class: 'resumen' }, h('strong', {}, mes === actual ? 'Falta pagar' : 'Total de gastos'), h('strong', {}, pesos(f.gastos)))),
+        h('div', { class: 'panel' }, h('h2', {}, 'Ingresos'), ingresos.map(fila),
+          h('div', { class: 'resumen' },
+            h('strong', {}, 'Total de ingresos'), h('span', {}, h('strong', {}, pesos(f.ingresosTotal)), h('br'), enDolares(f.ingresosTotal))),
+          h('div', { class: 'resumen' },
+            f.disponible != null && [h('span', {}, 'Disponible hoy en pesos'), h('span', {}, pesos(f.disponible))],
+            f.anterior != null && [h('span', {}, 'Saldo del mes anterior'), h('span', {}, pesos(f.anterior))],
+            mes === actual && [h('span', {}, 'Falta cobrar'), h('span', {}, pesos(f.ingresos))],
+            h('span', {}, 'Gastos'), h('span', {}, pesos(-f.gastos)),
+            f.disponible == null && [h('span', {}, 'Diferencia del mes'), h('span', { class: f.neto < 0 ? 'negativo' : '' }, pesos(f.neto))]))),
+      f.saldo != null && h('section', { class: 'panel saldo-fijo' }, h('strong', {}, 'Saldo'), h('strong', { class: 'num' + (f.saldo < 0 ? ' negativo' : '') }, pesos(f.saldo)))];
+    }
+
+    const ms = mesesPlanilla();
+    const F = C.flujo(S, ms, C.hoy());
+    const suma = (t, fn) => h('tr', { class: 'suma' }, h('th', { scope: 'row' }, t), ms.map((m) => { const v = fn(F[m]); return h('td', {}, v == null ? '' : saldo(v)); }));
+    const items = [...gastos, ...ingresos];
+    const celdas = items.map((i, f) => ms.map((m, c) => botonMonto(i, m, { 'data-f': f, 'data-c': c })));
+    const filaMontos = (i) => filaTabla(i, ms, (m) => celdas[items.indexOf(i)][ms.indexOf(m)], () => editarItem(i));
+    const detalle = h('button', { type: 'button', class: 'boton', onclick: () => { const r = rango(); if (r) editarMonto(planilla.items[r.foco.f], planilla.ms[r.foco.c]); } }, 'Anotar gasto, proyectar o marcar pagado');
+    const atras = h('button', { type: 'button', class: 'boton', onclick: deshacer }, 'Deshacer');
+    planilla = { items, ms, celdas, detalle, deshacer: atras };
+    return [cabeza, h('div', { class: 'ayuda-planilla' }, detalle, atras,
+      h('p', { class: 'chico suave' }, 'Hacé clic en una celda y escribí. Arrastrá para elegir varias; Ctrl+C copia, Ctrl+V pega y Supr vacía, o marca como pagado en el mes en curso. Clic derecho: proyectar por IPC.')),
+    h('div', { class: 'tabla-marco planilla', onkeydown: teclaPlanilla, oncontextmenu: menuPlanilla, onpointerdown: punteroPlanilla,
+      onmousedown: (e) => { if (posicionDe(e.target)) e.preventDefault(); }, ondblclick: (e) => { if (posicionDe(e.target) && !punteroTactil) editarCelda(); } }, h('table', {},
+      h('thead', {}, h('tr', {}, h('th', {}, 'Ítem'), ms.map((m) => h('th', { scope: 'col', class: m === actual ? 'actual' : '' }, mesCorto(m))))),
+      h('tbody', {},
+        h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Tarjetas'), ms.map((m) => h('td', {}, num(F[m].tarjetas)))),
+        gastos.map(filaMontos),
+        h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Total de gastos'), ms.map((m) => h('td', {}, num(F[m].gastos)))),
+        ingresos.map(filaMontos),
+        h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Total de ingresos'), ms.map((m) => h('td', {}, num(F[m].ingresosTotal), h('br'), enDolares(F[m].ingresosTotal)))),
+        suma('Disponible hoy', (f) => f.disponible),
+        suma('Saldo anterior', (f) => f.anterior),
+        suma('Diferencia del mes', (f) => (f.disponible != null ? null : f.neto))),
+      h('tfoot', {}, h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Saldo'), ms.map((m) => h('td', {}, F[m].saldo == null ? '' : saldo(F[m].saldo)))))))];
+  }
+  const filaTabla = (x, ms, celda, alNombre) => h('tr', {},
+    h('th', { scope: 'row' }, h('button', { type: 'button', onclick: alNombre }, punto(x.color || 'gris'), h('span', {}, x.nombre))),
+    ms.map((m) => h('td', {}, celda(m))));
+
+  // ---------- tarjetas ----------
+  const consumoEn = (id, m) => S.consumoMontos.find((x) => x.consumo_id === id && x.mes === m);
+  // Solo se muestran los consumos con monto en el mes, o en alguno de los meses de la planilla.
+  // "...en 1 pago" junta los gastos sueltos de cada tarjeta, así que está siempre.
+  const consumoVisible = (c) => {
+    if (/en 1 pago$/i.test(c.nombre.trim())) return true;
+    const ms = modo === 'mes' ? [mes] : mesesPlanilla();
+    return S.consumoMontos.some((x) => x.consumo_id === c.id && x.monto && ms.includes(x.mes));
+  };
+  const ultimoMonto = (id) => S.consumoMontos.filter((x) => x.consumo_id === id && x.monto).sort((a, b) => (a.mes < b.mes ? 1 : -1))[0];
+  const filasCuotas = (id, m, n, monto) => Array.from({ length: n }, (_, i) => ({ consumo_id: id, mes: C.masMeses(m, i), monto }));
+  const inCuotas = (v) => h('input', { type: 'number', min: '1', max: '60', step: '1', inputmode: 'numeric', value: String(v) });
+  function leerCuotas(input) {
+    const n = Number(input.value);
+    if (!Number.isInteger(n) || n < 1 || n > 60) throw new Error('Las cuotas van de 1 a 60.');
+    return n;
+  }
+
+  function editarCuota(consumo, m) {
+    const actual = consumoEn(consumo.id, m);
+    const monto = inMonto(actual && actual.monto), cuotas = inCuotas(1);
+    dialogo(`${consumo.nombre}, ${mesLargo(m)}`, [
+      campo('Monto del mes', monto),
+      campo('Repetir en cuántos meses, contando este', cuotas),
+    ], {
+      guardar: () => {
+        const n = leer(monto), k = leerCuotas(cuotas);
+        if (n == null) throw new Error('Falta el monto.');
+        return guardar(() => ok(db.from('fin_consumo_montos').upsert(filasCuotas(consumo.id, m, k, n))), 'Guardado');
+      },
+      borrar: actual && {
+        texto: 'Vaciar',
+        hacer: () => {
+          const k = leerCuotas(cuotas);
+          return guardar(() => ok(db.from('fin_consumo_montos').delete().eq('consumo_id', consumo.id).gte('mes', m).lt('mes', C.masMeses(m, k))));
+        },
+      },
+    });
+  }
+  // Alta de un consumo: uno nuevo, o uno que ya estuvo y vuelve a tener monto.
+  function agregarConsumo(tarjeta, previo, desde = mes) {
+    const nombre = inTexto(), monto = inMonto(null), cuotas = inCuotas(1);
+    const primera = h('input', { type: 'month', value: desde.slice(0, 7) });
+    const anteriores = S.consumos.filter((c) => c.tarjeta_id === tarjeta.id && (c === previo || !consumoVisible(c)))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    const cual = inOpciones([['', 'Uno nuevo'], ...anteriores.map((c) => [String(c.id), c.nombre])], previo ? String(previo.id) : '');
+    const elegido = () => anteriores.find((c) => String(c.id) === cual.value);
+    const completar = () => {
+      const c = elegido(), u = c && ultimoMonto(c.id);
+      nombre.value = c ? c.nombre : '';
+      nombre.disabled = !!c;
+      monto.value = editable(u ? u.monto : null);
+    };
+    cual.addEventListener('change', completar);
+    completar();
+    dialogo('Agregar a ' + tarjeta.nombre, [
+      anteriores.length > 0 && campo('Consumo', cual),
+      campo('Nombre', nombre), campo('Monto de cada cuota', monto),
+      h('div', { class: 'mitades' }, campo('Primera cuota', primera), campo('Cuotas', cuotas)),
+    ], {
+      guardar: () => {
+        const nom = leerNombre(nombre), n = leer(monto), k = leerCuotas(cuotas), c = elegido();
+        if (!n) throw new Error('Falta el monto.');
+        if (!/^\d{4}-\d{2}$/.test(primera.value)) throw new Error('Falta el mes de la primera cuota.');
+        const m0 = primera.value + '-01';
+        const ocupado = c && filasCuotas(c.id, m0, k, n).find((f) => (consumoEn(c.id, f.mes) || {}).monto);
+        if (ocupado) throw new Error(`${c.nombre} ya tiene un monto en ${mesLargo(ocupado.mes)}.`);
+        return guardar(async () => {
+          let id = c && c.id;
+          if (!c) {
+            const orden = proximoOrden(S.consumos.filter((x) => x.tarjeta_id === tarjeta.id));
+            id = (await ok(db.from('fin_consumos').insert({ tarjeta_id: tarjeta.id, nombre: nom, orden }).select().single())).id;
+          }
+          await ok(db.from('fin_consumo_montos').upsert(filasCuotas(id, m0, k, n)));
+        }, 'Guardado');
+      },
+    });
+  }
+  function editarConsumo(consumo, tarjeta) {
+    const actual = C.mesDe(C.hoy());
+    const nombre = inTexto(consumo.nombre);
+    const enActual = consumoEn(consumo.id, actual);
+    dialogo('Editar ' + consumo.nombre, [
+      campo('Nombre', nombre),
+      !(enActual && enActual.monto) && h('button', { type: 'button', class: 'boton', onclick: () => { D.close(); agregarConsumo(tarjeta, consumo, actual); } }, 'Copiar a ' + mesLargo(actual).toLowerCase()),
+      botonesOrden('fin_consumos', consumo, S.consumos.filter((x) => x.tarjeta_id === consumo.tarjeta_id), consumoVisible),
+    ], {
+      guardar: () => {
+        const nom = leerNombre(nombre);
+        return guardar(() => ok(db.from('fin_consumos').update({ nombre: nom }).eq('id', consumo.id)));
+      },
+      borrar: { confirmar: 'Borrar con todos sus meses', hacer: () => guardar(() => ok(db.from('fin_consumos').delete().eq('id', consumo.id))) },
+    });
+  }
+  function editarTarjeta(t) {
+    const nombre = inTexto(t && t.nombre), color = inColor(t ? t.color : 'gris'), recargo = inMonto(t ? t.recargo : 1.5), vence = inDia(t && t.vence_dia);
+    dialogo(t ? 'Editar ' + t.nombre : 'Agregar tarjeta', [
+      campo('Nombre', nombre), h('div', { class: 'mitades' }, campo('Costo de firma, en %', recargo), campo('Color', color)),
+      campo('Día en que vence el resumen, para avisarte', vence),
+      t && botonesOrden('fin_tarjetas', t, S.tarjetas),
+    ], {
+      guardar: () => {
+        const fila = { nombre: leerNombre(nombre), color: color.value, recargo: leer(recargo, { vacio: 0, min: 0 }), vence_dia: leerDia(vence) };
+        return guardar(() => ok(t ? db.from('fin_tarjetas').update(fila).eq('id', t.id)
+          : db.from('fin_tarjetas').insert({ ...fila, orden: proximoOrden(S.tarjetas) })));
+      },
+      borrar: t && { confirmar: 'Borrar con todos sus consumos', hacer: () => guardar(() => ok(db.from('fin_tarjetas').delete().eq('id', t.id))) },
+    });
+  }
+  const marcarPaga = (t, m, paga) => guardar(() => ok(paga
+    ? db.from('fin_tarjeta_pagos').upsert({ tarjeta_id: t.id, mes: m })
+    : db.from('fin_tarjeta_pagos').delete().eq('tarjeta_id', t.id).eq('mes', m)));
+
+  // ---------- gráficos ----------
+  const sv = (tag, atributos, ...hijos) => {
+    const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.entries(atributos).forEach(([k, v]) => e.setAttribute(k, v));
+    e.append(...hijos);
+    return e;
+  };
+  const enCorto = (n) => (n >= 1e6 ? nfEdit.format(n / 1e6) + ' M' : n >= 1e3 ? nfEdit.format(n / 1e3) + ' mil' : num(n));
+  // series: [{ nombre, clase, valores }], con null donde no hay dato
+  function graficoLineas({ titulo, controles, ms, series, formato, oculto, etiqueta }) {
+    const datos = series.flatMap((s) => s.valores).filter((v) => v != null);
+    const ancho = Math.max(280, $('vista').clientWidth - (window.innerWidth <= 720 ? 58 : 66)), alto = 280;
+    const izq = 58, der = 24, arriba = 12, abajo = 30;
+    const max = Math.max(...datos, 1), min = Math.min(...datos, 0);
+    const bruto = (max - min) / 4, escala = 10 ** Math.floor(Math.log10(bruto));
+    const paso = [1, 2, 2.5, 5, 10].map((x) => x * escala).find((x) => x >= bruto);
+    const piso = Math.floor(min / paso) * paso, techo = Math.ceil(max / paso) * paso;
+    const x = (i) => izq + (ancho - izq - der) * i / (ms.length - 1);
+    const y = (v) => arriba + (alto - arriba - abajo) * (techo - v) / (techo - piso);
+
+    const svg = sv('svg', { viewBox: `0 0 ${ancho} ${alto}`, width: ancho, height: alto, role: 'img', tabindex: '0', 'aria-label': etiqueta + ' Con las flechas se recorre mes a mes.' });
+    for (let v = piso; v <= techo + paso / 2; v += paso) {
+      svg.append(sv('line', { class: 'guia', x1: izq, x2: ancho - der, y1: y(v), y2: y(v) }),
+        sv('text', { x: izq - 8, y: y(v) + 4, 'text-anchor': 'end' }, oculto ? '•••' : enCorto(v)));
+    }
+    const minimo = ms.length * 62 / (ancho - izq - der);
+    const cada = [1, 2, 3, 6, 12, 24, 36].find((n) => n >= minimo) || 60;
+    ms.forEach((m, i) => { if (i % cada === 0) svg.append(sv('text', { x: x(i), y: alto - 8, 'text-anchor': 'middle' }, mesCorto(m))); });
+    const cursor = sv('line', { class: 'cursor', y1: arriba, y2: alto - abajo, visibility: 'hidden' });
+    svg.append(cursor);
+    const puntos = series.map((s) => {
+      svg.append(sv('path', { class: 'serie ' + s.clase, d: s.valores.map((v, i) => (v == null ? '' : `${i && s.valores[i - 1] != null ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`)).join('') }));
+      return sv('circle', { class: 'marca ' + s.clase, r: 4.5, visibility: 'hidden' });
+    });
+    svg.append(...puntos);
+
+    const clave = (s) => h('span', { class: 'clave ' + s.clase });
+    const detalle = h('div', { class: 'detalle', hidden: true, 'aria-live': 'polite' });
+    let sel = -1;
+    const ver = (i) => {
+      sel = i;
+      cursor.setAttribute('visibility', i < 0 ? 'hidden' : 'visible');
+      puntos.forEach((p, k) => p.setAttribute('visibility', i < 0 || series[k].valores[i] == null ? 'hidden' : 'visible'));
+      detalle.hidden = i < 0;
+      if (i < 0) return;
+      cursor.setAttribute('x1', x(i)); cursor.setAttribute('x2', x(i));
+      const con = series.filter((s) => s.valores[i] != null);
+      series.forEach((s, k) => { if (s.valores[i] != null) { puntos[k].setAttribute('cx', x(i)); puntos[k].setAttribute('cy', y(s.valores[i])); } });
+      detalle.replaceChildren(h('p', { class: 'suave' }, mesLargo(ms[i])),
+        ...con.map((s) => h('p', {}, clave(s), h('strong', {}, oculto ? '••••••' : formato(s.valores[i])), h('span', { class: 'suave' }, s.nombre))));
+      const w = detalle.offsetWidth;
+      detalle.style.left = Math.max(0, x(i) + 14 + w > ancho ? x(i) - 14 - w : x(i) + 14) + 'px';
+    };
+    const alPuntero = (e) => {
+      const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * ancho / r.width;
+      ver(Math.min(ms.length - 1, Math.max(0, Math.round((px - izq) / (ancho - izq - der) * (ms.length - 1)))));
+    };
+    svg.addEventListener('pointermove', alPuntero);
+    svg.addEventListener('pointerdown', alPuntero);
+    svg.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') ver(-1); });
+    svg.addEventListener('blur', () => ver(-1));
+    svg.addEventListener('keydown', (e) => {
+      const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      ver(Math.min(ms.length - 1, Math.max(0, sel + d)));
+    });
+    return h('section', { class: 'panel' }, h('div', { class: 'cabeza' }, h('h2', {}, titulo), controles),
+      h('div', { class: 'leyenda' }, series.map((s) => h('span', {}, clave(s), s.nombre))),
+      h('div', { class: 'grafico' }, svg, detalle));
+  }
+  function graficoTarjetas(tarjetas) {
+    const ms = mesesPlanilla();
+    const series = tarjetas.map((t) => ({ nombre: t.nombre, clase: 'c-' + t.color, valores: ms.map((m) => C.tarjetaMes(S, t, m).total) }))
+      .filter((s) => s.valores.some(Boolean));
+    if (!series.length) return null;
+    if (series.length > 1) series.push({ nombre: 'Total', clase: 'total', valores: ms.map((_, i) => series.reduce((a, s) => a + s.valores[i], 0)) });
+    return graficoLineas({ titulo: 'Próximos meses', ms, series, formato: pesos, oculto: modo === 'mes' && ocultos.has('tarjetas'), etiqueta: 'Totales de tarjetas por mes.' });
+  }
+  let anchoPintado = window.innerWidth;
+  window.addEventListener('resize', () => {
+    if (window.innerWidth === anchoPintado) return;
+    anchoPintado = window.innerWidth;
+    if (solapa === 'tarjetas' || solapa === 'resumen') pintar();
+  });
+
+  function vistaTarjetas() {
+    const actual = C.mesDe(C.hoy());
+    const tarjetas = [...S.tarjetas].sort(porOrden);
+    const consumos = (t) => S.consumos.filter((c) => c.tarjeta_id === t.id && consumoVisible(c)).sort(porOrden);
+    const boton = (c, m) => {
+      const x = consumoEn(c.id, m);
+      return h('button', {
+        type: 'button', class: 'valor' + (x ? '' : ' vacio'), 'aria-label': `${c.nombre}, ${mesLargo(m)}: ${x ? num(x.monto) : 'sin monto'}`,
+        onclick: () => editarCuota(c, m),
+      }, x ? num(x.monto) : '–');
+    };
+    const cabeza = h('section', { class: 'cabeza' }, selectorMes(), h('div', { class: 'acciones' }, selectorModo(),
+      h('button', { type: 'button', class: 'boton', onclick: () => editarTarjeta(null) }, 'Agregar tarjeta')));
+    const pct = (t) => nfEdit.format(t.recargo) + ' %';
+
+    if (modo === 'mes') {
+      const total = tarjetas.reduce((a, t) => a + C.tarjetaMes(S, t, mes).total, 0);
+      return [cabeza,
+        h('section', {}, totalGrande('tarjetas', 'Total de tarjetas', pesos(total))),
+        h('section', { class: 'columnas' }, tarjetas.map((t) => {
+          const r = C.tarjetaMes(S, t, mes);
+          return h('div', { class: 'panel' },
+            h('div', { class: 'fila' }, punto(t.color), h('button', { type: 'button', class: 'nombre', onclick: () => editarTarjeta(t) }, h('strong', {}, t.nombre)),
+              h('button', { type: 'button', class: 'boton liso', onclick: () => agregarConsumo(t) }, 'Agregar')),
+            !consumos(t).length && h('p', { class: 'chico suave' }, 'Sin consumos este mes.'),
+            consumos(t).map((c) => h('div', { class: 'fila' }, h('span'),
+              h('button', { type: 'button', class: 'nombre', onclick: () => editarConsumo(c, t) }, c.nombre), boton(c, mes))),
+            h('div', { class: 'resumen' }, h('span', {}, 'Suma'), h('span', {}, pesos(r.sub)),
+              h('span', {}, `Costo de firma, ${pct(t)}`), h('span', {}, pesos(r.total - r.sub)),
+              h('strong', {}, 'Total'), h('strong', {}, pesos(r.total))),
+            mes <= actual && h('p', {}, tilde('Resumen pagado', inTilde(r.paga, { onchange: (e) => marcarPaga(t, mes, e.target.checked) }))));
+        })), graficoTarjetas(tarjetas)];
+    }
+    const ms = mesesPlanilla();
+    return [cabeza, h('div', { class: 'tabla-marco' }, h('table', {},
+      h('thead', {}, h('tr', {}, h('th', {}, 'Consumo'), ms.map((m) => h('th', { scope: 'col', class: m === actual ? 'actual' : '' }, mesCorto(m))))),
+      h('tbody', {}, tarjetas.map((t) => [
+        h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, t.nombre), h('td', { colSpan: ms.length })),
+        consumos(t).map((c) => filaTabla({ nombre: c.nombre, color: t.color }, ms, (m) => boton(c, m), () => editarConsumo(c, t))),
+        h('tr', {}, h('th', { scope: 'row' }, h('button', { type: 'button', class: 'suave', onclick: () => agregarConsumo(t) }, 'Agregar consumo')), h('td', { colSpan: ms.length })),
+        h('tr', { class: 'suma' }, h('th', { scope: 'row' }, 'Suma'), ms.map((m) => h('td', {}, num(C.tarjetaMes(S, t, m).sub)))),
+        h('tr', { class: 'suma' }, h('th', { scope: 'row' }, `Con ${pct(t)} de firma`), ms.map((m) => h('td', {}, num(C.tarjetaMes(S, t, m).total)))),
+      ]),
+      h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Total'), ms.map((m) => h('td', {}, num(tarjetas.reduce((a, t) => a + C.tarjetaMes(S, t, m).total, 0)))))))), graficoTarjetas(tarjetas)];
+  }
+
+  // ---------- resumen ----------
+  const TIPOS = [['compra', 'Compré dólares'], ['uso', 'Usé o vendí dólares'], ['inversion', 'Invertí pesos'], ['rescate', 'Retiré de inversiones, en pesos']];
+  const enDolares = (tipo) => tipo === 'compra' || tipo === 'uso';
+  const montoAhorro = (a) => (enDolares(a.tipo) ? usd(a.monto) : pesos(a.monto));
+  let horizonte = 12;
+
+  function editarAhorro(a, m) {
+    const tipo = inOpciones(TIPOS, a ? a.tipo : 'inversion'), monto = inMonto(a && a.monto), lugar = inTexto(a && a.lugar, { list: 'lugares' });
+    const cuando = h('input', { type: 'month', value: (a ? a.mes : m).slice(0, 7), max: C.hoy().slice(0, 7), required: true });
+    const lugares = [...new Set([...S.cuentas.filter((c) => c.seccion === 'usd_invertido').map((c) => c.nombre), ...S.ahorros.map((x) => x.lugar)])].filter(Boolean).sort();
+    const titulo = h('span'), campoLugar = campo('Dónde', lugar);
+    const ajustar = () => { titulo.textContent = enDolares(tipo.value) ? 'Monto en dólares' : 'Monto en pesos'; campoLugar.hidden = enDolares(tipo.value); };
+    tipo.addEventListener('change', ajustar);
+    ajustar();
+    dialogo(a ? 'Editar movimiento' : 'Registrar movimiento', [
+      campo('Qué hice', tipo), campo(titulo, monto), campoLugar, campo('Mes', cuando),
+      h('datalist', { id: 'lugares' }, lugares.map((x) => h('option', { value: x }))),
+    ], {
+      guardar: () => {
+        const n = leer(monto);
+        if (!(n > 0)) throw new Error('El monto tiene que ser mayor que cero.');
+        if (!/^\d{4}-\d{2}$/.test(cuando.value) || cuando.value > C.hoy().slice(0, 7)) throw new Error('Elegí un mes que no sea futuro.');
+        const fila = { mes: cuando.value + '-01', tipo: tipo.value, monto: n, lugar: enDolares(tipo.value) ? '' : lugar.value.trim() };
+        return guardar(() => ok(a ? db.from('fin_movimientos').update(fila).eq('id', a.id) : db.from('fin_movimientos').insert(fila)), 'Guardado');
+      },
+      borrar: a && { hacer: () => guardar(() => ok(db.from('fin_movimientos').delete().eq('id', a.id))) },
+    });
+  }
+  function editarCierre(m) {
+    const actual = m === C.mesDe(C.hoy()), c = S.cierres.find((x) => x.mes === m) || {};
+    const cot = inMonto(c.cotizacion), comentario = inTexto(c.comentario, { maxlength: '200' });
+    const p = inMonto(c.pesos), l = inMonto(c.liquido_usd), i = inMonto(c.invertido_usd);
+    const abrir = (fn) => { D.close(); fn(); };
+    dialogo(mesLargo(m), [
+      h('div', {}, S.ahorros.filter((a) => a.mes === m).map((a) => h('div', { class: 'fila' }, h('span'),
+        h('button', { type: 'button', class: 'nombre', onclick: () => abrir(() => editarAhorro(a)) }, TIPOS.find(([k]) => k === a.tipo)[1] + (a.lugar ? ', ' + a.lugar : '')),
+        h('span', { class: 'num' }, montoAhorro(a))))),
+      h('button', { type: 'button', class: 'boton', onclick: () => abrir(() => editarAhorro(null, m)) }, 'Registrar movimiento'),
+      actual ? h('p', { class: 'chico suave' }, 'Los saldos y el dólar de este mes salen de las otras pestañas. Al terminar el mes queda guardado lo último.')
+        : [campo('Cotización del dólar en el mes', cot), campo('Pesos al cierre', p), h('div', { class: 'mitades' }, campo('Dólares líquidos', l), campo('Dólares invertidos', i))],
+      campo('Comentario', comentario),
+    ], {
+      guardar: () => {
+        const n = leer(cot);
+        if (n != null && n <= 0) throw new Error('La cotización tiene que ser mayor que cero.');
+        const fila = { mes: m, comentario: comentario.value.trim() };
+        if (!actual) Object.assign(fila, { cotizacion: n, pesos: leer(p), liquido_usd: leer(l), invertido_usd: leer(i) });
+        return guardar(() => ok(db.from('fin_cierres').upsert(fila)), 'Guardado');
+      },
+    });
+  }
+
+  // Detalle de lo gastado en un mes. Los meses cerrados se corrigen acá mismo.
+  function verGastos(m) {
+    const actual = C.mesDe(C.hoy()), cerrado = m < actual, filas = C.gastosDe(S, m, actual);
+    const suma = (k) => filas.reduce((a, f) => a + f[k], 0);
+    const sinMarcar = filas.filter((f) => !f.de_a_poco && !f.gastado);
+    const abrir = (f) => {
+      D.close();
+      const id = Number(f.clave.slice(1));
+      if (cerrado) corregirGasto(f);
+      else if (f.clave[0] === 't') pagarTarjeta(S.tarjetas.find((t) => t.id === id), m);
+      else editarMonto(S.items.find((i) => i.id === id), m);
+      alCerrar = () => verGastos(m);
+    };
+    dialogo('Gastos de ' + mesLargo(m).toLowerCase(), [
+      h('p', {}, h('strong', {}, pesos(suma('gastado'))), h('span', { class: 'suave' }, ` gastados de ${pesos(suma('previsto'))} previstos`)),
+      filas.length ? h('table', { class: 'detalle-gastos' },
+        h('thead', {}, h('tr', {}, ['Ítem', 'Gastado', 'Previsto'].map((t) => h('th', { scope: 'col' }, t)))),
+        h('tbody', {}, filas.map((f) => h('tr', {},
+          h('th', { scope: 'row' }, h('button', { type: 'button', onclick: () => abrir(f) }, punto(f.color), h('span', {}, f.nombre))),
+          h('td', {}, f.gastado ? num(f.gastado) : '–'), h('td', { class: 'suave' }, num(f.previsto)))))) : h('p', { class: 'suave' }, 'Sin gastos cargados.'),
+      sinMarcar.length > 0 && h('p', { class: 'chico suave' }, `${sinMarcar.length === 1 ? 'Hay un gasto sin marcar como pagado' : `Hay ${sinMarcar.length} gastos sin marcar como pagados`}, por ${pesos(sinMarcar.reduce((a, f) => a + f.previsto, 0))}. No ${sinMarcar.length === 1 ? 'está sumado' : 'están sumados'}. Tocá el nombre para ${cerrado ? 'corregirlo' : 'marcarlo'}.`),
+    ], {});
+  }
+  function pagarTarjeta(t, m) {
+    const paga = inTilde(C.tarjetaMes(S, t, m).paga);
+    dialogo(`${t.nombre}, ${mesLargo(m)}`, [h('p', {}, pesos(C.tarjetaMes(S, t, m).total)), tilde('Resumen pagado', paga)], { guardar: () => marcarPaga(t, m, paga.checked) });
+  }
+  function corregirGasto(f) {
+    const gastado = inMonto(f.gastado || f.previsto);
+    dialogo(`${f.nombre}, ${mesLargo(f.mes)}`, [campo('Gastado en el mes', gastado), h('p', { class: 'chico suave' }, `Previsto: ${pesos(f.previsto)}`)], {
+      guardar: () => {
+        const n = leer(gastado, { vacio: 0, min: 0 });
+        return guardar(() => ok(db.from('fin_gastos').upsert({ ...f, gastado: n })), 'Guardado');
+      },
+    });
+  }
+
+  function editarMeta() {
+    const { meta_usd: meta, meta_mes: mes } = S.config;
+    const monto = inMonto(meta), cuando = h('input', { type: 'month', value: (mes || '').slice(0, 7), min: C.masMeses(C.mesDe(C.hoy()), 1).slice(0, 7) });
+    const poner = (fila) => guardar(() => ok(db.from('fin_config').update(fila).eq('id', true)));
+    dialogo('Meta de ahorro', [
+      campo('Cuánto querés tener, en dólares', monto), campo('Para cuándo (opcional)', cuando),
+      h('p', { class: 'chico suave' }, 'Cuenta el ahorro total: líquido más invertido.'),
+    ], {
+      guardar: () => {
+        const n = leer(monto, { min: 0 });
+        if (!n) throw new Error('Escribí la meta en dólares.');
+        if (!/^(\d{4}-\d{2})?$/.test(cuando.value)) throw new Error('Escribí el mes como 2028-06.');
+        if (cuando.value && cuando.value + '-01' <= C.mesDe(C.hoy())) throw new Error('Elegí un mes que todavía no haya empezado.');
+        return poner({ meta_usd: n, meta_mes: cuando.value ? cuando.value + '-01' : null });
+      },
+      borrar: meta && { texto: 'Quitar meta', hacer: () => poner({ meta_usd: null, meta_mes: null }) },
+    });
+  }
+  function panelMeta(hoy, ritmo, tapar) {
+    const { meta_usd: meta, meta_mes: metaMes } = S.config;
+    if (!meta) {
+      return h('section', { class: 'panel angosto' }, h('h2', {}, 'Meta de ahorro'),
+        h('p', {}, 'Poné un monto en dólares y mirá en qué mes llegarías.'), h('br'),
+        h('button', { type: 'button', class: 'boton', onclick: editarMeta }, 'Poner una meta'));
+    }
+    const m = C.metaAhorro({ meta, metaMes, total: hoy.total, ritmo, actual: hoy.mes });
+    const pasada = metaMes && metaMes <= hoy.mes && m.falta > 0;
+    const renglon = (a, b) => [h('span', {}, a), h('span', { class: 'fuerte' }, b)];
+    const falta = (o) => (o.extra > 0.5 ? `${tapar(usd(o.extra))} más que tu ritmo de ahora` : 'Te alcanza con tu ritmo de ahora');
+    return h('section', { class: 'panel angosto' },
+      h('div', { class: 'cabeza' }, h('h2', {}, 'Meta: ' + tapar(usd(meta))), h('button', { type: 'button', class: 'boton', onclick: editarMeta }, 'Cambiar')),
+      h('progress', { max: '100', value: String(Math.max(0, Math.min(100, (hoy.total / meta) * 100))), 'aria-label': 'Avance hacia la meta' }),
+      m.falta === 0 ? h('p', {}, '¡Llegaste a tu meta!') : [
+        h('div', { class: 'renglones' }, renglon('Te faltan', tapar(usd(m.falta))),
+          renglon('A tu ritmo llegás en', m.llega ? mesLargo(m.llega) : 'Sin fecha')),
+        !m.llega && h('p', { class: 'chico suave' }, ritmo == null ? 'Todavía no hay meses cerrados para calcular tu ritmo.' : 'Con tu ritmo de ahora no llegarías.'),
+        pasada && h('p', { class: 'chico suave' }, `El mes que elegiste, ${mesLargo(metaMes)}, ya empezó. Tocá Cambiar para poner otro.`),
+        m.opciones.length > 0 && [h('h3', {}, metaMes ? 'Para llegar cuando querés' : m.llega ? 'Para llegar antes' : 'Para llegar'),
+          h('div', { class: 'renglones' }, m.opciones.map((o) => [
+            h('span', {}, `En ${mesLargo(o.mes)}`, h('br'), h('span', { class: 'chico suave' }, falta(o))),
+            h('span', { class: 'fuerte' }, tapar(usd(o.porMes)) + ' por mes')]))],
+      ]);
+  }
+  function vistaResumen() {
+    const { filas, ritmo, meses } = C.resumen(S, C.hoy());
+    const hoy = filas[filas.length - 1], oculto = ocultos.has('resumen');
+    const tapar = (t) => (oculto ? '••••••' : t);
+    const futuro = ritmo == null ? 0 : horizonte;
+    const ms = [...filas.map((f) => f.mes), ...Array.from({ length: futuro }, (_, i) => C.masMeses(hoy.mes, i + 1))];
+    const serie = (nombre, clase, de) => ({ nombre, clase, valores: ms.map((_, i) => (filas[i] ? de(filas[i]) : null)) });
+    const series = [serie('Líquido', 'c-azul', (f) => f.liquido), serie('Invertido', 'c-naranja', (f) => f.invertido), serie('Total', 'total', (f) => f.total)];
+    if (futuro) series.push({ nombre: 'Proyección del total', clase: 'total punteada', valores: ms.map((_, i) => (i < filas.length - 1 ? null : hoy.total + ritmo * (i - filas.length + 1))) });
+    const PLAZOS = [[12, '12 meses'], [24, '2 años'], [60, '5 años'], [120, '10 años']];
+    const cifra = (n, formato = num) => (n == null ? '–' : formato(n));
+    const cambio = (n) => h('td', { class: n < -0.5 ? 'negativo' : '' }, n == null ? '–' : (n > 0.5 ? '+' : n < -0.5 ? '−' : '') + num(Math.abs(n)));
+    const total = (de) => filas.reduce((a, f) => a + (de(f) || 0), 0);
+    const columnas = ['Mes', 'Pesos al cierre', 'Gasté $', 'Compré u$s', 'Usé u$s', 'Líquido u$s', 'Cambio', 'Invertí $', 'Invertido u$s', 'Cambio', 'Resultado u$s', 'Total u$s', 'Cambio', 'Dólar', 'Comentario'];
+    return [
+      h('section', { class: 'cabeza' }, totalGrande('resumen', 'Ahorro total', usd(hoy.total), `${usd(hoy.liquido)} líquidos y ${usd(hoy.invertido)} invertidos`),
+        h('button', { type: 'button', class: 'boton principal', onclick: () => editarAhorro(null, hoy.mes) }, 'Registrar movimiento')),
+      h('div', { class: 'tabla-marco' }, h('table', { class: 'tabla-simple' },
+        h('thead', {}, h('tr', {}, columnas.map((t) => h('th', { scope: 'col' }, t)))),
+        h('tbody', {}, [...filas].reverse().map((f) => h('tr', {},
+          h('th', { scope: 'row' }, h('button', { type: 'button', onclick: () => editarCierre(f.mes) }, mesCorto(f.mes) + (f.enCurso ? ', en curso' : ''))),
+          h('td', {}, cifra(f.pesos)),
+          h('td', {}, f.gastado == null ? '–' : h('button', { type: 'button', class: 'valor enlace', 'aria-label': `Gastos de ${mesLargo(f.mes)}: ${num(f.gastado)}. Ver detalle`, onclick: () => verGastos(f.mes) }, num(f.gastado))),
+          h('td', {}, cifra(f.compra || null)), h('td', {}, cifra(f.uso || null)),
+          h('td', { class: f.estimado ? 'proyectado' : '' }, cifra(f.liquido)), cambio(f.cambioLiquido),
+          h('td', {}, cifra(f.inversion || null)), h('td', {}, cifra(f.invertido)), cambio(f.cambioInvertido), cambio(f.resultado),
+          h('td', { class: 'fuerte' }, cifra(f.total)), cambio(f.cambioTotal), h('td', {}, cifra(f.cotizacion)), h('td', { class: 'comentario' }, f.comentario))),
+        h('tr', { class: 'grupo' }, h('th', { scope: 'row' }, 'Suma'), h('td'), h('td', {}, num(total((f) => f.gastado))), h('td', {}, num(total((f) => f.compra))), h('td', {}, num(total((f) => f.uso))), h('td'), h('td'),
+          h('td', {}, num(total((f) => f.inversion))), h('td'), h('td'), cambio(total((f) => f.resultado)), h('td'), h('td'), h('td'), h('td'))))),
+      h('p', { class: 'chico suave' }, 'Resultado: lo que cambió lo invertido, menos los pesos que pusiste ese mes pasados a dólares. En cursiva, el líquido estimado con tus compras y usos, en los meses sin cierre. Tocá un mes para editarlo, o lo gastado para ver el detalle. Los gastos se registran desde enero de 2027.'),
+      ms.length > 1 && graficoLineas({
+        titulo: 'Progreso, en dólares', ms, series, formato: usd, oculto, etiqueta: 'Ahorro en dólares por mes y su proyección.',
+        controles: ritmo != null && h('div', { class: 'modo', role: 'group', 'aria-label': 'Plazo de la proyección' }, PLAZOS.map(([n, t]) => h('button', {
+          type: 'button', 'aria-pressed': String(horizonte === n), onclick: () => { horizonte = n; pintar(); } }, t))),
+      }),
+      panelMeta(hoy, ritmo, tapar),
+      ritmo != null && h('section', { class: 'panel angosto' }, h('h2', {}, 'Si seguís a este ritmo'),
+        h('div', { class: 'renglones' }, PLAZOS.map(([n, t]) => [h('span', {}, `En ${t}, ${mesLargo(C.masMeses(hoy.mes, n))}`), h('span', { class: 'fuerte' }, tapar(usd(hoy.total + ritmo * n)))])),
+        h('br'),
+        h('p', { class: 'chico suave' }, `Usa el promedio de los últimos ${meses === 1 ? 'mes cerrado' : meses + ' meses cerrados'}: ${tapar(usd(ritmo))} por mes, con el resultado de las inversiones incluido. Es una estimación${meses < 12 ? ' y con tan pocos meses puede cambiar mucho' : ''}.`)),
+    ];
+  }
+
+  // ---------- ajustes: copia en Excel ----------
+  // Una hoja por tabla, con todas sus columnas, para poder volver a cargar los datos. Las que
+  // empiezan con "ver:" solo ayudan a leer.
+  async function bajarExcel() {
+    const HOJAS = [
+      ['Cuentas', ...TABLAS.cuentas], ['Items de gastos', ...TABLAS.items], ['Gastos por mes', ...TABLAS.montos],
+      ['Tarjetas', ...TABLAS.tarjetas], ['Consumos', ...TABLAS.consumos], ['Consumos por mes', ...TABLAS.consumoMontos],
+      ['Tarjetas pagadas', ...TABLAS.pagos], ['Resumen cierres', ...TABLAS.cierres], ['Resumen movimientos', ...TABLAS.ahorros],
+      ['Resumen gastos', ...TABLAS.gastosMes], ['Configuracion', 'fin_config', 'id'],
+      ['FIMA anterior', 'fin_fima', 'mes'], ['FIMA retiros', 'fin_fima_movs', 'id'],
+    ];
+    await cola;
+    const datos = await Promise.all(HOJAS.map(([, tabla, orden]) => todo(tabla, orden)));
+    const por = (tabla) => new Map(datos[HOJAS.findIndex((x) => x[1] === tabla)].map((f) => [f.id, f.nombre]));
+    const VER = { item_id: ['ver: item', por('fin_items')], tarjeta_id: ['ver: tarjeta', por('fin_tarjetas')], consumo_id: ['ver: consumo', por('fin_consumos')] };
+    const hojas = HOJAS.map(([nombre], i) => {
+      const columnas = Object.keys(datos[i][0] || {}), ver = columnas.filter((c) => VER[c]);
+      return { nombre, filas: [
+        columnas.length ? [...columnas, ...ver.map((c) => VER[c][0])] : ['Sin datos'],
+        ...datos[i].map((f) => [...columnas.map((c) => f[c]), ...ver.map((c) => VER[c][1].get(f[c]))]),
+      ] };
+    });
+    const url = URL.createObjectURL(new Blob([Excel.crear(hojas)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    h('a', { href: url, download: `4h0rr05-${C.hoy()}.xlsx` }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  // ---------- ajustes: avisos ----------
+  const registroAvisos = () => navigator.serviceWorker.getRegistration('../');
+  async function suscripcion() {
+    const r = await registroAvisos(), s = r && await r.pushManager.getSubscription();
+    if (!s) return null;
+    // Si el servidor la dio de baja, para la página no está activa.
+    const filas = await ok(db.from('fin_suscripciones').select('endpoint').eq('endpoint', s.endpoint));
+    return filas.length ? s : null;
+  }
+  const pedirAvisos = async (body) => {
+    const { data, error } = await db.functions.invoke('fin-avisos', { body });
+    if (error) throw error;
+    return data;
+  };
+  async function activarAvisos() {
+    if (await Notification.requestPermission() !== 'granted') return;
+    await navigator.serviceWorker.register('../sw.js');
+    const r = await navigator.serviceWorker.ready;
+    const vieja = await r.pushManager.getSubscription();
+    if (vieja) await vieja.unsubscribe();
+    const { clave } = await pedirAvisos({ clave: true });
+    const s = (await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: clave })).toJSON();
+    await ok(db.from('fin_suscripciones').upsert({ endpoint: s.endpoint, p256dh: s.keys.p256dh, auth: s.keys.auth }));
+    avisar('Avisos activados en este dispositivo');
+  }
+  async function quitarAvisos() {
+    const s = await suscripcion();
+    if (!s) return;
+    await ok(db.from('fin_suscripciones').delete().eq('endpoint', s.endpoint));
+    await s.unsubscribe();
+    avisar('Avisos desactivados en este dispositivo');
+  }
+  // Se completa sola: leer el estado tarda y Ajustes no tiene que esperarlo.
+  function seccionAvisos() {
+    const caja = h('div', { class: 'avisos' }, h('p', { class: 'suave' }, 'Revisando…'));
+    const boton = (texto, hacer) => h('button', { type: 'button', class: 'boton', onclick: async (e) => {
+      const b = e.currentTarget;
+      b.disabled = true;
+      try { await hacer(); } catch (err) { console.error(err); avisar('No se pudo. Probá de nuevo.'); }
+      await ver();
+    } }, texto);
+    async function ver() {
+      if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) {
+        caja.replaceChildren(h('p', {}, 'Este navegador no recibe avisos. En iPhone, primero agregá la app a la pantalla de inicio y abrila desde ahí.'));
+        return;
+      }
+      if (Notification.permission === 'denied') {
+        caja.replaceChildren(h('p', {}, 'Los avisos están bloqueados. Permití las notificaciones de esta página en el navegador o en los ajustes del celular, y volvé a entrar.'));
+        return;
+      }
+      let activa;
+      try { activa = await suscripcion(); } catch (e) { console.error(e); caja.replaceChildren(h('p', {}, 'No se pudo leer el estado de los avisos.')); return; }
+      caja.replaceChildren(h('p', { class: 'chico suave' }, 'A las 9 del día hábil anterior y del mismo día te avisa lo que vence y sigue sin pagar, y el último día del mes te recuerda actualizar los saldos. No muestra montos. El día de vencimiento se carga al tocar el nombre de cada tarjeta o gasto.'),
+        activa ? h('div', { class: 'fila-botones' }, boton('Mandar uno de prueba', async () => {
+          const { ok: llego } = await pedirAvisos({ prueba: activa.endpoint });
+          avisar(llego ? 'Aviso de prueba enviado' : 'No se pudo mandar el aviso');
+        }), boton('Desactivar', quitarAvisos)) : boton('Activar avisos', activarAvisos));
+    }
+    ver();
+    return caja;
+  }
+
+  // ---------- ajustes: huellas ----------
+  async function activarHuella() {
+    const { error } = await db.auth.registerPasskey();
+    if (error) {
+      console.error(error);
+      avisar(error.code === 'webauthn_credential_exists' || error.code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED'
+        ? 'Este dispositivo ya tiene la huella activada.' : 'No se pudo activar la huella. Probá de nuevo.');
+      return false;
+    }
+    avisar('Listo: la próxima vez entrás con la huella');
+    return true;
+  }
+  async function abrirAjustes() {
+    const { data, error } = await db.auth.passkey.list();
+    const lista = (data || []).map((p) => h('div', { class: 'cabeza' },
+      h('span', {}, p.friendly_name || 'Dispositivo', h('br'), h('span', { class: 'chico suave' }, 'Desde ' + dia(p.created_at.slice(0, 10)))),
+      h('button', {
+        type: 'button', class: 'boton peligro', onclick: async (e) => {
+          const b = e.currentTarget;
+          if (b.dataset.seguro) {
+            const { error: err } = await db.auth.passkey.delete({ passkeyId: p.id });
+            if (err) avisar('No se pudo quitar.'); else { D.close(); abrirAjustes(); }
+          } else { b.dataset.seguro = '1'; b.textContent = 'Confirmar'; }
+        },
+      }, 'Quitar')));
+    const tema = inOpciones([['auto', 'Automático, como el dispositivo'], ['claro', 'Claro'], ['oscuro', 'Oscuro']], Tema.elegido());
+    tema.addEventListener('change', () => Tema.elegir(tema.value));
+    const diseno = inOpciones([['nuevo', 'Nuevo'], ['anterior', 'Anterior']], 'anterior');
+    diseno.addEventListener('change', async () => { await cola; Diseno.elegir(diseno.value); });
+    dialogo('Ajustes', [
+      campo('Diseño, en este dispositivo', diseno),
+      campo('Modo claro u oscuro, en este dispositivo', tema),
+      h('h3', {}, 'Avisos en este dispositivo'), seccionAvisos(),
+      h('h3', {}, 'Copia de tus datos'),
+      h('p', { class: 'chico suave' }, 'Baja un Excel con todo lo que cargaste. Tiene tus montos: guardalo en un lugar privado.'),
+      h('button', { type: 'button', class: 'boton', onclick: async (e) => {
+        const b = e.currentTarget;
+        b.disabled = true;
+        try { await bajarExcel(); avisar('Excel descargado'); } catch (err) { console.error(err); avisar('No se pudo armar el Excel. Probá de nuevo.'); }
+        b.disabled = false;
+      } }, 'Bajar Excel'),
+      h('h3', {}, 'Huellas activadas'),
+      error ? h('p', {}, 'No se pudo leer la lista de dispositivos.') : lista.length ? lista : h('p', {}, 'Todavía no activaste ninguna.'),
+      h('button', { type: 'button', class: 'boton', onclick: async () => { if (await activarHuella()) { D.close(); abrirAjustes(); } } }, 'Activar en este dispositivo'),
+      h('p', { class: 'chico suave' }, 'La sesión queda abierta hasta 1 hora después del último uso, aunque cierres la app. Para cerrarla antes, tocá Salir.'),
+    ].flat(), {});
+  }
+
+  // ---------- pintado e ingreso ----------
+  const SOLAPAS = { pesos: ['Pesos', vistaPesos], dolares: ['Dólares', vistaDolares], gastos: ['Gastos', vistaGastos], tarjetas: ['Tarjetas', vistaTarjetas], resumen: ['Resumen', vistaResumen] };
+  // La planilla de gastos ocupa justo lo que queda de pantalla, así su última fila, el saldo, se ve siempre.
+  function ajustarPlanilla() {
+    const marco = document.querySelector('.tabla-marco.planilla');
+    if (!marco) return;
+    const barra = $('solapas'), abajo = getComputedStyle(barra).position === 'fixed' ? barra.offsetHeight : 0;
+    marco.style.maxHeight = Math.max(280, window.innerHeight - abajo - 12 - marco.getBoundingClientRect().top - window.scrollY) + 'px';
+  }
+  window.addEventListener('resize', ajustarPlanilla);
+  // Si se está escribiendo en un monto, se espera a que termine para no pisarlo.
+  let pintarDespues = false;
+  $('vista').addEventListener('focusout', () => { if (pintarDespues) setTimeout(pintar); });
+  function pintar() {
+    if (!S) return;
+    const activo = document.activeElement;
+    pintarDespues = !!activo && activo.matches('#vista input.monto') && activo.value !== activo.defaultValue;
+    if (editor) pintarDespues = true;
+    if (pintarDespues) return;
+    const conPlanilla = enPlanilla(activo);
+    planilla = null;
+    const marco = document.querySelector('.tabla-marco');
+    const pos = marco && [marco.scrollLeft, marco.scrollTop];
+    const foco = document.activeElement && document.activeElement.getAttribute('aria-label');
+    $('solapas').replaceChildren(...Object.entries(SOLAPAS).map(([k, [t]]) => h('button', {
+      type: 'button', 'aria-current': k === solapa ? 'page' : null,
+      onclick: () => { solapa = k; pintar(); window.scrollTo(0, 0); },
+    }, t)));
+    $('vista').replaceChildren(...SOLAPAS[solapa][1]().flat(Infinity).filter(Boolean));
+    const nuevo = document.querySelector('.tabla-marco');
+    ajustarPlanilla();
+    if (nuevo && pos) nuevo.scrollTo(...pos);
+    if (foco) { const e = [...$('vista').querySelectorAll('[aria-label]')].find((x) => x.getAttribute('aria-label') === foco); if (e) e.focus({ preventScroll: true }); }
+    marcarSeleccion(conPlanilla);
+  }
+
+  function mostrarIngreso(error) {
+    cerrarMenu();
+    alCerrar = null;
+    S = null;
+    pila.length = 0;
+    sel = editor = planilla = null;
+    if (D.open) D.close();
+    D.replaceChildren();
+    $('vista').replaceChildren();
+    $('app').hidden = true;
+    $('ingreso').hidden = false;
+    $('ingreso-error').textContent = error || '';
+  }
+  async function salir(motivo) {
+    mostrarIngreso(motivo);
+    try { await db.auth.signOut({ scope: 'local' }); } catch (e) { console.error(e); }
+    Sesion.borrar();
+  }
+  // Al empezar un mes, la proyección por IPC se alarga para seguir cubriendo la planilla.
+  async function extenderProyecciones() {
+    const hasta = S.config.proyectado_hasta, nuevo = C.masMeses(C.mesDe(C.hoy()), MESES - 1);
+    if (!hasta || hasta >= nuevo) return;
+    const filas = C.extender(S.montos, S.config.ipc_mensual, hasta, nuevo);
+    if (filas.length) await ok(db.from('fin_montos').upsert(completos(filas), { ignoreDuplicates: true }));
+    await ok(db.from('fin_config').update({ proyectado_hasta: nuevo }).eq('id', true));
+    await cargar();
+  }
+  async function entrar({ conClave } = {}) {
+    const { data: dueno, error } = await db.rpc('fin_es_dueno');
+    if (error) { console.error(error); mostrarIngreso('No se pudo conectar. Probá de nuevo.'); return; }
+    if (dueno !== true) { await salir('Esta cuenta no tiene acceso.'); return; }
+    try { await cargar(); } catch (e) { console.error(e); mostrarIngreso('No se pudieron leer los datos. Probá de nuevo.'); return; }
+    try { await extenderProyecciones(); } catch (e) { console.error(e); } // se reintenta al volver a entrar
+    Sesion.usar();
+    $('ingreso').hidden = true;
+    $('app').hidden = false;
+    $('form-clave').reset();
+    pintar();
+    traerCotizacion().then(traerTasas);
+    if (conClave && window.PublicKeyCredential) {
+      dialogo('Activar la huella', [h('p', {}, 'Así la próxima vez entrás en este dispositivo sin escribir la contraseña.')],
+        { textoGuardar: 'Activar', guardar: activarHuella });
+    }
+  }
+
+  $('huella').addEventListener('click', async () => {
+    $('ingreso-error').textContent = '';
+    $('huella').disabled = true;
+    const { error } = await db.auth.signInWithPasskey();
+    if (!error) await entrar();
+    else {
+      console.error(error);
+      $('ingreso-error').textContent = error.code === 'passkey_disabled'
+        ? 'Falta habilitar el ingreso con huella en Supabase.'
+        : 'No se pudo entrar con la huella. Si es la primera vez en este dispositivo, entrá con contraseña y activala.';
+    }
+    $('huella').disabled = false;
+  });
+  $('form-clave').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target), b = e.target.querySelector('button');
+    $('ingreso-error').textContent = '';
+    b.disabled = true;
+    const { error } = await db.auth.signInWithPassword({ email: f.get('email').trim(), password: f.get('clave') });
+    if (error) {
+      $('ingreso-error').textContent = error.code === 'invalid_credentials' ? 'El email o la contraseña no coinciden.' : 'No se pudo entrar. Probá de nuevo.';
+    } else await entrar({ conClave: true });
+    b.disabled = false;
+  });
+  // Chrome y Edge avisan cuando la página se puede instalar y todavía no lo está.
+  let instalador;
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); instalador = e; $('instalar').hidden = false; });
+  addEventListener('appinstalled', () => { $('instalar').hidden = true; });
+  $('instalar').addEventListener('click', () => { $('instalar').hidden = true; instalador.prompt(); });
+
+  $('salir').addEventListener('click', () => salir());
+  $('ajustes').addEventListener('click', abrirAjustes);
+
+  // Cierre por falta de uso. Se mira también al volver, porque en segundo plano los relojes se frenan.
+  let ultimaLectura = Date.now();
+  const vencida = () => S && Sesion.vencida();
+  ['pointerdown', 'keydown', 'scroll'].forEach((ev) => addEventListener(ev, () => { if (S && !vencida()) Sesion.usar(); }, { passive: true, capture: true }));
+  const revisar = () => { if (vencida()) salir('Se cerró por falta de uso.'); };
+  setInterval(revisar, 15000);
+  // Si se cerró desde otra pestaña, se cierra también acá.
+  db.auth.onAuthStateChange((evento) => { if (evento === 'SIGNED_OUT' && S) mostrarIngreso(); });
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState !== 'visible') return;
+    revisar();
+    // Al volver después de un rato, trae lo que se haya cambiado en el otro dispositivo.
+    if (S && !D.open && Date.now() - ultimaLectura > 60000) {
+      ultimaLectura = Date.now();
+      try { await cargar(); pintar(); } catch (e) { console.error(e); }
+    }
+  });
+
+  (async () => {
+    const { data: { session } } = await db.auth.getSession();
+    if (session) await entrar(); else mostrarIngreso();
+  })();
+})();

@@ -80,16 +80,19 @@
   }
 
   const CLOUD_PATH = 'M28 74h46a16 16 0 0 0 1-32 22 22 0 0 0-42-6 18 18 0 0 0-5 38z';
-  const sunSvg = (cx, cy, r, ray) => '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="#ffc94a"/>' +
+  const sunSvg = (cx, cy, r, ray) => '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="#ffc94a"/><g class="wx-rayos" style="transform-origin:' + cx + 'px ' + cy + 'px">' +
     [0, 45, 90, 135, 180, 225, 270, 315].map(a => '<line x1="' + cx + '" y1="' + (cy - r - ray - 6) + '" x2="' + cx + '" y2="' + (cy - r - 6) +
-      '" stroke="#ffc94a" stroke-width="5" stroke-linecap="round" transform="rotate(' + a + ' ' + cx + ' ' + cy + ')"/>').join('');
+      '" stroke="#ffc94a" stroke-width="5" stroke-linecap="round" transform="rotate(' + a + ' ' + cx + ' ' + cy + ')"/>').join('') + '</g>';
+  // Las clases wx-* de adentro se animan solo en el ícono grande (estacion.css).
+  const nube = (color, tr) => '<g class="wx-nube"><path d="' + CLOUD_PATH + '" fill="' + color + '"' + (tr ? ' transform="' + tr + '"' : '') + '/></g>';
   const WX = {
     sol: { label: 'Soleado', svg: sunSvg(50, 50, 20, 10) },
-    parcial: { label: 'Parcialmente nublado', svg: sunSvg(62, 36, 15, 7) + '<path d="' + CLOUD_PATH + '" fill="#dfe8ee" transform="translate(-8,10) scale(.92)"/>' },
-    nublado: { label: 'Nublado', svg: '<path d="' + CLOUD_PATH + '" fill="#dfe8ee"/>' },
-    lluvia: { label: 'Lluvia', svg: '<path d="' + CLOUD_PATH + '" fill="#c9d6df" transform="translate(0,-12)"/>' +
-      [[34, 72], [50, 76], [66, 72]].map(([x, y]) => '<line x1="' + x + '" y1="' + y + '" x2="' + (x - 5) + '" y2="' + (y + 14) + '" stroke="#7cc4ec" stroke-width="5" stroke-linecap="round"/>').join('') },
-    noche: { label: 'Noche', svg: '<path d="M62 18a32 32 0 1 0 22 52A26 26 0 0 1 62 18z" fill="#e8eef7"/>' },
+    parcial: { label: 'Parcialmente nublado', svg: sunSvg(62, 36, 15, 7) + nube('#dfe8ee', 'translate(-8,10) scale(.92)') },
+    nublado: { label: 'Nublado', svg: nube('#dfe8ee') },
+    lluvia: { label: 'Lluvia', svg: nube('#c9d6df', 'translate(0,-12)') +
+      [[34, 72], [50, 76], [66, 72]].map(([x, y]) => '<line class="wx-gota" x1="' + x + '" y1="' + y + '" x2="' + (x - 5) + '" y2="' + (y + 14) + '" stroke="#7cc4ec" stroke-width="5" stroke-linecap="round"/>').join('') },
+    noche: { label: 'Noche', svg: '<path class="wx-luna" d="M62 18a32 32 0 1 0 22 52A26 26 0 0 1 62 18z" fill="#e8eef7"/>' +
+      [[76, 26, 2.4], [88, 44, 1.7], [70, 46, 1.5]].map(([x, y, r]) => '<circle class="wx-estrella" cx="' + x + '" cy="' + y + '" r="' + r + '" fill="#e8eef7"/>').join('') },
   };
   const LAYERS = {
     sol: '<div class="glow"></div>',
@@ -117,12 +120,31 @@
     nocheParcial: '<path d="M66 12a24 24 0 1 0 18 38A20 20 0 0 1 66 12z" fill="#e8eef7"/>' +
       '<path d="' + CLOUD_PATH + '" fill="#dfe8ee" transform="translate(-8,10) scale(.92)"/>',
   });
-  let fc = null;
+  let fc = null;     // Zambretti, solo con la estación
+  let fcOm = null;   // combinado con Open-Meteo: lo que se muestra
+  let omTried = false; // ya se intentó pedir el pronóstico por hora
   function renderForecast() {
     fc = window.pronosticoCorto ? window.pronosticoCorto(readings, { lon: LON }) : null;
+    const last = readings[readings.length - 1];
+    const now = Date.now();
+    // "Está lloviendo" solo cuenta si la lectura es reciente.
+    const raining = !!last && now - new Date(last.observed_at) < STALE_MIN * 60000 && Number(last.rain_rate_mmh) > 0;
+    fcOm = window.pronosticoCombinado ? window.pronosticoCombinado(om, { now, raining }) : null;
     const box = $('fc');
-    if (!fc) { box.hidden = true; return; }
+    if (!fc && !fcOm) { box.hidden = true; return; }
     box.hidden = false;
+    const label = $('fc-label');
+    if (fcOm) {
+      const night = sunElevation(new Date(now)) < 3;
+      const ic = night && fcOm.icon === 'sol' ? 'noche' : night && fcOm.icon === 'parcial' ? 'nocheParcial' : fcOm.icon;
+      $('fc-icon').innerHTML = '<svg viewBox="0 0 100 100">' + FC_ICON[ic] + '</svg>';
+      $('fc-text').textContent = fcOm.text + (fcOm.since ? ' desde las ' + hourOf(fcOm.since) + ' h' : '');
+      label.textContent = 'Próximas 12 h · lluvia ' + (fcOm.prob > 0 ? 'hasta ' : '') + fmt(fcOm.prob) + '%';
+      if (fcDlg.open) fillForecastDialog();
+      return;
+    }
+    label.textContent = omTried ? 'Próximas horas · solo tu estación' : 'Próximas horas';
+    if (!omTried) return; // todavía se está pidiendo: queda "Calculando…"
     if (fc.pending) {
       $('fc-icon').innerHTML = '';
       $('fc-text').textContent = 'Hacen falta 3 h de datos';
@@ -145,12 +167,35 @@
 
   const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   const sign = (v, d = 1) => (v > 0 ? '+' : v < 0 ? '−' : '') + fmt(Math.abs(v), d);
+  // Primera parte del cuadro: de dónde sale lo que se muestra en la tarjeta.
+  function combinedHtml() {
+    if (!fcOm) {
+      return omTried ? '<p class="fc-p">Ahora no se pudo leer el pronóstico de Open-Meteo, así que se muestra el de tu estación sola, que casi no anticipa la lluvia.</p>' : '';
+    }
+    const last = readings[readings.length - 1];
+    const steps = [
+      ['El pronóstico por hora',
+        'Open-Meteo usa modelos del tiempo que siguen lo que se forma lejos de acá. ' +
+        (fcOm.prob > 0
+          ? 'En las próximas 12 horas, la hora con más chance de lluvia es de ' + b(hourOf(fcOm.peakFrom) + ' a ' + hourOf(fcOm.peakTo) + ' h') + ', con ' + b(fmt(fcOm.prob) + '%') + '.'
+          : 'No da chance de lluvia en las próximas 12 horas.') +
+        (isNum(fcOm.mm) && fcOm.mm >= 0.5 ? ' En total espera unos ' + b(fmt(fcOm.mm, fcOm.mm < 10 ? 1 : 0) + ' mm') + '.' : '')],
+      ['Lo que mide tu estación',
+        (fcOm.raining ? 'Está lloviendo ahora: ' + b(fmt(last.rain_rate_mmh, 1) + ' mm/h') + '. Eso manda sobre el pronóstico.' : 'Ahora no está midiendo lluvia.') +
+        (fc && !fc.pending ? ' La presión ' + b({ sube: 'sube', baja: 'baja', estable: 'está estable' }[fc.trend]) + ', pero eso no cambia el resultado: es solo un dato.' : '')],
+    ];
+    return '<ol class="fc-steps">' + steps.map(([t, d]) => '<li><b class="fc-step-t">' + t + '</b><span>' + d + '</span></li>').join('') + '</ol>' +
+      '<p class="fc-p">Resultado: <b class="fc-res">' + $('fc-text').textContent + '</b>.</p>' +
+      '<p class="fc-p fc-note">Desde 40% se avisa que puede llover, y desde 60%, que es probable. ' +
+      'Es una estimación y puede fallar. Datos de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>.</p>';
+  }
   const hpa = (v, d = 1) => b(fmt(v, d) + ' hPa');
   function fillForecastDialog() {
     let html = '<button class="info-close" type="button" aria-label="Cerrar">×</button>' +
-      '<h2>¿Cómo se calcula el pronóstico?</h2>';
+      '<h2>¿Cómo se calcula el pronóstico?</h2>' + combinedHtml();
+    if (fcOm) html += '<h3 class="fc-h3">Qué dice tu estación sola</h3>';
     if (!fc || fc.pending) {
-      html += '<p class="fc-p">El pronóstico compara la presión de ahora con la de hace 3 horas. ' +
+      html += '<p class="fc-p">Esta parte compara la presión de ahora con la de hace 3 horas. ' +
         'Todavía no hay 3 horas de lecturas, así que hay que esperar un poco.</p>';
       fcDlg.innerHTML = html;
       return;
@@ -196,6 +241,7 @@
       '<div class="fc-legend"><span><i class="med"></i>medida ' + fmt(fc.pNow, 1) + '</span><span><i class="adj"></i>con ajustes ' + fmt(fc.adjusted, 1) + '</span></div>';
 
     html += '<p class="fc-p">Se usa el <b>método Zambretti</b>, una regla inventada en 1915 para los barómetros de las casas, adaptada a nuestro hemisferio. ' +
+      (fcOm ? 'Mira el barómetro de un solo lugar y las tormentas de verano se le escapan, así que no decide lo que se ve en la tarjeta. ' : '') +
       'Estos son los datos de tu estación que entraron en la cuenta:</p><ol class="fc-steps">' +
       steps.map(([t, d]) => '<li><b class="fc-step-t">' + t + '</b><span>' + d + '</span></li>').join('') + '</ol>' +
       '<h3 class="fc-h3">Resultado</h3>' + scale +
@@ -770,7 +816,7 @@
   function setHourly(f) {
     if (!f || !f.t || !f.temp) return;
     const off = (f.offset || 0) * 1000;
-    om = { t: f.t.map(s => Date.parse(s + ':00Z') - off), temp: f.temp, prob: f.prob || [] };
+    om = { t: f.t.map(s => Date.parse(s + ':00Z') - off), temp: f.temp, prob: f.prob || [], rain: f.rain || [], code: f.code || [] };
   }
   async function loadHourly() {
     // Al toque, lo que haya guardado la tarjeta de pronóstico (si es de esta estación y reciente).
@@ -787,12 +833,14 @@
       const lat = data && isNum(data.lat) ? +data.lat : LAT;
       const lon = data && isNum(data.lon) ? +data.lon : LON;
       const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon +
-        '&hourly=temperature_2m,precipitation_probability&forecast_days=3&timezone=auto');
+        '&hourly=temperature_2m,precipitation_probability,precipitation,weather_code&forecast_days=3&timezone=auto');
       if (!r.ok) throw new Error('forecast ' + r.status);
       const j = await r.json();
-      setHourly({ t: j.hourly.time, temp: j.hourly.temperature_2m, prob: j.hourly.precipitation_probability, offset: j.utc_offset_seconds });
-      render();
+      setHourly({ t: j.hourly.time, temp: j.hourly.temperature_2m, prob: j.hourly.precipitation_probability,
+        rain: j.hourly.precipitation, code: j.hourly.weather_code, offset: j.utc_offset_seconds });
     } catch (e) { /* sin pronóstico: el gráfico queda como siempre */ }
+    omTried = true;
+    render();
   }
 
   let tc = null;      // { m, past: [{t, v}], fut: [{t, v, p, h}], t0, t1 }
@@ -1094,6 +1142,7 @@
   shareBtn.addEventListener('click', async () => {
     shareBtn.disabled = true;
     setStatus('Generando imagen…');
+    card.classList.add('quieta'); // sin animaciones en la imagen
     try {
       const blob = await window.htmlToImage.toBlob(card, {
         width: 1080, height: 1920, pixelRatio: 1,
@@ -1116,6 +1165,7 @@
       if (e && e.name === 'AbortError') setStatus('');
       else setStatus('No se pudo generar la imagen.');
     } finally {
+      card.classList.remove('quieta');
       shareBtn.disabled = false;
     }
   });
@@ -1127,7 +1177,8 @@
   loadYearRain();
   loadRainRows();
   loadHourly();
-  setInterval(loadHourly, 30 * 60 * 1000);   // pronóstico por hora para el gráfico de temperatura
+  setTimeout(() => { if (!omTried) { omTried = true; render(); } }, 8000); // si Open-Meteo tarda, mientras tanto va la estación sola
+  setInterval(loadHourly, 30 * 60 * 1000);   // pronóstico por hora: gráfico de temperatura y próximas 12 h
   setInterval(loadRainRows, 5 * 60 * 1000); // lluvia de 72 h para "última lluvia" y "desde"
   setInterval(render, 60 * 1000);           // refresca "hace cuánto"
   setInterval(loadLatest, 60 * 1000);       // lo último, por si se corta el tiempo real

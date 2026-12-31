@@ -9,7 +9,7 @@ está instalada).
 El APK lo compila GitHub Actions (`.github/workflows/widget-android.yml`) y lo
 publica en Releases:
 
-- `master` → https://github.com/franciscomaccio/Lluvias/releases/download/widget/clima-tejas-widget.apk
+- `master` → https://github.com/franciscomaccio/Lluvias/releases/download/widget/chaparron-widget.apk
 - otras ramas → release de prueba `widget-prueba`
 
 La clave de firma (`app/clima-tejas.jks`) está en el repo a propósito para que

@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Frente del ícono adaptable: logo Garua finito (con fondo propio, achicado a la zona segura). -->
+<!-- Frente del ícono adaptable: logo Chaparrón (con fondo propio, achicado a la zona segura). -->
 <bitmap xmlns:android="http://schemas.android.com/apk/res/android"
     android:src="@drawable/ic_frente_icono_img" android:gravity="fill" />

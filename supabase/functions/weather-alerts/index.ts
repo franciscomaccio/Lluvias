@@ -4,11 +4,12 @@
 //
 // POST {"prueba": true} con la sesión de un usuario habilitado: le manda un aviso de prueba
 // solo a sus celulares.
-// ?debug: calcula todo pero no manda ni guarda nada.
+// ?debug: calcula todo pero no manda ni guarda nada; incluye cómo sería el resumen de la mañana ahora.
 // POST {"clave": true}: devuelve la clave pública VAPID para suscribir el celular.
 import { createClient, SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import * as webpush from "jsr:@negrel/webpush@0.5.0";
-import { Alert, evaluate, evaluateSmn, Forecast, HOME, Kind, SmnAlert, State, TZ } from "./reglas.ts";
+import { Alert, dayKey, evaluate, evaluateEventos, evaluateSmn, Evento, Forecast, HOME, Kind, SmnAlert, State, TZ } from "./reglas.ts";
+import { armarResumen, PorHora, tocaResumen } from "./resumen.ts";
 
 const CONTACT = "https://climatejas.pages.dev";
 
@@ -74,6 +75,41 @@ async function forecast(): Promise<Forecast | null> {
   }
 }
 
+// Pronóstico por hora de hoy para el resumen de la mañana, en la ubicación de la estación principal.
+async function porHora(db: SupabaseClient): Promise<PorHora | null> {
+  try {
+    const { data: st } = await db.from("stations").select("lat, lon").eq("builtin", true).maybeSingle();
+    const u = "https://api.open-meteo.com/v1/forecast?latitude=" + (st?.lat ?? HOME.lat) + "&longitude=" + (st?.lon ?? HOME.lon) +
+      "&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_gusts_10m,wind_direction_10m,uv_index" +
+      "&forecast_days=2&timeformat=unixtime&timezone=" + encodeURIComponent(TZ);
+    const r = await fetch(u, { signal: AbortSignal.timeout(10000) });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const h = (await r.json()).hourly;
+    return { t: h.time.map((s: number) => s * 1000), temp: h.temperature_2m, prob: h.precipitation_probability, rain: h.precipitation,
+      code: h.weather_code, gust: h.wind_gusts_10m, dir: h.wind_direction_10m, uv: h.uv_index };
+  } catch (e) {
+    console.error("resumen", String(e)); // se reintenta en la próxima pasada
+    return null;
+  }
+}
+
+// Calendario de eventos del año: el mismo archivo que usa el cartel de la web.
+const SITIO = "https://chaparron.pages.dev";
+let calendario: { anio: string; eventos: Evento[] } | null = null;
+async function eventos(now: number): Promise<Evento[]> {
+  const anio = dayKey(now).slice(0, 4);
+  if (calendario?.anio === anio) return calendario.eventos;
+  try {
+    const r = await fetch(SITIO + "/eventos/" + anio + ".json", { signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    calendario = { anio, eventos: await r.json() };
+    return calendario.eventos;
+  } catch (e) {
+    console.error("eventos", String(e)); // se reintenta en la próxima pasada
+    return [];
+  }
+}
+
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -116,7 +152,7 @@ Deno.serve(async (req: Request) => {
   // ---------- Revisión periódica ----------
   const now = Date.now();
   const since = new Date(now - 13 * 3600e3).toISOString();
-  const [{ data: readings, error }, { data: stRow }, fc, { data: latest }, { data: smnRows }] = await Promise.all([
+  const [{ data: readings, error }, { data: stRow }, fc, { data: latest }, { data: smnRows }, evs] = await Promise.all([
     db.from("station_readings")
       .select("observed_at, temp_c, gust_kmh, wind_dir, pressure_hpa, rain_rate_mmh, rain_event_mm")
       .gte("observed_at", since).order("observed_at", { ascending: true }).limit(400),
@@ -128,6 +164,7 @@ Deno.serve(async (req: Request) => {
       .eq("id", 1).maybeSingle(),
     // Alertas oficiales del SMN que alcanzan a Tejas (las carga smn-alerts-sync).
     db.from("smn_alerts").select("id, event, level, headline, description, onset, expires, local").eq("local", true),
+    eventos(now),
   ]);
   if (error) return json({ ok: false, error: error.message }, 500);
   const series = [...(readings ?? [])];
@@ -137,11 +174,20 @@ Deno.serve(async (req: Request) => {
   const prev = (stRow?.data ?? {}) as State;
   const station = evaluate(series, prev, now, fc);
   const smn = evaluateSmn((smnRows ?? []) as SmnAlert[], station.state, now);
-  const alerts = [...station.alerts, ...smn.alerts];
-  const state = smn.state;
+  const ev = evaluateEventos(evs, smn.state, now);
+  const alerts = [...station.alerts, ...smn.alerts, ...ev.alerts];
+  const state = ev.state;
   const info = station.info;
 
-  if (url.searchParams.has("debug")) return json({ ok: true, alerts, state, info, fc });
+  const debug = url.searchParams.has("debug");
+  const toca = tocaResumen(state, now);
+  const resumen = toca || debug ? armarResumen(await porHora(db), series, now) : null;
+  if (toca && resumen) {
+    state.resumenDay = dayKey(now);
+    alerts.push(resumen);
+  }
+
+  if (debug) return json({ ok: true, resumen, alerts, state, info, fc, eventos: evs.length });
 
   const { error: stErr } = await db.from("alert_state")
     .upsert({ id: "main", data: state, updated_at: new Date().toISOString() });

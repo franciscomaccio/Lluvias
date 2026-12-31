@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 
 /** Versión instalada y aviso de versión nueva (consulta GitHub Releases cada 6 horas). */
 final class Version {
-    static final String APK = "https://github.com/franciscomaccio/Lluvias/releases/download/widget/clima-tejas-widget.apk";
+    static final String APK = "https://github.com/franciscomaccio/Lluvias/releases/download/widget/chaparron-widget.apk";
     private static final String API = "https://api.github.com/repos/franciscomaccio/Lluvias/releases/tags/widget";
     private static final String PREFS = "version";
     private static final long CADA_MS = 6 * 3600 * 1000L;

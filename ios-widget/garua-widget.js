@@ -1,12 +1,12 @@
-// Garua finito: widget de iPhone para la app Scriptable (gratis en la App Store).
+// Chaparrón: widget de iPhone para la app Scriptable (gratis en la App Store).
 // Muestra la estación en vivo (temperatura, humedad, viento y lluvia de hoy).
-// Tamaños: chico y mediano. Al tocarlo abre https://garuafinito.pages.dev
+// Tamaños: chico y mediano. Al tocarlo abre https://chaparron.pages.dev
 // Instrucciones: https://github.com/franciscomaccio/Lluvias/tree/master/ios-widget
 
 // Las mismas credenciales públicas (anon) que usan la web y el widget de Android.
 const SUPABASE_URL = "https://boquitxppvmiiwricnvz.supabase.co";
 const ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJvcXVpdHhwcHZtaWl3cmljbnZ6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk1MTYwMzksImV4cCI6MjEwNTA5MjAzOX0.cb5JHJNOSmvnLotPEPs1QEk0R6ykbpa9KEBlUTGIXbU";
-const WEB = "https://garuafinito.pages.dev/?desde=widget-ios";
+const WEB = "https://chaparron.pages.dev/?desde=widget-ios";
 const TITULO = "GARUA FINITO";
 const VIEJO_MS = 30 * 60 * 1000;
 

@@ -57,7 +57,7 @@
   // - En el cuadro de info (i) siempre hay un enlace para bajarlo.
   // El widget abre la web con ?desde=widget&v=<versión>; eso se guarda con la fecha.
   // Si pasan 30 días sin que el widget abra la web, se lo da por desinstalado.
-  const APK = 'https://github.com/franciscomaccio/Lluvias/releases/download/widget/clima-tejas-widget.apk';
+  const APK = 'https://github.com/franciscomaccio/Lluvias/releases/download/widget/chaparron-widget.apk';
   const API = 'https://api.github.com/repos/franciscomaccio/Lluvias/releases/tags/widget';
   const KEY = 'climaWidget';
   const KEY_ULTIMA = 'climaWidgetUltima';

@@ -72,6 +72,11 @@ del clima, que usa el mismo repo y el mismo Supabase (tablas `inmo_precios` e
 `inmo_macro`). Se publica como un segundo proyecto de Cloudflare Pages con
 directorio de salida `inmobiliario`; los pasos están en su README.
 
+## Sitio aparte: finanzas (privado)
+
+La carpeta [`finanzas/`](finanzas/README.md) es otra web, de un solo usuario, con
+dirección, ingreso y tablas (`fin_*`) propios. Los pasos están en su README.
+
 ## Estación meteorológica (Ecowitt)
 
 `index.html` (página de inicio) muestra la estación en vivo en una tarjeta vertical 9:16

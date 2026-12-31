@@ -24,7 +24,7 @@ final class Datos {
     // ?desde=widget&v=N le avisa a la web que el widget está instalado y en qué versión
     // (oculta el botón de descarga o avisa si hay una nueva).
     static String web(Context ctx) {
-        return "https://garuafinito.pages.dev/?desde=widget&v=" + Version.instalada(ctx);
+        return "https://chaparron.pages.dev/?desde=widget&v=" + Version.instalada(ctx);
     }
 
     private static final String PREFS = "datos";

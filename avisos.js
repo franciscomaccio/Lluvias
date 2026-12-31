@@ -6,15 +6,22 @@
 (() => {
   'use strict';
   const KINDS = [
+    ['resumen', 'Resumen de la mañana', 'Todos los días a las 8: máxima, mínima, chance de lluvia y a qué hora, viento y UV.'],
     ['lluvia', 'Lluvia', 'Cuando empieza a llover en la estación, y cuánto cayó cuando para.'],
     ['rafaga', 'Ráfaga fuerte', 'Ráfagas de 60 km/h o más.'],
     ['granizo', 'Riesgo de granizo alto', 'Estimación con el pronóstico de tormentas. Es el único que llega de noche.'],
     ['presion', 'Presión en baja rápida', 'Baja de 3 hPa o más en 3 horas: suele anticipar tormenta.'],
     ['helada', 'Helada', 'Cuando afuera baja de 0°. Si es de noche, se avisa a la mañana.'],
     ['smn', 'Alerta del SMN', 'Cuando el Servicio Meteorológico Nacional emite una alerta (tormenta, viento, calor...) que incluye tu zona.'],
+    ['cielo', 'Eventos del cielo', 'Solsticios, equinoccios, eclipses, lluvias de estrellas, superluna y planetas.'],
+    ['clima', 'Fechas del clima', 'Santa Rosa, veranito de San Juan, comienzo de la época de tormentas y de incendios.'],
   ];
-  const DEFAULTS = { lluvia: true, rafaga: true, granizo: true, presion: true, helada: true, smn: true };
+  const DEFAULTS = { resumen: true, lluvia: true, rafaga: true, granizo: true, presion: true, helada: true, smn: true, cielo: true, clima: true };
   const PREFS_KEY = 'climaAvisos';
+  const QUIERE_KEY = 'climaAvisosActivos';   // 'si' o 'no': lo último que se eligió en este celular
+  const POSTERGADO_KEY = 'climaAvisosDespues'; // hasta cuándo no mostrar el cartelito ("Ahora no")
+  const leer = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const poner = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* nada */ } };
 
   const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
@@ -22,6 +29,7 @@
   const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
   let client = null, busy = false;
+  let caida = null; // suscripción de este celular que el servidor ya dio de baja
 
   function loadPrefs() {
     try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); }
@@ -50,11 +58,27 @@
     if (error) throw error;
   }
 
+  // La fila de este celular en el servidor, o null si no está. El servidor la borra cuando el
+  // celular rechaza un aviso (404/410), y el navegador no se entera: sigue mostrando la
+  // suscripción como buena. Sin conexión tira error.
+  async function enServidor(sub) {
+    const { data, error } = await client.from('push_subscriptions').select('prefs').eq('endpoint', sub.endpoint).maybeSingle();
+    if (error) throw error;
+    return data;
+  }
+
   async function enable() {
     const perm = await Notification.requestPermission();
     if (perm !== 'granted') throw new Error('permiso');
-    const reg = await navigator.serviceWorker.ready;
+    await suscribir();
+  }
+
+  async function suscribir() {
+    const reg = await Promise.race([navigator.serviceWorker.ready,
+      new Promise((_, no) => setTimeout(() => no(new Error('sin service worker')), 10000))]);
     let sub = await reg.pushManager.getSubscription();
+    // Una suscripción que el servidor dio de baja ya no sirve: hay que pedir otra.
+    if (sub && !(await enServidor(sub))) { await sub.unsubscribe(); sub = null; }
     if (!sub) {
       // Clave pública del servidor (la privada nunca sale de Supabase).
       const { data, error } = await client.functions.invoke('weather-alerts', { body: { clave: true } });
@@ -62,14 +86,23 @@
       sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(data.publicKey) });
     }
     await save(sub, loadPrefs());
+    poner(QUIERE_KEY, 'si');
+    poner(POSTERGADO_KEY, '0');
+    caida = null;
+    cerrarCartel();
   }
 
   async function disable() {
+    poner(QUIERE_KEY, 'no');
     const sub = await currentSub();
     if (!sub) return;
     await client.rpc('delete_push_subscription', { p_endpoint: sub.endpoint });
     await sub.unsubscribe();
   }
+
+  const COMO_PERMITIR = standalone
+    ? 'Para permitirlos: ajustes del celular, Aplicaciones, Chaparrón, Notificaciones. Después volvé acá.'
+    : 'Para permitirlos: tocá el ícono a la izquierda de la dirección, Permisos, Notificaciones. Después volvé acá.';
 
   // ---------- Interfaz: sección "Avisos al celular" dentro de Configuración ----------
   let box = null;
@@ -94,7 +127,7 @@
     if (!box) return;
     const prefs = loadPrefs();
     const sub = await currentSub().catch(() => null);
-    const on = !!sub && Notification.permission === 'granted';
+    const on = !!sub && Notification.permission === 'granted' && sub.endpoint !== caida;
     let html = '<h3>Avisos al celular</h3>';
 
     if (!supported || (isIOS && !standalone)) {
@@ -104,7 +137,7 @@
       return;
     }
     if (Notification.permission === 'denied') {
-      box.innerHTML = html + '<p class="av-p">Los avisos están bloqueados para esta página. Habilitalos en los permisos del sitio (el candado de la barra de direcciones) y volvé a intentar.</p>';
+      box.innerHTML = html + '<p class="av-p">Los avisos están bloqueados para esta página. ' + COMO_PERMITIR + '</p>';
       return;
     }
 
@@ -156,20 +189,102 @@
     if (e.target.id !== 'av-test') return;
     setMsg('Mandando…');
     const { data, error } = await client.functions.invoke('weather-alerts', { body: { prueba: true } });
-    setMsg(error || !data || !data.sent ? 'No llegó a salir. Probá desactivar y activar de nuevo.' : 'Enviado: debería llegar en unos segundos.');
+    if (!error && data && data.sent) { setMsg('Enviado: debería llegar en unos segundos.'); return; }
+    // Si el celular lo rechazó, el servidor ya lo dio de baja y el interruptor queda apagado.
+    const s = await currentSub().catch(() => null);
+    if (s && await enServidor(s).then(f => !f, () => false)) { caida = s.endpoint; await render(); }
+    setMsg(caida ? 'Este celular ya no los recibía. Prendé los avisos de nuevo y volvé a probar.' : 'No llegó a salir. Probá de nuevo en un rato.');
   }
 
-  // Trae las preferencias guardadas en el servidor para este celular (una vez por página).
-  let synced = false;
+  // ---------- Cartelito cuando los avisos dejaron de andar ----------
+  let cartel = null;
+  function cerrarCartel() { if (cartel) { cartel.remove(); cartel = null; } }
+  function mostrarCartel(texto, boton) {
+    cerrarCartel();
+    cartel = document.createElement('div');
+    cartel.className = 'av-cartel';
+    cartel.setAttribute('role', 'status');
+    cartel.innerHTML = '<p></p>' + (boton ? '<div><button type="button" class="tbtn" data-no>Ahora no</button>' +
+      '<button type="button" class="tbtn primary" data-si></button></div>' : '');
+    cartel.querySelector('p').textContent = texto;
+    if (boton) {
+      cartel.querySelector('[data-si]').textContent = boton;
+      cartel.querySelector('[data-no]').addEventListener('click', () => {
+        poner(POSTERGADO_KEY, String(Date.now() + 3 * 864e5));
+        cerrarCartel();
+      });
+      cartel.querySelector('[data-si]').addEventListener('click', reactivar);
+    }
+    document.body.appendChild(cartel);
+    if (!boton) { const c = cartel; setTimeout(() => { if (cartel === c) cerrarCartel(); }, 8000); }
+  }
+
+  async function reactivar(e) {
+    if (busy) return;
+    busy = true;
+    const b = e.currentTarget;
+    b.disabled = true;
+    b.textContent = 'Reactivando…';
+    try {
+      await enable();
+      mostrarCartel('Listo, este celular vuelve a recibir los avisos.');
+      if (box && !box.hidden) render();
+    } catch (err) {
+      console.error(err);
+      if (Notification.permission === 'denied') mostrarCartel('Los avisos están bloqueados en este celular. ' + COMO_PERMITIR, 'Ya los permití');
+      else if (err && err.message === 'permiso') mostrarCartel('Para recibir los avisos hace falta permitir las notificaciones.', 'Reactivar');
+      else mostrarCartel('No se pudieron reactivar los avisos. Revisá la conexión.', 'Probar de nuevo');
+    } finally { busy = false; }
+  }
+
+  // Compara lo que se eligió en este celular con lo que hay de verdad (permiso del navegador,
+  // suscripción y fila en el servidor). Si se cortó y el permiso sigue, se arregla solo.
+  let ultima = 0, revisando = false;
+  async function revisar() {
+    if (busy || revisando || !supported || !client || !(window.ClimaPrivado && window.ClimaPrivado.allowed())) return;
+    if (!cartel && Date.now() - ultima < 10 * 60e3) return;
+    revisando = true;
+    try {
+      const { data: { session } } = await client.auth.getSession();
+      if (!session) return;
+      const permiso = Notification.permission;
+      const sub = await currentSub();
+      const fila = sub ? await enServidor(sub) : null; // sin conexión sale por el catch y no se toca nada
+      ultima = Date.now();
+      if (fila && permiso === 'granted') {
+        caida = null;
+        poner(QUIERE_KEY, 'si');
+        cerrarCartel();
+        if (fila.prefs) { storePrefs(Object.assign({}, DEFAULTS, fila.prefs)); if (box && !box.hidden) render(); }
+        return;
+      }
+      caida = sub && !fila ? sub.endpoint : null;
+      // En los celulares de antes de esta marca, tener preferencias guardadas indica que los usaba.
+      const quiere = leer(QUIERE_KEY);
+      if (quiere === 'no' || !(quiere === 'si' || sub || leer(PREFS_KEY))) return;
+      if (permiso === 'granted' && (quiere === 'si' || sub)) {
+        const arreglado = await suscribir().then(() => true, (err) => { console.error(err); return false; });
+        if (arreglado) {
+          mostrarCartel('Los avisos se habían cortado en este celular. Ya están andando de nuevo.');
+          if (box && !box.hidden) render();
+          return;
+        }
+      }
+      if (cartel || Date.now() < Number(leer(POSTERGADO_KEY) || 0)) return;
+      if (permiso === 'denied') mostrarCartel('Este celular dejó de recibir los avisos porque están bloqueados. ' + COMO_PERMITIR, 'Ya los permití');
+      else mostrarCartel('Este celular dejó de recibir los avisos del clima.', 'Reactivar');
+    } catch (err) { console.error(err); } finally { revisando = false; }
+  }
+
+  // La llama cada página con su cliente. La app puede quedar abierta por días: se revisa también al volver.
+  let iniciado = false;
   function init(c) {
     if (c) client = c;
-    if (synced || !client || !(window.ClimaPrivado && window.ClimaPrivado.allowed())) return;
-    synced = true;
-    currentSub().then(async (s) => {
-      if (!s) return;
-      const { data } = await client.from('push_subscriptions').select('prefs').eq('endpoint', s.endpoint).maybeSingle();
-      if (data && data.prefs) { storePrefs(Object.assign({}, DEFAULTS, data.prefs)); if (box && !box.hidden) render(); }
-    }).catch(() => {});
+    if (!iniciado) {
+      iniciado = true;
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) revisar(); });
+    }
+    revisar();
   }
 
   window.ClimaAvisos = { init, montar };
