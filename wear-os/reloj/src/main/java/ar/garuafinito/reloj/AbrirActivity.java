@@ -10,7 +10,7 @@ import androidx.wear.remote.interactions.RemoteActivityHelper;
 
 import java.util.concurrent.Executors;
 
-/** Abre Garua finito en el celular (el reloj no tiene navegador) y se cierra. */
+/** Abre Chaparrón en el celular (el reloj no tiene navegador) y se cierra. */
 public class AbrirActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
@@ -20,7 +20,7 @@ public class AbrirActivity extends Activity {
         try {
             new RemoteActivityHelper(this, Executors.newSingleThreadExecutor())
                     .startRemoteActivity(web, null);
-            Toast.makeText(this, "Abriendo Garua en el celular", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Abriendo Chaparrón en el celular", Toast.LENGTH_SHORT).show();
         } catch (Exception e) {
             Toast.makeText(this, "No pude abrirlo en el celular", Toast.LENGTH_SHORT).show();
         }

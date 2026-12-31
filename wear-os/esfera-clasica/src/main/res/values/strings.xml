@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Chaparrón clásica</string>
+    <string name="cfg_color">Color</string>
+    <string name="cfg_pasos">Arco de pasos</string>
+    <string name="cfg_pulso">Pulsaciones</string>
+    <string name="color_celeste">Celeste</string>
+    <string name="color_atardecer">Atardecer</string>
+    <string name="color_menta">Menta</string>
+    <string name="color_lila">Lila</string>
+    <string name="color_rosa">Rosa</string>
+    <string name="slot_izq">Pastilla izquierda</string>
+    <string name="slot_der">Pastilla derecha</string>
+    <string name="slot_linea">Línea de abajo</string>
+    <string name="slot_fila1">Fila 1</string>
+    <string name="slot_fila2">Fila 2</string>
+    <string name="slot_fila4">Fila 4</string>
+</resources>

@@ -22,7 +22,7 @@ final class Datos {
     static final String SUPABASE_URL = "https://boquitxppvmiiwricnvz.supabase.co";
     static final String ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJvcXVpdHhwcHZtaWl3cmljbnZ6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk1MTYwMzksImV4cCI6MjEwNTA5MjAzOX0.cb5JHJNOSmvnLotPEPs1QEk0R6ykbpa9KEBlUTGIXbU";
     /** La web, marcada para saber que se abrió desde el reloj. */
-    static final String WEB = "https://garuafinito.pages.dev/?desde=reloj";
+    static final String WEB = "https://chaparron.pages.dev/?desde=reloj";
 
     private static final String PREFS = "datos";
     private static final String CLAVE = "ultima";
@@ -31,7 +31,7 @@ final class Datos {
 
     /** Baja lo último y el mín/máx de hoy. Devuelve el JSON guardado. */
     static JSONObject actualizar(Context ctx) throws Exception {
-        String cols = "select=observed_at,temp_c,feels_like_c,humidity,wind_kmh,gust_kmh,wind_dir,rain_daily_mm,rain_rate_mmh";
+        String cols = "select=observed_at,temp_c,feels_like_c,humidity,wind_kmh,gust_kmh,wind_dir,rain_daily_mm,rain_rate_mmh,uvi,pressure_hpa";
         // Lo último al minuto; si falla, la última del historial (cada 10 min).
         JSONArray ultima;
         try {

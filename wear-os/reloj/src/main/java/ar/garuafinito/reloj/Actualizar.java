@@ -42,7 +42,9 @@ public class Actualizar extends Worker {
 
     /** Pide a la esfera y a la tarjeta que se redibujen con lo guardado. */
     static void avisar(Context ctx) {
-        Class<?>[] comps = {TempComplicacion.class, LluviaComplicacion.class, ExtraComplicacion.class};
+        Class<?>[] comps = {TempComplicacion.class, LluviaComplicacion.class, ExtraComplicacion.class,
+                LluviaOMaxMinComplicacion.class, UvComplicacion.class, PresionComplicacion.class,
+                ExtraCortaComplicacion.class};
         for (Class<?> c : comps) {
             try {
                 ComplicationDataSourceUpdateRequester.create(ctx, new ComponentName(ctx, c)).requestUpdateAll();

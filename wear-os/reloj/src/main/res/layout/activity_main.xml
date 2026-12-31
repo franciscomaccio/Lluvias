@@ -145,7 +145,7 @@
             android:layout_marginStart="10dp"
             android:layout_marginEnd="10dp"
             android:gravity="center"
-            android:text="Esfera: mantené apretada la esfera y elegí Garua finito.\n\nTarjeta: deslizá hasta el final, tocá + y sumá Garua finito."
+            android:text="Esfera: mantené apretada la esfera y elegí Chaparrón clásica o Chaparrón columna.\n\nTarjeta: deslizá hasta el final, tocá + y sumá Chaparrón."
             android:textColor="#9FB4C3"
             android:textSize="12sp" />
     </LinearLayout>

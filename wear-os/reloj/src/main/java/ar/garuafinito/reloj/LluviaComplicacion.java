@@ -6,7 +6,7 @@ import org.json.JSONObject;
 public class LluviaComplicacion extends Complicacion {
     @Override protected String texto(JSONObject d) { return Formato.lluvia(d); }
     @Override protected String titulo(JSONObject d) { return "mm hoy"; }
-    @Override protected int icono() { return R.drawable.ic_gota; }
+    @Override protected int icono(JSONObject d) { return R.drawable.ic_gota; }
     @Override protected String descripcion(JSONObject d) {
         return "Lluvia de hoy " + Formato.lluvia(d) + " mm";
     }

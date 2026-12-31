@@ -19,7 +19,7 @@ import com.google.common.util.concurrent.ListenableFuture;
 
 import org.json.JSONObject;
 
-/** Tarjeta que aparece al deslizar desde la esfera. Al tocarla abre Garua finito en el celular. */
+/** Tarjeta que aparece al deslizar desde la esfera. Al tocarla abre Chaparrón en el celular. */
 public class GaruaTile extends TileService {
     private static final String RES = "1";
 
@@ -96,7 +96,7 @@ public class GaruaTile extends TileService {
     private LayoutElementBuilders.LayoutElement sinDatos() {
         return tocable(new LayoutElementBuilders.Column.Builder()
                 .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
-                .addContent(texto("GARUA FINITO", 13, ACCENT, true))
+                .addContent(texto("CHAPARRÓN", 13, ACCENT, true))
                 .addContent(espacioAlto(8))
                 .addContent(texto("Bajando los datos…", 14, SOFT, false))
                 .addContent(espacioAlto(10))
@@ -135,7 +135,7 @@ public class GaruaTile extends TileService {
                                 .setTop(DimensionBuilders.dp(5)).setBottom(DimensionBuilders.dp(5))
                                 .build())
                         .build())
-                .addContent(texto("Abrir Garua", 13, BOTON_TXT, true))
+                .addContent(texto("Abrir Chaparrón", 13, BOTON_TXT, true))
                 .build();
     }
 

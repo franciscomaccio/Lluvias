@@ -30,7 +30,7 @@ public abstract class Complicacion extends ComplicationDataSourceService {
     /** Texto grande, título chico, ícono (0 = ninguno) y descripción para lectores de pantalla. */
     protected abstract String texto(JSONObject d);
     protected abstract String titulo(JSONObject d);
-    protected abstract int icono();
+    protected abstract int icono(JSONObject d);
     protected abstract String descripcion(JSONObject d);
 
     @Override
@@ -62,9 +62,9 @@ public abstract class Complicacion extends ComplicationDataSourceService {
         if (type == ComplicationType.SHORT_TEXT) {
             ShortTextComplicationData.Builder b =
                     new ShortTextComplicationData.Builder(plano(texto(d)), desc).setTitle(plano(titulo(d)));
-            if (icono() != 0) {
+            if (icono(d) != 0) {
                 b.setMonochromaticImage(new MonochromaticImage.Builder(
-                        Icon.createWithResource(this, icono())).build());
+                        Icon.createWithResource(this, icono(d))).build());
             }
             if (tap != null) b.setTapAction(tap);
             return b.build();
@@ -82,7 +82,7 @@ public abstract class Complicacion extends ComplicationDataSourceService {
         return new PlainComplicationText.Builder(s).build();
     }
 
-    /** Al tocar una pastilla se abre Garua finito en el celular. */
+    /** Al tocar una pastilla se abre Chaparrón en el celular. */
     static PendingIntent abrir(Context ctx) {
         Intent i = new Intent(ctx, AbrirActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         return PendingIntent.getActivity(ctx, 0, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);

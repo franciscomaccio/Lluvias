@@ -33,15 +33,17 @@ jobs:
         run: |
           set -o pipefail
           gradle -p wear-os assembleRelease -PversionCode=${{ github.run_number }} --stacktrace 2>&1 | tee build.log
-          cp wear-os/reloj/build/outputs/apk/release/reloj-release.apk garua-reloj.apk
+          cp wear-os/reloj/build/outputs/apk/release/reloj-release.apk chaparron-reloj.apk
           cp wear-os/esfera/build/outputs/apk/release/esfera-release.apk garua-esfera.apk
+          cp wear-os/esfera-clasica/build/outputs/apk/release/esfera-clasica-release.apk chaparron-esfera-clasica.apk
+          cp wear-os/esfera-columna/build/outputs/apk/release/esfera-columna-release.apk chaparron-esfera-columna.apk
 
       - name: Publicar en Releases
         run: |
           gh release delete "$TAG" --cleanup-tag -y || true
-          gh release create "$TAG" garua-reloj.apk garua-esfera.apk --target "$GITHUB_SHA" --prerelease \
-            --title "Garua finito para Galaxy Watch (${GITHUB_REF_NAME}, #${{ github.run_number }})" \
-            --notes "garua-reloj.apk = datos y tarjeta. garua-esfera.apk = la esfera. Instalar los dos en el reloj. Rama ${GITHUB_REF_NAME}, commit ${GITHUB_SHA::7}."
+          gh release create "$TAG" chaparron-reloj.apk chaparron-esfera-clasica.apk chaparron-esfera-columna.apk garua-esfera.apk --target "$GITHUB_SHA" --prerelease \
+            --title "Chaparrón para Galaxy Watch (${GITHUB_REF_NAME}, #${{ github.run_number }})" \
+            --notes "chaparron-reloj.apk = datos y tarjeta (va encima de la app Garua). chaparron-esfera-clasica.apk y chaparron-esfera-columna.apk = esferas nuevas. garua-esfera.apk = la primera esfera, sin cambios. Rama ${GITHUB_REF_NAME}, commit ${GITHUB_SHA::7}."
 
       - name: Dejar el log si falla
         if: failure()
