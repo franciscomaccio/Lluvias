@@ -26,7 +26,7 @@
 (function(d){var e=sessionStorage.getItem('cardEnter');d.className+=' cargando'+(e?' entra-'+e:'');setTimeout(function(){d.classList.remove('cargando')},4000)})(document.documentElement);</script>
 <link rel="stylesheet" href="estacion.css?v=202612311900">
 <link rel="stylesheet" href="diques.css?v=202612062200">
-<link rel="stylesheet" href="conviene.css?v=202612312000">
+<link rel="stylesheet" href="conviene.css?v=202612312100">
 </head>
 <body>
 <main class="wrap">
@@ -60,7 +60,8 @@
       <!-- Una fila por actividad: tocarla explica cómo se decide. La dibuja conviene.js. -->
       <section class="cv-list" id="list"></section>
 
-      <div class="cv-legend" aria-hidden="true"><span><i class="n2"></i>buen momento</span><span><i class="n1"></i>se puede</span><span><i class="n0"></i>no conviene</span></div>
+      <div class="cv-legend"><span><i class="n2"></i>buen momento</span><span><i class="n1"></i>se puede</span><span><i class="n0"></i>no conviene</span>
+        <button type="button" class="cv-crit no-captura" id="crit" aria-haspopup="dialog">Criterios</button></div>
 
       <footer class="d-foot">
         <div>Mi estación y pronóstico de Open-Meteo · chaparron.pages.dev</div>
@@ -80,7 +81,7 @@
 <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
 <script src="config.js?v=5bde630"></script>
 <script src="conviene-reglas.js?v=202612312000"></script>
-<script src="conviene.js?v=202612312000"></script>
+<script src="conviene.js?v=202612312100"></script>
 <script src="privado.js?v=202612071200"></script>
 <script src="foto.js?v=202612081400"></script>
 <script src="estaciones.js?v=202612090130"></script>
