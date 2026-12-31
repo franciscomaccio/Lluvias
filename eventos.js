@@ -93,23 +93,25 @@
       '<span>Son ' + num(s.total) + ' litros de agua en cada metro cuadrado de patio.</span></div>' +
       '<dl class="ev-datos ev-dos">' + datos.map(d => '<div><dt>' + esc(d[0]) + '</dt><dd>' + esc(d[1]) + '</dd></div>').join('') + '</dl>';
   }
-  // Las sierras de noche, con fuegos artificiales y unas gotas.
+  // Las sierras de noche, con la Vía Láctea, la Cruz del Sur y una estrella fugaz.
   function dibujoAnioNuevo(anio) {
-    const fuego = (x, y, r, color, demora) => {
-      let h = '';
-      for (let i = 0; i < 14; i++) {
-        const g = i * Math.PI / 7, l = i % 2 ? r : r * .72, c = Math.cos(g), s = Math.sin(g);
-        h += '<path d="M' + (c * l * .38).toFixed(1) + ' ' + (s * l * .38).toFixed(1) + 'L' + (c * l).toFixed(1) + ' ' + (s * l).toFixed(1) + '"/>' +
-          '<circle cx="' + (c * l * 1.13).toFixed(1) + '" cy="' + (s * l * 1.13).toFixed(1) + '" r="1.5"/>';
-      }
-      return '<g transform="translate(' + x + ' ' + y + ')"><g class="ev-fuego" style="animation-delay:' + demora + 's" stroke="' + color + '" fill="' + color + '">' + h + '</g></g>';
-    };
-    let gotas = '';
-    for (let i = 0; i < 16; i++) gotas += '<path class="ev-gota" style="animation-delay:-' + (i * .37 % 1.9).toFixed(2) + 's" d="M' + (12 + i * 25.5) + ' ' + (-14 + i * 53 % 40) + 'l-2.5 11"/>';
-    return '<div class="ev-dibujo"><svg viewBox="0 0 400 230" role="img" aria-label="Fuegos artificiales sobre las sierras, con el número ' + anio + '">' +
-      '<defs><linearGradient id="ev-cielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#071525"/><stop offset=".65" stop-color="#123a5c"/><stop offset="1" stop-color="#2b6a8c"/></linearGradient></defs>' +
-      '<rect width="400" height="230" fill="url(#ev-cielo)"/><g>' + gotas + '</g>' +
-      fuego(78, 62, 42, '#ffc83d', 0) + fuego(318, 54, 36, '#5cc8f5', -1.1) + fuego(204, 40, 28, '#ff8f70', -2.1) +
+    let estrellas = '';
+    for (let i = 0, a = 7; i < 90; i++) {
+      const azar = () => (a = a * 16807 % 2147483647) / 2147483647; // siempre el mismo cielo
+      const x = azar() * 400, y = azar() * 165, r = .4 + azar() ** 3 * 1.3;
+      estrellas += '<circle' + (i % 4 ? '' : ' class="ev-titila" style="animation-delay:-' + (i % 13 * .3).toFixed(1) + 's"') +
+        ' cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + r.toFixed(2) + '" opacity="' + (.45 + r * .3).toFixed(2) + '"/>';
+    }
+    const cruz = [[62, 28, 2], [70, 84, 2.4], [44, 62, 2.2], [84, 50, 1.9], [77, 65, 1.1]]
+      .map(p => '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + p[2] + '"/>').join('');
+    return '<div class="ev-dibujo"><svg viewBox="0 0 400 230" role="img" aria-label="Cielo estrellado sobre las sierras, con el número ' + anio + '">' +
+      '<defs><linearGradient id="ev-cielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#071525"/><stop offset=".65" stop-color="#123a5c"/><stop offset="1" stop-color="#2b6a8c"/></linearGradient>' +
+      '<linearGradient id="ev-estela"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient>' +
+      '<filter id="ev-bruma" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="14"/></filter></defs>' +
+      '<rect width="400" height="230" fill="url(#ev-cielo)"/>' +
+      '<ellipse cx="200" cy="78" rx="250" ry="20" transform="rotate(-24 200 78)" fill="#a9cdf0" opacity=".28" filter="url(#ev-bruma)"/>' +
+      '<g fill="#fff">' + estrellas + cruz + '</g>' +
+      '<g transform="translate(238 26) rotate(16)"><g class="ev-fugaz"><path d="M0 0L60 -.9A.9 .9 0 0 1 60 .9Z" fill="url(#ev-estela)"/></g></g>' +
       '<path fill="#0d2a40" d="M0 186L52 158L96 178L150 146L206 176L262 150L318 180L362 160L400 176V230H0Z"/>' +
       '<path fill="#081a28" d="M0 208Q60 184 124 203T262 200T400 196V230H0Z"/>' +
       '<text x="200" y="146" text-anchor="middle">' + anio + '</text></svg></div>';
