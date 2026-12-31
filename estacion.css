@@ -294,6 +294,14 @@ dialog.av-dlg h2 { padding-right: 24px; }
 .av-sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .av-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--line); }
 .av-msg { font-size: 13px; color: var(--ink-soft); }
+/* Cartelito cuando los avisos dejaron de andar en este celular. */
+.av-cartel { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 35; width: min(440px, calc(100vw - 24px));
+  padding: 14px 16px; border-radius: 16px; background: #12283a; border: 1px solid rgba(124, 196, 236, .35);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .45); color: var(--ink); font: 500 14.5px/1.45 var(--font-body); }
+.av-cartel p { margin: 0; }
+.av-cartel div { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+body.con-pestanas .av-cartel { bottom: calc(82px + env(safe-area-inset-bottom)); }
+body.story .av-cartel { display: none; }
 
 /* ---------- Compartir con foto de fondo (foto.js) ---------- */
 /* Mientras se captura: sin fondo propio y con recuadros más oscuros para que se lean sobre la foto. */
