@@ -17,6 +17,8 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         setContentView(R.layout.activity_main);
         findViewById(R.id.actualizar).setOnClickListener(v -> bajar());
+        findViewById(R.id.brujula).setOnClickListener(v ->
+                startActivity(new android.content.Intent(this, BrujulaActivity.class)));
         findViewById(R.id.abrir).setOnClickListener(v ->
                 startActivity(new android.content.Intent(this, AbrirActivity.class)));
         Actualizar.programar(this);

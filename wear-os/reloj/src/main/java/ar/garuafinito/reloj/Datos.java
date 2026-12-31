@@ -79,7 +79,7 @@ final class Datos {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    private static JSONArray get(String ruta) throws Exception {
+    static JSONArray get(String ruta) throws Exception {
         HttpURLConnection con = (HttpURLConnection) new URL(SUPABASE_URL + "/rest/v1/" + ruta).openConnection();
         con.setConnectTimeout(15000);
         con.setReadTimeout(15000);

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generado por wear-os/esfera_cielo.py: no editar a mano. -->
+<WatchFace width="450" height="450">
+  <Metadata key="CLOCK_TYPE" value="DIGITAL" />
+  <Metadata key="PREVIEW_TIME" value="19:40:00" />
+  <Scene backgroundColor="#ff000000">
+    <ComplicationSlot slotId="0" name="@string/slot_mapa" displayName="@string/slot_mapa" x="0" y="0" width="450" height="450" supportedTypes="PHOTO_IMAGE EMPTY" isCustomizable="FALSE">
+      <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="ar.garuafinito.reloj/ar.garuafinito.reloj.CieloComplicacion" primaryProviderType="PHOTO_IMAGE" />
+      <BoundingBox x="0" y="0" width="450" height="450" />
+      <Variant mode="AMBIENT" target="alpha" value="70" />
+      <Complication type="PHOTO_IMAGE">
+        <PartImage name="mapa" x="0" y="0" width="450" height="450"><Image resource="[COMPLICATION.PHOTO_IMAGE]" /></PartImage>
+      </Complication>
+      <Complication type="EMPTY" />
+    </ComplicationSlot>
+    <PartText name="fecha" x="100" y="156" width="250" height="26">
+      <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="17" weight="BOLD" color="#ff7cc4ec"><Upper><Template>%s %s %s<Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template></Upper></Font></Text>
+    </PartText>
+    <PartText name="hora" x="40" y="178" width="370" height="90">
+      <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="80" weight="BLACK" color="#fff2f6f8"><Template>%s:%s<Parameter expression="[HOUR_0_23_Z]" /><Parameter expression="[MINUTE_Z]" /></Template></Font></Text>
+    </PartText>
+    <ComplicationSlot slotId="1" name="@string/slot_linea" displayName="@string/slot_linea" x="60" y="266" width="330" height="28" supportedTypes="LONG_TEXT EMPTY" isCustomizable="FALSE">
+      <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="ar.garuafinito.reloj/ar.garuafinito.reloj.CieloTextoComplicacion" primaryProviderType="LONG_TEXT" />
+      <BoundingBox x="0" y="0" width="330" height="28" />
+      <Variant mode="AMBIENT" target="alpha" value="0" />
+      <Complication type="LONG_TEXT">
+    <PartText name="solLuna" x="0" y="0" width="330" height="28">
+      <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="15" weight="MEDIUM" color="#ffc9d6df"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+    </PartText>
+      </Complication>
+      <Complication type="EMPTY" />
+    </ComplicationSlot>
+  </Scene>
+</WatchFace>

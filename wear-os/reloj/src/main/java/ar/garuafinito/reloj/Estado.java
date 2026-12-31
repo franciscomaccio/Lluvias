@@ -1,0 +1,125 @@
+package ar.garuafinito.reloj;
+
+import android.content.Context;
+
+import org.json.JSONObject;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
+/**
+ * Decide qué muestra la esfera Pluviómetro. El código va a la esfera como número:
+ * código*10 + detalle. 0 seco de día · 1 lluvia · 2 lluvia con ráfagas · 3 tormenta (31 = con lluvia)
+ * · 4 ráfagas · 5 calor · 6 frío · 7 niebla · 8 amanecer/atardecer · 9 noche despejada (90-97 = fase de
+ * la luna) · 10 día especial (101 = de noche) · 11 récord de lluvia del año (111 = lloviendo).
+ */
+final class Estado {
+    static final double RAFAGA = 50, CALOR = 35, FRIO = 3;
+
+    final int valor;
+    final String grande, chico, linea;
+    final double mm, escala;
+
+    private Estado(int valor, String grande, String chico, String linea, double mm, double escala) {
+        this.valor = valor; this.grande = grande; this.chico = chico; this.linea = linea; this.mm = mm; this.escala = escala;
+    }
+
+    static Estado calcular(Context ctx) { return calcular(Datos.guardado(ctx), Extras.guardado(ctx), System.currentTimeMillis()); }
+
+    static Estado calcular(JSONObject d, JSONObject x, long ahora) {
+        if (d == null) return null;
+        double mm = val(d, "rain_daily_mm", 0), tasa = val(d, "rain_rate_mmh", 0), rafaga = val(d, "gust_kmh", 0);
+        double temp = Formato.num(d, "temp_c"), hum = val(d, "humidity", 0), viento = val(d, "wind_kmh", 0);
+        // Pasada la medianoche la estación puede traer todavía el contador de ayer.
+        if (!Extras.dia(Formato.momento(d)).equals(Extras.dia(ahora))) mm = 0;
+        boolean llueve = tasa > 0;
+        double escala = mm <= 8 ? 10 : mm <= 20 ? 25 : mm <= 45 ? 50 : 100;
+        String rumbo = Formato.rumbo(Formato.num(d, "wind_dir"));
+        String tempTxt = Formato.fmt(temp, 1) + "°";
+        String maxmin = Double.isNaN(Formato.num(d, "max_c")) ? "" :
+                "↑" + Formato.fmt(Formato.num(d, "max_c"), 0) + "° ↓" + Formato.fmt(Formato.num(d, "min_c"), 0) + "°";
+        boolean tormenta = !x.optString("smn_tormenta").isEmpty() && ahora - x.optLong("smn_t") < 3 * 3600000L;
+        double record = x.optDouble("record_mm", Double.NaN);
+        boolean esRecord = mm >= 10 && !Double.isNaN(record) && mm > record;
+        long[] sol = Astro.solDelDia(ahora, Extras.TZ);
+        double altSol = Astro.altSol(ahora);
+        boolean deNoche = altSol < -6;
+        String evento = Extras.dia(ahora).equals(x.optString("ev_dia")) ? x.optString("ev_titulo") : "";
+
+        String lluviaTxt = Formato.fmt(mm, mm >= 100 ? 0 : 1) + " mm";
+        String sub;
+        if (llueve) sub = (tasa < 2.5 ? "garúa · " : tasa >= 15 ? "lloviendo fuerte · " : "lloviendo · ") + Formato.fmt(tasa, tasa < 10 ? 1 : 0) + " mm/h";
+        else sub = "hoy" + parado(x, ahora);
+        if (llueve && rafaga >= RAFAGA) sub += " · ráfagas de " + Formato.fmt(rafaga, 0) + " km/h";
+
+        String linea = "";
+        if (mm <= 0 && x.has("ult_dia")) {
+            long dias = diasDesde(x.optString("ult_dia"), ahora);
+            linea = "Última lluvia: " + (dias <= 1 ? "ayer" : "hace " + dias + " días") + " · " + Formato.fmt(x.optDouble("ult_mm"), x.optDouble("ult_mm") >= 100 ? 0 : 1) + " mm";
+        }
+
+        if (tormenta) {
+            String[] t = x.optString("smn_tormenta").split("\\|");
+            String nivel = t.length > 1 && !t[1].isEmpty() ? "alerta " + t[1].toLowerCase(Locale.ROOT) : "alerta";
+            if (mm > 0) return new Estado(llueve ? 31 : 30, lluviaTxt, nivel + " SMN · " + sub, "", mm, escala);
+            return new Estado(30, tempTxt, nivel + " SMN · tormentas", linea, mm, escala);
+        }
+        if (esRecord) return new Estado(llueve ? 111 : 110, lluviaTxt, sub, "", mm, escala);
+        if (llueve) return new Estado(rafaga >= RAFAGA ? 20 : 10, lluviaTxt, sub, "", mm, escala);
+        if (rafaga >= RAFAGA) return new Estado(40, Formato.fmt(rafaga, 0) + " km/h",
+                "ráfagas" + (rumbo.isEmpty() ? "" : " del " + rumbo) + " · viento " + Formato.fmt(viento, 0) + " km/h", linea, mm, escala);
+        String despues = mm > 0 ? lluviaTxt + " hoy" : null; // si llovió, la lluvia queda en la línea de abajo
+        String lineaOtro = despues != null ? "Lluvia de hoy: " + lluviaTxt : linea;
+        if (temp >= CALOR) return new Estado(50, tempTxt, "calor extremo · " + Formato.st(d) + (maxmin.isEmpty() ? "" : " · " + maxmin), lineaOtro, mm, escala);
+        if (temp <= FRIO) return new Estado(60, tempTxt, "frío extremo · " + Formato.st(d) + (temp <= 0 ? " · helada" : ""), lineaOtro, mm, escala);
+        if (hum >= 97 && viento < 3) return new Estado(70, Formato.fmt(hum, 0) + "% hum", "niebla · " + tempTxt + " · viento " + Formato.fmt(viento, 0) + " km/h", lineaOtro, mm, escala);
+        if (mm > 0) {
+            // Ya paró: se ve el agua del día con su dato.
+            return new Estado(0, lluviaTxt, sub, tempTxt + (maxmin.isEmpty() ? "" : "  " + maxmin), mm, escala);
+        }
+        if (!evento.isEmpty()) return new Estado(deNoche ? 101 : 100, tempTxt, evento, linea, mm, escala);
+        long margen = 20 * 60000L;
+        if (sol[0] > 0 && Math.abs(ahora - sol[0]) < margen) return new Estado(80, tempTxt, "amanecer " + hora(sol[0]), linea, mm, escala);
+        if (sol[1] > 0 && Math.abs(ahora - sol[1]) < margen) return new Estado(80, tempTxt, "atardecer " + hora(sol[1]), linea, mm, escala);
+        if (deNoche && hum < 85) {
+            double[] f = Astro.faseLuna(ahora);
+            int fase = (int) Math.round(f[2] / 45.0) % 8;
+            return new Estado(90 + fase, tempTxt, "noche despejada · luna " + Math.round(f[0] * 100) + "%", linea, mm, escala);
+        }
+        String datos = (maxmin.isEmpty() ? "" : maxmin + " · ") + "hum " + Formato.humedad(d) + " · " + Formato.viento(d);
+        return new Estado(0, tempTxt, datos, linea, mm, escala);
+    }
+
+    private static double val(JSONObject d, String k, double def) {
+        double v = Formato.num(d, k);
+        return Double.isNaN(v) ? def : v;
+    }
+
+    private static String parado(JSONObject x, long ahora) {
+        try {
+            long t = java.time.OffsetDateTime.parse(x.optString("ult_lloviendo")).toInstant().toEpochMilli();
+            long min = (ahora - t) / 60000;
+            if (min < 0 || min > 24 * 60) return "";
+            return min < 60 ? " · paró hace " + Math.max(min, 10) + " min" : " · paró hace " + (min / 60) + " h";
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static long diasDesde(String dia, long ahora) {
+        try {
+            long a = java.time.LocalDate.parse(dia).toEpochDay();
+            long b = java.time.LocalDate.parse(Extras.dia(ahora)).toEpochDay();
+            return Math.max(1, b - a);
+        } catch (Exception e) {
+            return 1;
+        }
+    }
+
+    static String hora(long ms) {
+        SimpleDateFormat f = new SimpleDateFormat("H:mm", Locale.US);
+        f.setTimeZone(Extras.TZ);
+        return f.format(new Date(ms));
+    }
+}

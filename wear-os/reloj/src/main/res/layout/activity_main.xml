@@ -139,6 +139,21 @@
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/brujula"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/boton_sec"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:paddingTop="9dp"
+            android:paddingBottom="9dp"
+            android:text="Brújula de astros"
+            android:textColor="#F2F6F8"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"

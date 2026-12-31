@@ -45,7 +45,7 @@
             </intent-filter>
             <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="SHORT_TEXT" />
             <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="0" />
-            <meta-data android:name="android.support.wearable.complications.SAFE_WATCH_FACES" android:value="ar.garuafinito.esfera,ar.garuafinito.esfera.clasica,ar.garuafinito.esfera.columna" />
+            <meta-data android:name="android.support.wearable.complications.SAFE_WATCH_FACES" android:value="ar.garuafinito.esfera,ar.garuafinito.esfera.clasica,ar.garuafinito.esfera.columna,ar.garuafinito.esfera.pluviometro,ar.garuafinito.esfera.cielo" />
         </service>
 
         <service
@@ -59,7 +59,7 @@
             </intent-filter>
             <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="SHORT_TEXT" />
             <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="0" />
-            <meta-data android:name="android.support.wearable.complications.SAFE_WATCH_FACES" android:value="ar.garuafinito.esfera,ar.garuafinito.esfera.clasica,ar.garuafinito.esfera.columna" />
+            <meta-data android:name="android.support.wearable.complications.SAFE_WATCH_FACES" android:value="ar.garuafinito.esfera,ar.garuafinito.esfera.clasica,ar.garuafinito.esfera.columna,ar.garuafinito.esfera.pluviometro,ar.garuafinito.esfera.cielo" />
         </service>
 
         <service
@@ -73,7 +73,7 @@
             </intent-filter>
             <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="LONG_TEXT,SHORT_TEXT" />
             <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="0" />
-            <meta-data android:name="android.support.wearable.complications.SAFE_WATCH_FACES" android:value="ar.garuafinito.esfera,ar.garuafinito.esfera.clasica,ar.garuafinito.esfera.columna" />
+            <meta-data android:name="android.support.wearable.complications.SAFE_WATCH_FACES" android:value="ar.garuafinito.esfera,ar.garuafinito.esfera.clasica,ar.garuafinito.esfera.columna,ar.garuafinito.esfera.pluviometro,ar.garuafinito.esfera.cielo" />
         </service>
 
         <service
@@ -87,7 +87,7 @@
             </intent-filter>
             <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="SHORT_TEXT" />
             <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="0" />
-            <meta-data android:name="android.support.wearable.complications.SAFE_WATCH_FACES" android:value="ar.garuafinito.esfera,ar.garuafinito.esfera.clasica,ar.garuafinito.esfera.columna" />
+            <meta-data android:name="android.support.wearable.complications.SAFE_WATCH_FACES" android:value="ar.garuafinito.esfera,ar.garuafinito.esfera.clasica,ar.garuafinito.esfera.columna,ar.garuafinito.esfera.pluviometro,ar.garuafinito.esfera.cielo" />
         </service>
 
         <service
@@ -101,7 +101,7 @@
             </intent-filter>
             <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="SHORT_TEXT" />
             <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="0" />
-            <meta-data android:name="android.support.wearable.complications.SAFE_WATCH_FACES" android:value="ar.garuafinito.esfera,ar.garuafinito.esfera.clasica,ar.garuafinito.esfera.columna" />
+            <meta-data android:name="android.support.wearable.complications.SAFE_WATCH_FACES" android:value="ar.garuafinito.esfera,ar.garuafinito.esfera.clasica,ar.garuafinito.esfera.columna,ar.garuafinito.esfera.pluviometro,ar.garuafinito.esfera.cielo" />
         </service>
 
         <service
@@ -115,7 +115,7 @@
             </intent-filter>
             <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="SHORT_TEXT" />
             <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="0" />
-            <meta-data android:name="android.support.wearable.complications.SAFE_WATCH_FACES" android:value="ar.garuafinito.esfera,ar.garuafinito.esfera.clasica,ar.garuafinito.esfera.columna" />
+            <meta-data android:name="android.support.wearable.complications.SAFE_WATCH_FACES" android:value="ar.garuafinito.esfera,ar.garuafinito.esfera.clasica,ar.garuafinito.esfera.columna,ar.garuafinito.esfera.pluviometro,ar.garuafinito.esfera.cielo" />
         </service>
 
         <service
@@ -129,8 +129,104 @@
             </intent-filter>
             <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="LONG_TEXT,SHORT_TEXT" />
             <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="0" />
-            <meta-data android:name="android.support.wearable.complications.SAFE_WATCH_FACES" android:value="ar.garuafinito.esfera,ar.garuafinito.esfera.clasica,ar.garuafinito.esfera.columna" />
+            <meta-data android:name="android.support.wearable.complications.SAFE_WATCH_FACES" android:value="ar.garuafinito.esfera,ar.garuafinito.esfera.clasica,ar.garuafinito.esfera.columna,ar.garuafinito.esfera.pluviometro,ar.garuafinito.esfera.cielo" />
         </service>
+
+        <!-- Esferas Pluviómetro y Cielo -->
+        <service
+            android:name=".PluvioEstadoComplicacion"
+            android:exported="true"
+            android:icon="@drawable/ic_gota"
+            android:label="Chaparrón: clima animado"
+            android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter>
+                <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+            </intent-filter>
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="RANGED_VALUE" />
+            <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="600" />
+            <meta-data android:name="android.support.wearable.complications.SAFE_WATCH_FACES" android:value="ar.garuafinito.esfera,ar.garuafinito.esfera.clasica,ar.garuafinito.esfera.columna,ar.garuafinito.esfera.pluviometro,ar.garuafinito.esfera.cielo" />
+        </service>
+
+        <service
+            android:name=".PluvioAguaComplicacion"
+            android:exported="true"
+            android:icon="@drawable/ic_gota"
+            android:label="Chaparrón: agua del pluviómetro"
+            android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter>
+                <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+            </intent-filter>
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="RANGED_VALUE" />
+            <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="0" />
+            <meta-data android:name="android.support.wearable.complications.SAFE_WATCH_FACES" android:value="ar.garuafinito.esfera,ar.garuafinito.esfera.clasica,ar.garuafinito.esfera.columna,ar.garuafinito.esfera.pluviometro,ar.garuafinito.esfera.cielo" />
+        </service>
+
+        <service
+            android:name=".PluvioDatoComplicacion"
+            android:exported="true"
+            android:icon="@drawable/ic_gota"
+            android:label="Chaparrón: dato del pluviómetro"
+            android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter>
+                <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+            </intent-filter>
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="LONG_TEXT" />
+            <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="0" />
+            <meta-data android:name="android.support.wearable.complications.SAFE_WATCH_FACES" android:value="ar.garuafinito.esfera,ar.garuafinito.esfera.clasica,ar.garuafinito.esfera.columna,ar.garuafinito.esfera.pluviometro,ar.garuafinito.esfera.cielo" />
+        </service>
+
+        <service
+            android:name=".PluvioLineaComplicacion"
+            android:exported="true"
+            android:icon="@drawable/ic_gota"
+            android:label="Chaparrón: última lluvia"
+            android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter>
+                <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+            </intent-filter>
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="LONG_TEXT" />
+            <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="0" />
+            <meta-data android:name="android.support.wearable.complications.SAFE_WATCH_FACES" android:value="ar.garuafinito.esfera,ar.garuafinito.esfera.clasica,ar.garuafinito.esfera.columna,ar.garuafinito.esfera.pluviometro,ar.garuafinito.esfera.cielo" />
+        </service>
+
+        <service
+            android:name=".CieloComplicacion"
+            android:exported="true"
+            android:icon="@drawable/ic_sol"
+            android:label="Chaparrón: mapa del cielo"
+            android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter>
+                <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+            </intent-filter>
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="PHOTO_IMAGE" />
+            <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="600" />
+            <meta-data android:name="android.support.wearable.complications.SAFE_WATCH_FACES" android:value="ar.garuafinito.esfera,ar.garuafinito.esfera.clasica,ar.garuafinito.esfera.columna,ar.garuafinito.esfera.pluviometro,ar.garuafinito.esfera.cielo" />
+        </service>
+
+        <service
+            android:name=".CieloTextoComplicacion"
+            android:exported="true"
+            android:icon="@drawable/ic_sol"
+            android:label="Chaparrón: sol y luna"
+            android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter>
+                <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+            </intent-filter>
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="LONG_TEXT" />
+            <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="600" />
+            <meta-data android:name="android.support.wearable.complications.SAFE_WATCH_FACES" android:value="ar.garuafinito.esfera,ar.garuafinito.esfera.clasica,ar.garuafinito.esfera.columna,ar.garuafinito.esfera.pluviometro,ar.garuafinito.esfera.cielo" />
+        </service>
+
+        <activity
+            android:name=".BrujulaActivity"
+            android:exported="true"
+            android:label="Brújula de astros"
+            android:taskAffinity=".brujula">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
 
         <!-- Tarjeta al deslizar desde la esfera. -->
         <service

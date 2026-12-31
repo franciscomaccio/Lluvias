@@ -8,4 +8,4 @@ dependencyResolutionManagement {
 rootProject.name = 'GaruaReloj'
 // reloj: app con los datos de la estación (complicaciones + tarjeta).
 // esfera = la primera (se deja igual). esfera-clasica y esfera-columna: los diseños nuevos en Watch Face Format (sin código, como pide Google).
-include ':reloj', ':esfera', ':esfera-clasica', ':esfera-columna'
+include ':reloj', ':esfera', ':esfera-clasica', ':esfera-columna', ':esfera-pluviometro', ':esfera-cielo'

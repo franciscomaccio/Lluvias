@@ -33,6 +33,7 @@ public class Actualizar extends Worker {
         Context ctx = getApplicationContext();
         try {
             Datos.actualizar(ctx);
+            Extras.actualizar(ctx);
             avisar(ctx);
             return Result.success();
         } catch (Exception e) {
@@ -44,7 +45,8 @@ public class Actualizar extends Worker {
     static void avisar(Context ctx) {
         Class<?>[] comps = {TempComplicacion.class, LluviaComplicacion.class, ExtraComplicacion.class,
                 LluviaOMaxMinComplicacion.class, UvComplicacion.class, PresionComplicacion.class,
-                ExtraCortaComplicacion.class};
+                ExtraCortaComplicacion.class, PluvioEstadoComplicacion.class, PluvioAguaComplicacion.class,
+                PluvioDatoComplicacion.class, PluvioLineaComplicacion.class, CieloComplicacion.class, CieloTextoComplicacion.class};
         for (Class<?> c : comps) {
             try {
                 ComplicationDataSourceUpdateRequester.create(ctx, new ComponentName(ctx, c)).requestUpdateAll();
