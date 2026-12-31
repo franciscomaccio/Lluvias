@@ -50,13 +50,26 @@ final class Extras {
             if (a.length() > 0) e.put("ult_lloviendo", a.getJSONObject(0).getString("observed_at"));
         } catch (Exception ignored) { }
         try {
-            JSONArray a = Datos.get("smn_alerts?select=event,level,expires&local=is.true");
-            String tormenta = "";
+            JSONArray a = Datos.get("smn_alerts?select=event,level,onset,expires&local=is.true");
+            String tormenta = "", desde = "", hasta = "";
+            long ahora = System.currentTimeMillis(), mejor = Long.MAX_VALUE;
             for (int i = 0; i < a.length(); i++) {
-                String ev = a.getJSONObject(i).optString("event");
-                if (ev.toLowerCase(Locale.ROOT).contains("tormenta")) tormenta = ev + "|" + a.getJSONObject(i).optString("level");
+                JSONObject al = a.getJSONObject(i);
+                if (!al.optString("event").toLowerCase(Locale.ROOT).contains("tormenta")) continue;
+                long fin = ms(al.optString("expires"), Long.MAX_VALUE);
+                if (fin <= ahora) continue;
+                long ini = ms(al.optString("onset"), 0);
+                // La que empieza primero (la vigente gana a las que vienen).
+                if (ini < mejor) {
+                    mejor = ini;
+                    tormenta = al.optString("event") + "|" + al.optString("level");
+                    desde = al.isNull("onset") ? "" : al.optString("onset");
+                    hasta = al.isNull("expires") ? "" : al.optString("expires");
+                }
             }
             e.put("smn_tormenta", tormenta);
+            e.put("smn_desde", desde);
+            e.put("smn_hasta", hasta);
             e.put("smn_t", System.currentTimeMillis());
         } catch (Exception ignored) { }
         // Eventos del año (los mismos del cartel de la web): una vez por día.
@@ -74,6 +87,10 @@ final class Extras {
             } catch (Exception ignored) { }
         }
         prefs(ctx).edit().putString("e", e.toString()).apply();
+    }
+
+    static long ms(String iso, long def) {
+        try { return java.time.OffsetDateTime.parse(iso).toInstant().toEpochMilli(); } catch (Exception x) { return def; }
     }
 
     static JSONObject guardado(Context ctx) {

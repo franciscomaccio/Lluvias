@@ -39,7 +39,11 @@ final class Estado {
         String tempTxt = Formato.fmt(temp, 1) + "°";
         String maxmin = Double.isNaN(Formato.num(d, "max_c")) ? "" :
                 "↑" + Formato.fmt(Formato.num(d, "max_c"), 0) + "° ↓" + Formato.fmt(Formato.num(d, "min_c"), 0) + "°";
-        boolean tormenta = !x.optString("smn_tormenta").isEmpty() && ahora - x.optLong("smn_t") < 3 * 3600000L;
+        // La animación de tormenta solo mientras la alerta rige; antes, un aviso quieto en la línea de abajo.
+        boolean hayAlerta = !x.optString("smn_tormenta").isEmpty() && ahora - x.optLong("smn_t") < 3 * 3600000L;
+        long alDesde = Extras.ms(x.optString("smn_desde"), 0), alHasta = Extras.ms(x.optString("smn_hasta"), Long.MAX_VALUE);
+        boolean tormenta = hayAlerta && ahora >= alDesde && ahora < alHasta;
+        String proxima = hayAlerta && ahora < alDesde ? "Alerta SMN de tormentas: " + cuando(alDesde, ahora) : "";
         double record = x.optDouble("record_mm", Double.NaN);
         boolean esRecord = mm >= 10 && !Double.isNaN(record) && mm > record;
         long[] sol = Astro.solDelDia(ahora, Extras.TZ);
@@ -59,6 +63,8 @@ final class Estado {
             linea = "Última lluvia: " + (dias <= 1 ? "ayer" : "hace " + dias + " días") + " · " + Formato.fmt(x.optDouble("ult_mm"), x.optDouble("ult_mm") >= 100 ? 0 : 1) + " mm";
         }
 
+        if (!proxima.isEmpty() && (mm <= 0 || linea.isEmpty())) linea = proxima;
+
         if (tormenta) {
             String[] t = x.optString("smn_tormenta").split("\\|");
             String nivel = t.length > 1 && !t[1].isEmpty() ? "alerta " + t[1].toLowerCase(Locale.ROOT) : "alerta";
@@ -70,13 +76,13 @@ final class Estado {
         if (rafaga >= RAFAGA) return new Estado(40, Formato.fmt(rafaga, 0) + " km/h",
                 "ráfagas" + (rumbo.isEmpty() ? "" : " del " + rumbo) + " · viento " + Formato.fmt(viento, 0) + " km/h", linea, mm, escala);
         String despues = mm > 0 ? lluviaTxt + " hoy" : null; // si llovió, la lluvia queda en la línea de abajo
-        String lineaOtro = despues != null ? "Lluvia de hoy: " + lluviaTxt : linea;
+        String lineaOtro = despues != null && proxima.isEmpty() ? "Lluvia de hoy: " + lluviaTxt : linea;
         if (temp >= CALOR) return new Estado(50, tempTxt, "calor extremo · " + Formato.st(d) + (maxmin.isEmpty() ? "" : " · " + maxmin), lineaOtro, mm, escala);
         if (temp <= FRIO) return new Estado(60, tempTxt, "frío extremo · " + Formato.st(d) + (temp <= 0 ? " · helada" : ""), lineaOtro, mm, escala);
         if (hum >= 97 && viento < 3) return new Estado(70, Formato.fmt(hum, 0) + "% hum", "niebla · " + tempTxt + " · viento " + Formato.fmt(viento, 0) + " km/h", lineaOtro, mm, escala);
         if (mm > 0) {
             // Ya paró: se ve el agua del día con su dato.
-            return new Estado(0, lluviaTxt, sub, tempTxt + (maxmin.isEmpty() ? "" : "  " + maxmin), mm, escala);
+            return new Estado(0, lluviaTxt, sub, proxima.isEmpty() ? tempTxt + (maxmin.isEmpty() ? "" : "  " + maxmin) : proxima, mm, escala);
         }
         if (!evento.isEmpty()) return new Estado(deNoche ? 101 : 100, tempTxt, evento, linea, mm, escala);
         long margen = 20 * 60000L;
@@ -115,6 +121,18 @@ final class Estado {
         } catch (Exception e) {
             return 1;
         }
+    }
+
+    private static final String[] DIAS = {"dom", "lun", "mar", "mié", "jue", "vie", "sáb"};
+
+    /** "hoy 18:00", "mañana 6:00" o "dom 3/1". */
+    static String cuando(long t, long ahora) {
+        long d = java.time.LocalDate.parse(Extras.dia(t)).toEpochDay() - java.time.LocalDate.parse(Extras.dia(ahora)).toEpochDay();
+        if (d <= 0) return "hoy " + hora(t);
+        if (d == 1) return "mañana " + hora(t);
+        java.util.Calendar c = java.util.Calendar.getInstance(Extras.TZ);
+        c.setTimeInMillis(t);
+        return DIAS[c.get(java.util.Calendar.DAY_OF_WEEK) - 1] + " " + c.get(java.util.Calendar.DAY_OF_MONTH) + "/" + (c.get(java.util.Calendar.MONTH) + 1);
     }
 
     static String hora(long ms) {
