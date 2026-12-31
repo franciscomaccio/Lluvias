@@ -191,6 +191,29 @@
     asado: () => '<p>Se miran las dos próximas comidas: <b>mediodía</b> de 11 a 15 h y <b>noche</b> de 19 a 24 h, contando el rato del fuego.</p>' +
       '<p>No conviene con 50% o más de chance de lluvia o ráfagas de 55 km/h. Avisa si hay algo de lluvia, viento, aire seco, mucho calor o frío. No mira si hay prohibición de hacer fuego en tu zona.</p>',
   };
+  // Todos los criterios juntos. Los números son los de conviene-reglas.js: si cambian allá, van acá.
+  const CRITERIOS = {
+    ropa: 'Estima el secado con temperatura, humedad, viento y sol. Buen momento: se seca en 6 h o menos, sin lluvia antes y con ráfagas de menos de 45 km/h.',
+    riego: 'No hace falta si cayeron 3 mm en 24 h, 6 en 2 días o 12 en 3 días. Si vienen 3 mm o más con 60% de chance, conviene esperar. Si no, busca poco sol y viento de menos de 20 km/h.',
+    pasto: 'De 8 a 21 h y con luz, con el pasto seco, menos de 29° de sensación y UV menor a 8.',
+    auto: 'De 7 a 22 h, sin lluvia en las 36 h siguientes, con ráfagas de menos de 45 km/h y sin sol muy fuerte, que deja manchas.',
+    ventilar: 'Entre 14° y 26° afuera, sin lluvia, con ráfagas de menos de 45 km/h y humedad menor a 90%. No mira la temperatura de tu casa.',
+    caminar: 'Sensación de 5° a 28°, UV menor a 8 y ráfagas de menos de 40 km/h. Desde 33° de sensación no conviene.',
+    bici: 'Sensación de 5° a 30°, UV menor a 8, viento de menos de 20 km/h y ráfagas de menos de 35. De noche, “se puede”, con luces.',
+    perro: 'Estima el calor del asfalto con el aire y el sol: desde 43° avisa y desde 50° no conviene. También pide menos de 27° de sensación.',
+    sol: 'UV de 1 a 5. Con 6 o 7, poco rato y con protector; desde 8, mejor a la sombra. La OMS recomienda protegerse la piel desde UV 3.',
+    asado: 'Mira de 11 a 15 h y de 19 a 24 h. No conviene con 50% de chance de lluvia o ráfagas de 55 km/h; avisa desde 25% o 38 km/h, y con mucho calor o frío.',
+  };
+  $('crit').addEventListener('click', () => {
+    $('dlg-body').innerHTML = '<h2>Cómo se calcula</h2>' +
+      '<p>Cada una de las próximas 24 horas se clasifica en <b>buen momento</b>, <b>se puede</b> o <b>no conviene</b>. La hora actual usa lo que mide la estación; las que siguen, el pronóstico por hora de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>.</p>' +
+      '<p>Desde 25% de chance de lluvia se avisa, y desde 40% casi nada es buen momento.</p>' +
+      Object.values(GRUPOS).map(g => '<h3>' + g.nombre + '</h3><dl class="cv-lista">' +
+        g.filas.map(([k, n]) => '<dt>' + n + '</dt><dd>' + CRITERIOS[k] + '</dd>').join('') + '</dl>').join('') +
+      '<p class="cv-note">Salvo el UV, los límites son una estimación propia, sin comprobar con mediciones, y pueden fallar.</p>';
+    dlg.showModal();
+    dlg.scrollTop = 0;
+  });
   $('list').addEventListener('click', (e) => {
     const b = e.target.closest('.cv-row');
     if (!b || !res) return;
@@ -224,6 +247,7 @@
       const blob = await window.htmlToImage.toBlob(card, {
         width: 1080, height: 1920, pixelRatio: 1,
         style: { transform: 'none', borderRadius: '0' },
+        filter: (n) => !(n.classList && n.classList.contains('no-captura')),
       });
       const file = new File([blob], 'que-conviene-' + dayKey(new Date()) + '.png', { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
