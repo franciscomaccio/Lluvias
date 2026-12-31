@@ -80,16 +80,19 @@
   }
 
   const CLOUD_PATH = 'M28 74h46a16 16 0 0 0 1-32 22 22 0 0 0-42-6 18 18 0 0 0-5 38z';
-  const sunSvg = (cx, cy, r, ray) => '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="#ffc94a"/>' +
+  const sunSvg = (cx, cy, r, ray) => '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="#ffc94a"/><g class="wx-rayos" style="transform-origin:' + cx + 'px ' + cy + 'px">' +
     [0, 45, 90, 135, 180, 225, 270, 315].map(a => '<line x1="' + cx + '" y1="' + (cy - r - ray - 6) + '" x2="' + cx + '" y2="' + (cy - r - 6) +
-      '" stroke="#ffc94a" stroke-width="5" stroke-linecap="round" transform="rotate(' + a + ' ' + cx + ' ' + cy + ')"/>').join('');
+      '" stroke="#ffc94a" stroke-width="5" stroke-linecap="round" transform="rotate(' + a + ' ' + cx + ' ' + cy + ')"/>').join('') + '</g>';
+  // Las clases wx-* de adentro se animan solo en el ícono grande (estacion.css).
+  const nube = (color, tr) => '<g class="wx-nube"><path d="' + CLOUD_PATH + '" fill="' + color + '"' + (tr ? ' transform="' + tr + '"' : '') + '/></g>';
   const WX = {
     sol: { label: 'Soleado', svg: sunSvg(50, 50, 20, 10) },
-    parcial: { label: 'Parcialmente nublado', svg: sunSvg(62, 36, 15, 7) + '<path d="' + CLOUD_PATH + '" fill="#dfe8ee" transform="translate(-8,10) scale(.92)"/>' },
-    nublado: { label: 'Nublado', svg: '<path d="' + CLOUD_PATH + '" fill="#dfe8ee"/>' },
-    lluvia: { label: 'Lluvia', svg: '<path d="' + CLOUD_PATH + '" fill="#c9d6df" transform="translate(0,-12)"/>' +
-      [[34, 72], [50, 76], [66, 72]].map(([x, y]) => '<line x1="' + x + '" y1="' + y + '" x2="' + (x - 5) + '" y2="' + (y + 14) + '" stroke="#7cc4ec" stroke-width="5" stroke-linecap="round"/>').join('') },
-    noche: { label: 'Noche', svg: '<path d="M62 18a32 32 0 1 0 22 52A26 26 0 0 1 62 18z" fill="#e8eef7"/>' },
+    parcial: { label: 'Parcialmente nublado', svg: sunSvg(62, 36, 15, 7) + nube('#dfe8ee', 'translate(-8,10) scale(.92)') },
+    nublado: { label: 'Nublado', svg: nube('#dfe8ee') },
+    lluvia: { label: 'Lluvia', svg: nube('#c9d6df', 'translate(0,-12)') +
+      [[34, 72], [50, 76], [66, 72]].map(([x, y]) => '<line class="wx-gota" x1="' + x + '" y1="' + y + '" x2="' + (x - 5) + '" y2="' + (y + 14) + '" stroke="#7cc4ec" stroke-width="5" stroke-linecap="round"/>').join('') },
+    noche: { label: 'Noche', svg: '<path class="wx-luna" d="M62 18a32 32 0 1 0 22 52A26 26 0 0 1 62 18z" fill="#e8eef7"/>' +
+      [[76, 26, 2.4], [88, 44, 1.7], [70, 46, 1.5]].map(([x, y, r]) => '<circle class="wx-estrella" cx="' + x + '" cy="' + y + '" r="' + r + '" fill="#e8eef7"/>').join('') },
   };
   const LAYERS = {
     sol: '<div class="glow"></div>',
@@ -1094,6 +1097,7 @@
   shareBtn.addEventListener('click', async () => {
     shareBtn.disabled = true;
     setStatus('Generando imagen…');
+    card.classList.add('quieta'); // sin animaciones en la imagen
     try {
       const blob = await window.htmlToImage.toBlob(card, {
         width: 1080, height: 1920, pixelRatio: 1,
@@ -1116,6 +1120,7 @@
       if (e && e.name === 'AbortError') setStatus('');
       else setStatus('No se pudo generar la imagen.');
     } finally {
+      card.classList.remove('quieta');
       shareBtn.disabled = false;
     }
   });

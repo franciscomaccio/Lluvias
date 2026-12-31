@@ -134,7 +134,24 @@ body.story .card { border-radius: 0; }
 .c-hero { position: relative; }
 .wx-icon { position: absolute; right: 0; top: 30px; width: 260px; text-align: center; }
 .wx-icon:empty { display: none; }
-.wx-icon svg { width: 260px; height: 260px; }
+.wx-icon svg { width: 260px; height: 260px; overflow: visible; }
+/* Ícono animado. Al compartir (.quieta, .con-foto) queda quieto, así las gotas salen siempre. */
+.wx-icon .wx-rayos { animation: wx-gira 40s linear infinite; }
+.wx-icon .wx-nube { animation: wx-pasea 7s ease-in-out infinite; }
+.wx-icon .wx-gota { animation: wx-cae 1.3s linear infinite; }
+.wx-icon .wx-gota:nth-of-type(2) { animation-delay: -.45s; }
+.wx-icon .wx-gota:nth-of-type(3) { animation-delay: -.9s; }
+.wx-icon .wx-luna { transform-origin: 52px 50px; animation: wx-hamaca 9s ease-in-out infinite; }
+.wx-icon .wx-estrella { animation: wx-titila 3s ease-in-out infinite; }
+.wx-icon .wx-estrella:nth-of-type(2) { animation-delay: -1s; }
+.wx-icon .wx-estrella:nth-of-type(3) { animation-delay: -2.1s; }
+@keyframes wx-gira { to { transform: rotate(360deg); } }
+@keyframes wx-pasea { 0%, 100% { transform: translateX(-4px); } 50% { transform: translateX(5px); } }
+@keyframes wx-cae { 0% { transform: translate(3px, -9px); opacity: 0; } 25%, 65% { opacity: 1; } 100% { transform: translate(-4px, 11px); opacity: 0; } }
+@keyframes wx-hamaca { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+@keyframes wx-titila { 50% { opacity: .2; } }
+.card.quieta .wx-icon *, .card.con-foto .wx-icon * { animation: none; }
+@media (prefers-reduced-motion: reduce) { .wx-icon * { animation: none !important; } }
 .wx-label { font: 500 32px var(--font-body); color: var(--ink-soft); margin-top: -6px; }
 
 /* ---------- Puntitos de página (deslizar entre tarjetas) ---------- */
