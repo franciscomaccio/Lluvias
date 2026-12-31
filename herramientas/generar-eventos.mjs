@@ -180,11 +180,12 @@ for (let y = DESDE; y <= HASTA; y++) {
     [['Lluvia normal', '679 de 816 mm, de octubre a marzo'], ['Mes más lluvioso', 'diciembre, 144 mm']]);
 
   // ---------- Año nuevo ----------
-  // La lluvia del año que terminó la calcula eventos.js al abrir el cartel.
+  // El cartel espera a la primera vez que se entra en el año, durante enero.
+  // La lluvia del año que terminó la calcula eventos.js al abrirlo.
   const nuevo = y + '-01-01', feliz = '¡Feliz año ' + y + '!';
   sumar('anio-nuevo', 'clima', nuevo, feliz,
     [[a(nuevo, '10:00'), feliz, 'Gracias por acompañarnos. Mirá cuánto llovió en ' + (y - 1) + '.']],
-    a(nuevo, '00:00'), a(masDias(nuevo, 1), '00:00'), []);
+    a(nuevo, '00:00'), a(y + '-02-01', '00:00'), []);
 }
 
 // ---------- Eclipses que se ven desde Córdoba ----------

@@ -185,7 +185,7 @@
     const anio = +hoy().slice(0, 4);
     const listas = await Promise.all([anio, anio + 1].map(a => delAnio(a).catch(() => [])));
     const ahora = Date.now();
-    proximos = listas.flat().filter(e => Date.parse(e.hasta) > ahora).slice(0, 5);
+    proximos = listas.flat().filter(e => Date.parse(e.hasta) > ahora && (e.tipo !== 'anio-nuevo' || e.fecha >= hoy())).slice(0, 5);
     const corta = (f) => new Date(f + 'T12:00:00-03:00').toLocaleDateString('es-AR', { timeZone: TZ, day: 'numeric', month: 'short' }).replace('.', '');
     caja.innerHTML = '<h3>Eventos del año</h3>' +
       '<label class="av-row av-main"><span><b>Mostrar un cartel al entrar</b>' +
