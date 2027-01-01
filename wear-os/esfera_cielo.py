@@ -6,18 +6,19 @@ def texto(name, x, y, w, h, size, color, cont, weight="SEMI_BOLD"):
       <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="{size}" weight="{weight}" color="{color}">{cont}</Font></Text>
     </PartText>'''
 def tpl(fmt, *e): return "<Template>" + fmt + "".join(f'<Parameter expression="{x}" />' for x in e) + "</Template>"
-def slot(sid, name, x, y, w, h, tipo, prov, cont, amb):
-    return f'''    <ComplicationSlot slotId="{sid}" name="{name}" displayName="{name}" x="{x}" y="{y}" width="{w}" height="{h}" supportedTypes="{tipo} EMPTY" isCustomizable="FALSE">
+def slot(sid, name, x, y, w, h, tipo, prov, cont, amb, extra_tipos="", extra=""):
+    return f'''    <ComplicationSlot slotId="{sid}" name="{name}" displayName="{name}" x="{x}" y="{y}" width="{w}" height="{h}" supportedTypes="{tipo}{extra_tipos} EMPTY" isCustomizable="FALSE">
       <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="{PKG}{prov}" primaryProviderType="{tipo}" />
       <BoundingBox x="0" y="0" width="{w}" height="{h}" />
       <Variant mode="AMBIENT" target="alpha" value="{amb}" />
       <Complication type="{tipo}">
 {cont}
-      </Complication>
+      </Complication>{extra}
       <Complication type="EMPTY" />
     </ComplicationSlot>'''
 mapa = slot(0, "@string/slot_mapa", 0, 0, 450, 450, "PHOTO_IMAGE", "CieloComplicacion",
-            '        <PartImage name="mapa" x="0" y="0" width="450" height="450"><Image resource="[COMPLICATION.PHOTO_IMAGE]" /></PartImage>', 70)
+            '        <PartImage name="mapa" x="0" y="0" width="450" height="450"><Image resource="[COMPLICATION.PHOTO_IMAGE]" /></PartImage>', 70,
+            " SMALL_IMAGE", '\n      <Complication type="SMALL_IMAGE">\n        <PartImage name="mapaChico" x="0" y="0" width="450" height="450"><Image resource="[COMPLICATION.SMALL_IMAGE]" /></PartImage>\n      </Complication>')
 linea = slot(1, "@string/slot_linea", 60, 266, 330, 28, "LONG_TEXT", "CieloTextoComplicacion",
              texto("solLuna", 0, 0, 330, 28, 15, "#ffc9d6df", tpl("%s", "[COMPLICATION.TEXT]"), "MEDIUM"), 0)
 xml = f'''<?xml version="1.0" encoding="utf-8"?>

@@ -20,6 +20,9 @@ public abstract class ComplicacionDirecta extends ComplicationDataSourceService 
     /** preview = true para la vista previa del selector (sin datos reales). */
     protected abstract ComplicationData datos(boolean preview);
 
+    /** Por defecto el tipo pedido no cambia nada. */
+    protected ComplicationData datos(ComplicationType tipo) { return datos(false); }
+
     @Override
     public void onComplicationActivated(int id, @NonNull ComplicationType type) {
         Actualizar.programar(this);
@@ -31,7 +34,8 @@ public abstract class ComplicacionDirecta extends ComplicationDataSourceService 
         Actualizar.programar(this);
         if (Datos.guardado(this) == null) Actualizar.ahora(this);
         ComplicationData c;
-        try { c = datos(false); } catch (Throwable e) { android.util.Log.e("ChaparronCielo", getClass().getSimpleName(), e); c = null; }
+        android.util.Log.i("ChaparronCielo", "pedido " + getClass().getSimpleName() + " " + request.getComplicationType());
+        try { c = datos(request.getComplicationType()); } catch (Throwable e) { android.util.Log.e("ChaparronCielo", getClass().getSimpleName(), e); c = null; }
         try { listener.onComplicationData(c != null ? c : new EmptyComplicationData()); } catch (RemoteException ignored) { }
     }
 
