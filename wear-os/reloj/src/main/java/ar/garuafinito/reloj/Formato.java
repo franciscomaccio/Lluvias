@@ -70,7 +70,7 @@ final class Formato {
         try {
             return new JSONObject("{\"observed_at\":null,\"temp_c\":24.8,\"feels_like_c\":25.2,"
                     + "\"humidity\":58,\"wind_kmh\":12,\"wind_dir\":225,\"rain_daily_mm\":3.2,"
-                    + "\"max_c\":29.1,\"min_c\":16.4,\"uvi\":7,\"pressure_hpa\":1013}");
+                    + "\"max_c\":29.1,\"pron_max_c\":31,\"min_c\":16.4,\"uvi\":7,\"pressure_hpa\":1013}");
         } catch (Exception e) {
             return new JSONObject();
         }

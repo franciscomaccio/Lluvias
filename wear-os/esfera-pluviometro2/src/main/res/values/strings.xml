@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Chaparrón pluviómetro 2</string>
+    <string name="slot_estado">Clima animado</string>
+    <string name="slot_agua">Agua del pluviómetro</string>
+    <string name="slot_temp">Temperatura</string>
+    <string name="slot_max">Máxima esperada</string>
+    <string name="slot_sens">Sensación térmica</string>
+    <string name="slot_hum">Humedad</string>
+    <string name="slot_sub">Detalle</string>
+    <string name="slot_linea">Línea de abajo</string>
+</resources>

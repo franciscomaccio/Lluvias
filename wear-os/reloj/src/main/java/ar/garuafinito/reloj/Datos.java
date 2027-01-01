@@ -62,6 +62,22 @@ final class Datos {
             if (Double.isNaN(min) || t < min) min = t;
         }
         if (!Double.isNaN(max)) { r.put("max_c", max); r.put("min_c", min); }
+        // Máxima pronosticada para hoy (Open-Meteo, lo mismo que usa la web). Si falla, queda la anterior del día.
+        SimpleDateFormat fd = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+        fd.setTimeZone(c.getTimeZone());
+        String dia = fd.format(c.getTime());
+        JSONObject antes = guardado(ctx);
+        try {
+            JSONObject p = getJson("https://api.open-meteo.com/v1/forecast?latitude=-31.46&longitude=-64.36"
+                    + "&daily=temperature_2m_max&timezone=America%2FArgentina%2FCordoba&forecast_days=1");
+            r.put("pron_max_c", p.getJSONObject("daily").getJSONArray("temperature_2m_max").getDouble(0));
+            r.put("pron_dia", dia);
+        } catch (Exception e) {
+            if (antes != null && dia.equals(antes.optString("pron_dia")) && antes.has("pron_max_c")) {
+                r.put("pron_max_c", antes.optDouble("pron_max_c"));
+                r.put("pron_dia", dia);
+            }
+        }
         r.put("bajado", System.currentTimeMillis());
 
         prefs(ctx).edit().putString(CLAVE, r.toString()).apply();
@@ -77,6 +93,24 @@ final class Datos {
 
     private static SharedPreferences prefs(Context ctx) {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    static JSONObject getJson(String url) throws Exception {
+        HttpURLConnection con = (HttpURLConnection) new URL(url).openConnection();
+        con.setConnectTimeout(15000);
+        con.setReadTimeout(15000);
+        try {
+            if (con.getResponseCode() != 200) throw new Exception("HTTP " + con.getResponseCode());
+            try (InputStream in = con.getInputStream()) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                return new JSONObject(out.toString("UTF-8"));
+            }
+        } finally {
+            con.disconnect();
+        }
     }
 
     static JSONArray get(String ruta) throws Exception {

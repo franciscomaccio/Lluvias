@@ -38,14 +38,15 @@ jobs:
           cp wear-os/esfera-clasica/build/outputs/apk/release/esfera-clasica-release.apk chaparron-esfera-clasica.apk
           cp wear-os/esfera-columna/build/outputs/apk/release/esfera-columna-release.apk chaparron-esfera-columna.apk
           cp wear-os/esfera-pluviometro/build/outputs/apk/release/esfera-pluviometro-release.apk chaparron-esfera-pluviometro.apk
+          cp wear-os/esfera-pluviometro2/build/outputs/apk/release/esfera-pluviometro2-release.apk chaparron-esfera-pluviometro2.apk
           cp wear-os/esfera-cielo/build/outputs/apk/release/esfera-cielo-release.apk chaparron-esfera-cielo.apk
 
       - name: Publicar en Releases
         run: |
           gh release delete "$TAG" --cleanup-tag -y || true
-          gh release create "$TAG" chaparron-reloj.apk chaparron-esfera-clasica.apk chaparron-esfera-columna.apk chaparron-esfera-pluviometro.apk chaparron-esfera-cielo.apk garua-esfera.apk --target "$GITHUB_SHA" --prerelease \
+          gh release create "$TAG" chaparron-reloj.apk chaparron-esfera-clasica.apk chaparron-esfera-columna.apk chaparron-esfera-pluviometro.apk chaparron-esfera-pluviometro2.apk chaparron-esfera-cielo.apk garua-esfera.apk --target "$GITHUB_SHA" --prerelease \
             --title "Chaparrón para Galaxy Watch (${GITHUB_REF_NAME}, #${{ github.run_number }})" \
-            --notes "chaparron-reloj.apk = datos y tarjeta (va encima de la app Garua). chaparron-esfera-clasica.apk y chaparron-esfera-columna.apk, chaparron-esfera-pluviometro.apk y chaparron-esfera-cielo.apk = esferas nuevas. garua-esfera.apk = la primera esfera, sin cambios. Rama ${GITHUB_REF_NAME}, commit ${GITHUB_SHA::7}."
+            --notes "chaparron-reloj.apk = datos y tarjeta (va encima de la app Garua). chaparron-esfera-clasica.apk y chaparron-esfera-columna.apk, chaparron-esfera-pluviometro.apk, chaparron-esfera-pluviometro2.apk y chaparron-esfera-cielo.apk = esferas nuevas. garua-esfera.apk = la primera esfera, sin cambios. Rama ${GITHUB_REF_NAME}, commit ${GITHUB_SHA::7}."
 
       - name: Dejar el log si falla
         if: failure()
