@@ -78,6 +78,7 @@ def astro(nombre, pos, radio, color, etiqueta, alfa_extra="1"):
     if etiqueta:
         lbl = f'''
       <PartText name="t{k}" x="0" y="{radio * 2 + 1}" width="120" height="18">
+        <Transform target="y" value="{radio * 2 + 1} - clamp(({y} - 385) * 100, 0, 1) * {radio * 2 + 20}" />
         <Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="13" weight="MEDIUM" color="#ffdde6ee">{etiqueta}</Font></Text>
       </PartText>'''
     return f'''    <Group name="a{k}" x="0" y="0" width="120" height="{radio * 2 + 20}">
@@ -125,7 +126,7 @@ def texto(name, x, y, w, h, size, color, cont, weight="SEMI_BOLD"):
       <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="{size}" weight="{weight}" color="{color}">{cont}</Font></Text>
     </PartText>'''
 def tpl(fmt, *e): return "<Template>" + fmt + "".join(f'<Parameter expression="{x}" />' for x in e) + "</Template>"
-linea = f'''    <ComplicationSlot slotId="1" name="@string/slot_linea" displayName="@string/slot_linea" x="90" y="384" width="270" height="22" supportedTypes="LONG_TEXT EMPTY" isCustomizable="FALSE">
+linea = f'''    <ComplicationSlot slotId="1" name="@string/slot_linea" displayName="@string/slot_linea" x="90" y="102" width="270" height="22" supportedTypes="LONG_TEXT EMPTY" isCustomizable="FALSE">
       <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="{PKG}CieloTextoComplicacion" primaryProviderType="LONG_TEXT" />
       <BoundingBox x="0" y="0" width="270" height="22" />
       <Variant mode="AMBIENT" target="alpha" value="0" />
