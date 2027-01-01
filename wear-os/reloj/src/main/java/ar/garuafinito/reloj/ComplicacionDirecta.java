@@ -31,7 +31,7 @@ public abstract class ComplicacionDirecta extends ComplicationDataSourceService 
         Actualizar.programar(this);
         if (Datos.guardado(this) == null) Actualizar.ahora(this);
         ComplicationData c;
-        try { c = datos(false); } catch (Exception e) { c = null; }
+        try { c = datos(false); } catch (Throwable e) { android.util.Log.e("ChaparronCielo", getClass().getSimpleName(), e); c = null; }
         try { listener.onComplicationData(c != null ? c : new EmptyComplicationData()); } catch (RemoteException ignored) { }
     }
 
