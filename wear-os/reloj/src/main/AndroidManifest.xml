@@ -231,6 +231,104 @@
             <meta-data android:name="android.support.wearable.complications.SAFE_WATCH_FACES" android:value="ar.garuafinito.esfera,ar.garuafinito.esfera.clasica,ar.garuafinito.esfera.columna,ar.garuafinito.esfera.pluviometro,ar.garuafinito.esfera.cielo" />
         </service>
 
+        <service
+            android:name=".CieloSolComplicacion"
+            android:exported="true"
+            android:icon="@drawable/ic_sol"
+            android:label="Chaparrón: posición de Sol"
+            android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter>
+                <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+            </intent-filter>
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="RANGED_VALUE" />
+            <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="600" />
+            <meta-data android:name="android.support.wearable.complications.SAFE_WATCH_FACES" android:value="ar.garuafinito.esfera,ar.garuafinito.esfera.clasica,ar.garuafinito.esfera.columna,ar.garuafinito.esfera.pluviometro,ar.garuafinito.esfera.cielo" />
+        </service>
+
+        <service
+            android:name=".CieloLunaComplicacion"
+            android:exported="true"
+            android:icon="@drawable/ic_sol"
+            android:label="Chaparrón: posición de Luna"
+            android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter>
+                <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+            </intent-filter>
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="RANGED_VALUE" />
+            <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="600" />
+            <meta-data android:name="android.support.wearable.complications.SAFE_WATCH_FACES" android:value="ar.garuafinito.esfera,ar.garuafinito.esfera.clasica,ar.garuafinito.esfera.columna,ar.garuafinito.esfera.pluviometro,ar.garuafinito.esfera.cielo" />
+        </service>
+
+        <service
+            android:name=".CieloMercurioComplicacion"
+            android:exported="true"
+            android:icon="@drawable/ic_sol"
+            android:label="Chaparrón: posición de Mercurio"
+            android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter>
+                <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+            </intent-filter>
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="RANGED_VALUE" />
+            <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="600" />
+            <meta-data android:name="android.support.wearable.complications.SAFE_WATCH_FACES" android:value="ar.garuafinito.esfera,ar.garuafinito.esfera.clasica,ar.garuafinito.esfera.columna,ar.garuafinito.esfera.pluviometro,ar.garuafinito.esfera.cielo" />
+        </service>
+
+        <service
+            android:name=".CieloVenusComplicacion"
+            android:exported="true"
+            android:icon="@drawable/ic_sol"
+            android:label="Chaparrón: posición de Venus"
+            android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter>
+                <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+            </intent-filter>
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="RANGED_VALUE" />
+            <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="600" />
+            <meta-data android:name="android.support.wearable.complications.SAFE_WATCH_FACES" android:value="ar.garuafinito.esfera,ar.garuafinito.esfera.clasica,ar.garuafinito.esfera.columna,ar.garuafinito.esfera.pluviometro,ar.garuafinito.esfera.cielo" />
+        </service>
+
+        <service
+            android:name=".CieloMarteComplicacion"
+            android:exported="true"
+            android:icon="@drawable/ic_sol"
+            android:label="Chaparrón: posición de Marte"
+            android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter>
+                <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+            </intent-filter>
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="RANGED_VALUE" />
+            <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="600" />
+            <meta-data android:name="android.support.wearable.complications.SAFE_WATCH_FACES" android:value="ar.garuafinito.esfera,ar.garuafinito.esfera.clasica,ar.garuafinito.esfera.columna,ar.garuafinito.esfera.pluviometro,ar.garuafinito.esfera.cielo" />
+        </service>
+
+        <service
+            android:name=".CieloJupiterComplicacion"
+            android:exported="true"
+            android:icon="@drawable/ic_sol"
+            android:label="Chaparrón: posición de Júpiter"
+            android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter>
+                <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+            </intent-filter>
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="RANGED_VALUE" />
+            <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="600" />
+            <meta-data android:name="android.support.wearable.complications.SAFE_WATCH_FACES" android:value="ar.garuafinito.esfera,ar.garuafinito.esfera.clasica,ar.garuafinito.esfera.columna,ar.garuafinito.esfera.pluviometro,ar.garuafinito.esfera.cielo" />
+        </service>
+
+        <service
+            android:name=".CieloSaturnoComplicacion"
+            android:exported="true"
+            android:icon="@drawable/ic_sol"
+            android:label="Chaparrón: posición de Saturno"
+            android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter>
+                <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+            </intent-filter>
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="RANGED_VALUE" />
+            <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="600" />
+            <meta-data android:name="android.support.wearable.complications.SAFE_WATCH_FACES" android:value="ar.garuafinito.esfera,ar.garuafinito.esfera.clasica,ar.garuafinito.esfera.columna,ar.garuafinito.esfera.pluviometro,ar.garuafinito.esfera.cielo" />
+        </service>
+
         <activity
             android:name=".BrujulaActivity"
             android:exported="true"
