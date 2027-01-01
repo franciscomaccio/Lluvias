@@ -22,6 +22,8 @@ import java.util.concurrent.TimeUnit;
 public class Actualizar extends Worker {
     private static final String PERIODICO = "garua-periodico";
     private static final String YA = "garua-ya";
+    private static final String MEDIANOCHE = "garua-medianoche";
+    private static final String SOLO_AVISAR = "solo_avisar";
 
     public Actualizar(@NonNull Context ctx, @NonNull WorkerParameters params) {
         super(ctx, params);
@@ -31,12 +33,20 @@ public class Actualizar extends Worker {
     @Override
     public Result doWork() {
         Context ctx = getApplicationContext();
+        if (getInputData().getBoolean(SOLO_AVISAR, false)) {
+            // Medianoche: el evento del día (y las estrellas fugaces) cambia aunque no haya red.
+            avisar(ctx);
+            ahora(ctx);
+            medianoche(ctx, ExistingWorkPolicy.REPLACE);
+            return Result.success();
+        }
         try {
             Datos.actualizar(ctx);
             Extras.actualizar(ctx);
             avisar(ctx);
             return Result.success();
         } catch (Exception e) {
+            avisar(ctx); // sin datos nuevos igual se recalcula con lo guardado (fecha, evento, alerta)
             return getRunAttemptCount() < 2 ? Result.retry() : Result.failure();
         }
     }
@@ -70,6 +80,23 @@ public class Actualizar extends Worker {
                 .setConstraints(conRed())
                 .build();
         WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(PERIODICO, ExistingPeriodicWorkPolicy.KEEP, req);
+        medianoche(ctx, ExistingWorkPolicy.KEEP);
+    }
+
+    /** Un aviso sin red a las 00:00:30 de Córdoba, para que el evento de ayer no quede en la esfera. */
+    static void medianoche(Context ctx, ExistingWorkPolicy politica) {
+        java.util.Calendar c = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("America/Argentina/Cordoba"));
+        long ahora = c.getTimeInMillis();
+        c.add(java.util.Calendar.DAY_OF_YEAR, 1);
+        c.set(java.util.Calendar.HOUR_OF_DAY, 0);
+        c.set(java.util.Calendar.MINUTE, 0);
+        c.set(java.util.Calendar.SECOND, 30);
+        c.set(java.util.Calendar.MILLISECOND, 0);
+        OneTimeWorkRequest req = new OneTimeWorkRequest.Builder(Actualizar.class)
+                .setInitialDelay(c.getTimeInMillis() - ahora, TimeUnit.MILLISECONDS)
+                .setInputData(new androidx.work.Data.Builder().putBoolean(SOLO_AVISAR, true).build())
+                .build();
+        WorkManager.getInstance(ctx).enqueueUniqueWork(MEDIANOCHE, politica, req);
     }
 
     static void ahora(Context ctx) {
