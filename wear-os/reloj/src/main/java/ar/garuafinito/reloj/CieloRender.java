@@ -31,7 +31,7 @@ final class CieloRender {
     }
 
     static float[] xy(Astro.Cuerpo c, float cx, float cy, float R, float rumbo) {
-        double r = R * (90 - c.alt) / 90.0, a = Math.toRadians(c.az - rumbo);
+        double r = R * Math.cos(Math.toRadians(c.alt)), a = Math.toRadians(c.az - rumbo); // ortográfica, igual que la esfera
         return new float[]{(float) (cx + r * Math.sin(a)), (float) (cy - r * Math.cos(a))};
     }
 
@@ -43,7 +43,7 @@ final class CieloRender {
     }
 
     static void dibujar(Canvas cv, int size, long ms, float rumbo, boolean centroOscuro, List<Astro.Cuerpo> cielo) {
-        float s = size / 450f, cx = size / 2f, cy = size / 2f, R = 170 * s;
+        float s = size / 450f, cx = size / 2f, cy = size / 2f, R = 214 * s;
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         cv.drawColor(Color.BLACK);
         double altSol = 0;
@@ -58,8 +58,8 @@ final class CieloRender {
         cv.drawCircle(cx, cy, R, p);
         p.setPathEffect(new android.graphics.DashPathEffect(new float[]{3 * s, 6 * s}, 0));
         p.setColor(Color.argb(140, 31, 53, 80));
-        cv.drawCircle(cx, cy, R * 2 / 3f, p);
-        cv.drawCircle(cx, cy, R / 3f, p);
+        cv.drawCircle(cx, cy, R * 0.866f, p);
+        cv.drawCircle(cx, cy, R / 2f, p);
         p.setPathEffect(null);
         p.setStyle(Paint.Style.FILL);
         // Estrellitas de fondo (decorativas) solo de noche.
@@ -77,7 +77,7 @@ final class CieloRender {
         p.setTextSize(19 * s);
         String[] card = {"N", "E", "S", "O"};
         for (int i = 0; i < 4; i++) {
-            double a = Math.toRadians(i * 90 - rumbo), r = R + 22 * s;
+            double a = Math.toRadians(i * 90 - rumbo), r = R - 16 * s;
             p.setColor(i == 0 ? Color.rgb(255, 107, 107) : Color.rgb(159, 180, 195));
             cv.drawText(card[i], (float) (cx + r * Math.sin(a)), (float) (cy - r * Math.cos(a)) + 7 * s, p);
         }

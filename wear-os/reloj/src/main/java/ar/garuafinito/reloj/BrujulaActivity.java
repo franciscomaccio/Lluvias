@@ -95,7 +95,7 @@ public class BrujulaActivity extends Activity implements SensorEventListener {
             float s = size / 450f, cx = size / 2f;
             // Flecha: hacia donde apunta el reloj.
             Path f = new Path();
-            f.moveTo(cx, 40 * s); f.lineTo(cx + 13 * s, 66 * s); f.lineTo(cx, 60 * s); f.lineTo(cx - 13 * s, 66 * s); f.close();
+            f.moveTo(cx, 44 * s); f.lineTo(cx + 13 * s, 70 * s); f.lineTo(cx, 64 * s); f.lineTo(cx - 13 * s, 70 * s); f.close();
             p.setColor(Color.rgb(124, 196, 236));
             cv.drawPath(f, p);
             // Qué hay adelante: el astro sobre el horizonte más cerca del rumbo (dentro de 25°).
