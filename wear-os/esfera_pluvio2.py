@@ -4,6 +4,30 @@ src = open("esfera_pluvio.py").read()
 src = src[:src.index("xml = f'''")]
 exec(src)
 
+# De noche sin cielo estrellado (pedido de Fran): solo quedan los estados esporádicos.
+estados = condicion([c for c in [
+    ("lluvia", rango(10, 20), anim("lluvia", 8)),
+    ("lluviaViento", rango(20, 30), anim("lluvia_viento", 8)),
+    ("tormentaLluvia", f"{V} == 31", grupo("tor1", img("fondo_tormenta") + anim("lluvia", 8) + anim("rayo", 3))),
+    ("tormenta", rango(30, 40), grupo("tor0", img("fondo_tormenta") + anim("rayo", 3))),
+    ("rafagas", rango(40, 50), anim("viento", 6)),
+    ("calor", rango(50, 60), grupo("cal", img("fondo_calor") + anim("calor", 5))),
+    ("frio", rango(60, 70), grupo("fri", img("fondo_frio") + anim("frio", 5))),
+    ("niebla", rango(70, 80), anim("niebla", 3)),
+    ("atardecer", rango(80, 90), img("fondo_atardecer")),
+    ("especial", rango(100, 110), anim("fugaces", 3)),
+    ("recordLluvia", f"{V} == 111", grupo("rec1", anim("lluvia", 8) + anim("brillo", 6) + badge)),
+    ("record", rango(110, 120), grupo("rec0", anim("brillo", 6) + badge)),
+]])
+estado_slot = slot(0, "@string/slot_estado", 0, 0, 450, 450, "RANGED_VALUE", "PluvioEstadoComplicacion",
+                   f'<Complication type="RANGED_VALUE">\n{estados}\n</Complication>', ambient=0)
+# Pie centrado y barras de los costados más cortas abajo, para que los números no toquen las barras.
+abajo = (abajo.replace('name="pasos" x="20"', 'name="pasos" x="2"').replace('name="corazon" x="198"', 'name="corazon" x="180"')
+         .replace('name="pulso0" x="225"', 'name="pulso0" x="207"').replace('name="pulso" x="225"', 'name="pulso" x="207"')
+         .replace('name="pila" x="284"', 'name="pila" x="266"').replace('name="bat" x="301"', 'name="bat" x="283"'))
+abajo = abajo.replace(arco(212, 212, 328, "clamp([STEP_PERCENT], 0, 100)", NARANJA), arco(212, 220, 328, "clamp([STEP_PERCENT], 0, 100)", NARANJA))
+assert 'x="283"' in abajo and 'startAngle="220"' in abajo
+
 def color(t):
     stops = [(0, (90, 140, 255)), (10, (80, 200, 255)), (18, (90, 220, 150)), (24, (240, 220, 80)), (30, (255, 150, 50)), (36, (255, 70, 60))]
     if t <= stops[0][0]: c = stops[0][1]
@@ -56,7 +80,7 @@ linea2 = ""
 AHORA = "([HOUR_0_23] * 60 + [MINUTE])"
 MINC, MAXC = "[COMPLICATION.RANGED_VALUE_MIN]", "[COMPLICATION.RANGED_VALUE_MAX]"
 def astro(nombre, off, col, punto):
-    f = f"clamp(({AHORA} - ({MINC} - {off})) / max({MAXC} - {MINC}, 1), 0, 1)"
+    f = f"clamp(({AHORA} - ({MINC} - {off})) / ({MAXC} - {MINC}), 0, 1)"
     ang = f"(340 + 40 * {f})"
     return f'''<Group name="{nombre}" x="0" y="0" width="450" height="450">
   <PartDraw name="{nombre}Arco" x="0" y="0" width="450" height="450">
@@ -65,13 +89,15 @@ def astro(nombre, off, col, punto):
       <Stroke color="{col}" thickness="10" cap="ROUND" />
     </Arc>
   </PartDraw>
-  <PartDraw name="{nombre}Punto" x="0" y="0" width="22" height="22">
+  <Group name="{nombre}PuntoG" x="0" y="0" width="22" height="22">
     <Transform target="x" value="214 + 212 * sin(rad({ang}))" />
     <Transform target="y" value="214 - 212 * cos(rad({ang}))" />
-    <Ellipse x="0" y="0" width="22" height="22"><Fill color="#ff000000" /></Ellipse>
-    <Ellipse x="3" y="3" width="16" height="16"><Fill color="{punto}" /></Ellipse>
-    {'<Ellipse x="8" y="1" width="13" height="13"><Fill color="#ff000000" /></Ellipse>' if off else ''}
-  </PartDraw>
+    <PartDraw name="{nombre}Punto" x="0" y="0" width="22" height="22">
+      <Ellipse x="0" y="0" width="22" height="22"><Fill color="#ff000000" /></Ellipse>
+      <Ellipse x="3" y="3" width="16" height="16"><Fill color="{punto}" /></Ellipse>
+      {'<Ellipse x="8" y="1" width="13" height="13"><Fill color="#ff000000" /></Ellipse>' if off else ''}
+    </PartDraw>
+  </Group>
 </Group>'''
 arriba_cont = condicion([("esLuna", f"{MINC} >= 5000", astro("luna", 10000, "#ffc9d6f0", "#ffe8eef8"))],
                         astro("sol", 0, "#ffffc35c", "#ffffd36e"))
@@ -79,8 +105,8 @@ arriba_slot = slot(9, "@string/slot_arriba", 0, 0, 450, 450, "RANGED_VALUE", "Pl
                    f'<Complication type="RANGED_VALUE">\n{arriba_cont}\n</Complication>', ambient=0)
 # Barra de la derecha: chance de lluvia en las próximas 12 horas, se llena de abajo hacia arriba (sin número).
 lluvia_cont = f'''<PartDraw name="lluviaArco" x="0" y="0" width="450" height="450">
-  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="147.9" endAngle="148">
-    <Transform target="startAngle" value="147.9 - 1.16 * clamp({V}, 0, 100)" />
+  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="139.9" endAngle="140">
+    <Transform target="startAngle" value="139.9 - 1.08 * clamp({V}, 0, 100)" />
     <Stroke color="#ff5aa8f0" thickness="10" cap="ROUND" />
   </Arc>
 </PartDraw>'''
@@ -89,7 +115,7 @@ lluvia_slot = slot(10, "@string/slot_lluvia", 0, 0, 450, 450, "RANGED_VALUE", "P
 pistas = '''<PartDraw name="pistas" x="0" y="0" width="450" height="450">
   <Variant mode="AMBIENT" target="alpha" value="0" />
   <Arc centerX="225" centerY="225" width="424" height="424" startAngle="340" endAngle="380"><Stroke color="#33ffffff" thickness="10" cap="ROUND" /></Arc>
-  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="32" endAngle="148"><Stroke color="#33ffffff" thickness="10" cap="ROUND" /></Arc>
+  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="32" endAngle="140"><Stroke color="#33ffffff" thickness="10" cap="ROUND" /></Arc>
 </PartDraw>'''
 
 # Barra de arriba: sol (o luna de noche) desde que sale hasta que se pone. La app da salida/puesta en minutos
@@ -97,7 +123,7 @@ pistas = '''<PartDraw name="pistas" x="0" y="0" width="450" height="450">
 AHORA = "([HOUR_0_23] * 60 + [MINUTE])"
 MINC, MAXC = "[COMPLICATION.RANGED_VALUE_MIN]", "[COMPLICATION.RANGED_VALUE_MAX]"
 def astro(nombre, off, col, punto):
-    f = f"clamp(({AHORA} - ({MINC} - {off})) / max({MAXC} - {MINC}, 1), 0, 1)"
+    f = f"clamp(({AHORA} - ({MINC} - {off})) / ({MAXC} - {MINC}), 0, 1)"
     ang = f"(340 + 40 * {f})"
     return f'''<Group name="{nombre}" x="0" y="0" width="450" height="450">
   <PartDraw name="{nombre}Arco" x="0" y="0" width="450" height="450">
@@ -106,13 +132,15 @@ def astro(nombre, off, col, punto):
       <Stroke color="{col}" thickness="10" cap="ROUND" />
     </Arc>
   </PartDraw>
-  <PartDraw name="{nombre}Punto" x="0" y="0" width="22" height="22">
+  <Group name="{nombre}PuntoG" x="0" y="0" width="22" height="22">
     <Transform target="x" value="214 + 212 * sin(rad({ang}))" />
     <Transform target="y" value="214 - 212 * cos(rad({ang}))" />
-    <Ellipse x="0" y="0" width="22" height="22"><Fill color="#ff000000" /></Ellipse>
-    <Ellipse x="3" y="3" width="16" height="16"><Fill color="{punto}" /></Ellipse>
-    {'<Ellipse x="8" y="1" width="13" height="13"><Fill color="#ff000000" /></Ellipse>' if off else ''}
-  </PartDraw>
+    <PartDraw name="{nombre}Punto" x="0" y="0" width="22" height="22">
+      <Ellipse x="0" y="0" width="22" height="22"><Fill color="#ff000000" /></Ellipse>
+      <Ellipse x="3" y="3" width="16" height="16"><Fill color="{punto}" /></Ellipse>
+      {'<Ellipse x="8" y="1" width="13" height="13"><Fill color="#ff000000" /></Ellipse>' if off else ''}
+    </PartDraw>
+  </Group>
 </Group>'''
 arriba_cont = condicion([("esLuna", f"{MINC} >= 5000", astro("luna", 10000, "#ffc9d6f0", "#ffe8eef8"))],
                         astro("sol", 0, "#ffffc35c", "#ffffd36e"))
@@ -120,8 +148,8 @@ arriba_slot = slot(9, "@string/slot_arriba", 0, 0, 450, 450, "RANGED_VALUE", "Pl
                    f'<Complication type="RANGED_VALUE">\n{arriba_cont}\n</Complication>', ambient=0)
 # Barra de la derecha: chance de lluvia en las próximas 12 horas, se llena de abajo hacia arriba (sin número).
 lluvia_cont = f'''<PartDraw name="lluviaArco" x="0" y="0" width="450" height="450">
-  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="147.9" endAngle="148">
-    <Transform target="startAngle" value="147.9 - 1.16 * clamp({V}, 0, 100)" />
+  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="139.9" endAngle="140">
+    <Transform target="startAngle" value="139.9 - 1.08 * clamp({V}, 0, 100)" />
     <Stroke color="#ff5aa8f0" thickness="10" cap="ROUND" />
   </Arc>
 </PartDraw>'''
@@ -130,7 +158,7 @@ lluvia_slot = slot(10, "@string/slot_lluvia", 0, 0, 450, 450, "RANGED_VALUE", "P
 pistas = '''<PartDraw name="pistas" x="0" y="0" width="450" height="450">
   <Variant mode="AMBIENT" target="alpha" value="0" />
   <Arc centerX="225" centerY="225" width="424" height="424" startAngle="340" endAngle="380"><Stroke color="#33ffffff" thickness="10" cap="ROUND" /></Arc>
-  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="32" endAngle="148"><Stroke color="#33ffffff" thickness="10" cap="ROUND" /></Arc>
+  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="32" endAngle="140"><Stroke color="#33ffffff" thickness="10" cap="ROUND" /></Arc>
 </PartDraw>'''
 
 xml = f'''<?xml version="1.0" encoding="utf-8"?>

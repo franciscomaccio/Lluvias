@@ -20,8 +20,6 @@
     <Expression name="frio"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] >= 60 && [COMPLICATION.RANGED_VALUE_VALUE] < 70]]></Expression>
     <Expression name="niebla"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] >= 70 && [COMPLICATION.RANGED_VALUE_VALUE] < 80]]></Expression>
     <Expression name="atardecer"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] >= 80 && [COMPLICATION.RANGED_VALUE_VALUE] < 90]]></Expression>
-    <Expression name="noche"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] >= 90 && [COMPLICATION.RANGED_VALUE_VALUE] < 100]]></Expression>
-    <Expression name="especialNoche"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] == 101]]></Expression>
     <Expression name="especial"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] >= 100 && [COMPLICATION.RANGED_VALUE_VALUE] < 110]]></Expression>
     <Expression name="recordLluvia"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] == 111]]></Expression>
     <Expression name="record"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] >= 110 && [COMPLICATION.RANGED_VALUE_VALUE] < 120]]></Expression>
@@ -87,60 +85,6 @@
   </Compare>
   <Compare expression="atardecer">
 <PartImage name="i_fondo_atardecer_0_0" x="0" y="0" width="450" height="450"><Image resource="fondo_atardecer" /></PartImage>
-  </Compare>
-  <Compare expression="noche">
-<Group name="noc" x="0" y="0" width="450" height="450">
-<PartImage name="i_fondo_noche_0_0" x="0" y="0" width="450" height="450"><Image resource="fondo_noche" /></PartImage><PartAnimatedImage name="a_noche" x="0" y="0" width="450" height="450">
-  <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" loopCount="4" beforePlaying="FIRST_FRAME" afterPlaying="FIRST_FRAME" />
-  <AnimatedImage resource="noche" format="WEBP" />
-</PartAnimatedImage><Condition>
-  <Expressions>
-    <Expression name="luna0"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] == 90]]></Expression>
-    <Expression name="luna1"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] == 91]]></Expression>
-    <Expression name="luna2"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] == 92]]></Expression>
-    <Expression name="luna3"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] == 93]]></Expression>
-    <Expression name="luna4"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] == 94]]></Expression>
-    <Expression name="luna5"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] == 95]]></Expression>
-    <Expression name="luna6"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] == 96]]></Expression>
-    <Expression name="luna7"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] == 97]]></Expression>
-  </Expressions>
-  <Compare expression="luna0">
-<PartImage name="i_luna_0_316_40" x="316" y="40" width="60" height="60"><Image resource="luna_0" /></PartImage>
-  </Compare>
-  <Compare expression="luna1">
-<PartImage name="i_luna_1_316_40" x="316" y="40" width="60" height="60"><Image resource="luna_1" /></PartImage>
-  </Compare>
-  <Compare expression="luna2">
-<PartImage name="i_luna_2_316_40" x="316" y="40" width="60" height="60"><Image resource="luna_2" /></PartImage>
-  </Compare>
-  <Compare expression="luna3">
-<PartImage name="i_luna_3_316_40" x="316" y="40" width="60" height="60"><Image resource="luna_3" /></PartImage>
-  </Compare>
-  <Compare expression="luna4">
-<PartImage name="i_luna_4_316_40" x="316" y="40" width="60" height="60"><Image resource="luna_4" /></PartImage>
-  </Compare>
-  <Compare expression="luna5">
-<PartImage name="i_luna_5_316_40" x="316" y="40" width="60" height="60"><Image resource="luna_5" /></PartImage>
-  </Compare>
-  <Compare expression="luna6">
-<PartImage name="i_luna_6_316_40" x="316" y="40" width="60" height="60"><Image resource="luna_6" /></PartImage>
-  </Compare>
-  <Compare expression="luna7">
-<PartImage name="i_luna_7_316_40" x="316" y="40" width="60" height="60"><Image resource="luna_7" /></PartImage>
-  </Compare>
-</Condition>
-</Group>
-  </Compare>
-  <Compare expression="especialNoche">
-<Group name="esp1" x="0" y="0" width="450" height="450">
-<PartImage name="i_fondo_noche_0_0" x="0" y="0" width="450" height="450"><Image resource="fondo_noche" /></PartImage><PartAnimatedImage name="a_noche" x="0" y="0" width="450" height="450">
-  <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" loopCount="4" beforePlaying="FIRST_FRAME" afterPlaying="FIRST_FRAME" />
-  <AnimatedImage resource="noche" format="WEBP" />
-</PartAnimatedImage><PartAnimatedImage name="a_fugaces" x="0" y="0" width="450" height="450">
-  <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" loopCount="3" beforePlaying="FIRST_FRAME" afterPlaying="FIRST_FRAME" />
-  <AnimatedImage resource="fugaces" format="WEBP" />
-</PartAnimatedImage>
-</Group>
   </Compare>
   <Compare expression="especial">
 <PartAnimatedImage name="a_fugaces" x="0" y="0" width="450" height="450">
@@ -707,9 +651,9 @@
 <Group name="bordes" x="0" y="0" width="450" height="450">
   <Variant mode="AMBIENT" target="alpha" value="0" />
   <PartDraw name="pasosArco" x="0" y="0" width="450" height="450">
-  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="212" endAngle="328"><Stroke color="#33ffffff" thickness="10" cap="ROUND" /></Arc>
-  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="212" endAngle="212.1">
-    <Transform target="endAngle" value="212+0.1 + 1.1600 * clamp([STEP_PERCENT], 0, 100)" />
+  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="220" endAngle="328"><Stroke color="#33ffffff" thickness="10" cap="ROUND" /></Arc>
+  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="220" endAngle="220.1">
+    <Transform target="endAngle" value="220+0.1 + 1.0800 * clamp([STEP_PERCENT], 0, 100)" />
     <Stroke color="#ffffb070" thickness="10" cap="ROUND" />
   </Arc>
   </PartDraw>
@@ -751,34 +695,34 @@
 </Group>
   </Compare>
 </Condition>
-<PartText name="pasos" x="20" y="380" width="168" height="34">
+<PartText name="pasos" x="2" y="380" width="168" height="34">
   <Text align="END" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="23" weight="BOLD" color="#ffffb070"><Template>%s<Parameter expression="[STEP_COUNT]" /></Template></Font></Text>
 </PartText>
-  <PartImage name="corazon" x="198" y="388" width="22" height="20"><Image resource="corazon" /></PartImage>
+  <PartImage name="corazon" x="180" y="388" width="22" height="20"><Image resource="corazon" /></PartImage>
 <Condition>
   <Expressions>
     <Expression name="sinPulso"><![CDATA[[HEART_RATE] <= 0]]></Expression>
   </Expressions>
   <Compare expression="sinPulso">
-<PartText name="pulso0" x="225" y="380" width="56" height="34">
+<PartText name="pulso0" x="207" y="380" width="56" height="34">
   <Text align="START" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="23" weight="BOLD" color="#fff2f6f8">--</Font></Text>
 </PartText>
   </Compare>
   <Default>
-<PartText name="pulso" x="225" y="380" width="56" height="34">
+<PartText name="pulso" x="207" y="380" width="56" height="34">
   <Text align="START" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="23" weight="BOLD" color="#fff2f6f8"><Template>%s<Parameter expression="[HEART_RATE]" /></Template></Font></Text>
 </PartText>
   </Default>
 </Condition>
-  <PartDraw name="pila" x="284" y="387" width="11" height="20"><RoundRectangle x="0" y="0" width="11" height="20" cornerRadiusX="2" cornerRadiusY="2"><Fill color="#ff7fe0b4" /></RoundRectangle></PartDraw>
-<PartText name="bat" x="301" y="380" width="90" height="34">
+  <PartDraw name="pila" x="266" y="387" width="11" height="20"><RoundRectangle x="0" y="0" width="11" height="20" cornerRadiusX="2" cornerRadiusY="2"><Fill color="#ff7fe0b4" /></RoundRectangle></PartDraw>
+<PartText name="bat" x="283" y="380" width="90" height="34">
   <Text align="START" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="23" weight="BOLD" color="#fff2f6f8"><Template>%s<Parameter expression="[BATTERY_PERCENT]" /></Template>%</Font></Text>
 </PartText>
 </Group>
 <PartDraw name="pistas" x="0" y="0" width="450" height="450">
   <Variant mode="AMBIENT" target="alpha" value="0" />
   <Arc centerX="225" centerY="225" width="424" height="424" startAngle="340" endAngle="380"><Stroke color="#33ffffff" thickness="10" cap="ROUND" /></Arc>
-  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="32" endAngle="148"><Stroke color="#33ffffff" thickness="10" cap="ROUND" /></Arc>
+  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="32" endAngle="140"><Stroke color="#33ffffff" thickness="10" cap="ROUND" /></Arc>
 </PartDraw>
 <ComplicationSlot slotId="10" name="@string/slot_lluvia" displayName="@string/slot_lluvia" x="0" y="0" width="450" height="450" supportedTypes="RANGED_VALUE EMPTY" isCustomizable="FALSE">
   <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="ar.garuafinito.reloj/ar.garuafinito.reloj.Pluvio2LluviaComplicacion" primaryProviderType="RANGED_VALUE" />
@@ -786,8 +730,8 @@
   <Variant mode="AMBIENT" target="alpha" value="0" />
 <Complication type="RANGED_VALUE">
 <PartDraw name="lluviaArco" x="0" y="0" width="450" height="450">
-  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="147.9" endAngle="148">
-    <Transform target="startAngle" value="147.9 - 1.16 * clamp([COMPLICATION.RANGED_VALUE_VALUE], 0, 100)" />
+  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="139.9" endAngle="140">
+    <Transform target="startAngle" value="139.9 - 1.08 * clamp([COMPLICATION.RANGED_VALUE_VALUE], 0, 100)" />
     <Stroke color="#ff5aa8f0" thickness="10" cap="ROUND" />
   </Arc>
 </PartDraw>
@@ -807,34 +751,38 @@
 <Group name="luna" x="0" y="0" width="450" height="450">
   <PartDraw name="lunaArco" x="0" y="0" width="450" height="450">
     <Arc centerX="225" centerY="225" width="424" height="424" startAngle="340" endAngle="340.1">
-      <Transform target="endAngle" value="340.1 + 40 * clamp((([HOUR_0_23] * 60 + [MINUTE]) - ([COMPLICATION.RANGED_VALUE_MIN] - 10000)) / max([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 1), 0, 1)" />
+      <Transform target="endAngle" value="340.1 + 40 * clamp((([HOUR_0_23] * 60 + [MINUTE]) - ([COMPLICATION.RANGED_VALUE_MIN] - 10000)) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0, 1)" />
       <Stroke color="#ffc9d6f0" thickness="10" cap="ROUND" />
     </Arc>
   </PartDraw>
-  <PartDraw name="lunaPunto" x="0" y="0" width="22" height="22">
-    <Transform target="x" value="214 + 212 * sin(rad((340 + 40 * clamp((([HOUR_0_23] * 60 + [MINUTE]) - ([COMPLICATION.RANGED_VALUE_MIN] - 10000)) / max([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 1), 0, 1))))" />
-    <Transform target="y" value="214 - 212 * cos(rad((340 + 40 * clamp((([HOUR_0_23] * 60 + [MINUTE]) - ([COMPLICATION.RANGED_VALUE_MIN] - 10000)) / max([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 1), 0, 1))))" />
-    <Ellipse x="0" y="0" width="22" height="22"><Fill color="#ff000000" /></Ellipse>
-    <Ellipse x="3" y="3" width="16" height="16"><Fill color="#ffe8eef8" /></Ellipse>
-    <Ellipse x="8" y="1" width="13" height="13"><Fill color="#ff000000" /></Ellipse>
-  </PartDraw>
+  <Group name="lunaPuntoG" x="0" y="0" width="22" height="22">
+    <Transform target="x" value="214 + 212 * sin(rad((340 + 40 * clamp((([HOUR_0_23] * 60 + [MINUTE]) - ([COMPLICATION.RANGED_VALUE_MIN] - 10000)) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0, 1))))" />
+    <Transform target="y" value="214 - 212 * cos(rad((340 + 40 * clamp((([HOUR_0_23] * 60 + [MINUTE]) - ([COMPLICATION.RANGED_VALUE_MIN] - 10000)) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0, 1))))" />
+    <PartDraw name="lunaPunto" x="0" y="0" width="22" height="22">
+      <Ellipse x="0" y="0" width="22" height="22"><Fill color="#ff000000" /></Ellipse>
+      <Ellipse x="3" y="3" width="16" height="16"><Fill color="#ffe8eef8" /></Ellipse>
+      <Ellipse x="8" y="1" width="13" height="13"><Fill color="#ff000000" /></Ellipse>
+    </PartDraw>
+  </Group>
 </Group>
   </Compare>
   <Default>
 <Group name="sol" x="0" y="0" width="450" height="450">
   <PartDraw name="solArco" x="0" y="0" width="450" height="450">
     <Arc centerX="225" centerY="225" width="424" height="424" startAngle="340" endAngle="340.1">
-      <Transform target="endAngle" value="340.1 + 40 * clamp((([HOUR_0_23] * 60 + [MINUTE]) - ([COMPLICATION.RANGED_VALUE_MIN] - 0)) / max([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 1), 0, 1)" />
+      <Transform target="endAngle" value="340.1 + 40 * clamp((([HOUR_0_23] * 60 + [MINUTE]) - ([COMPLICATION.RANGED_VALUE_MIN] - 0)) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0, 1)" />
       <Stroke color="#ffffc35c" thickness="10" cap="ROUND" />
     </Arc>
   </PartDraw>
-  <PartDraw name="solPunto" x="0" y="0" width="22" height="22">
-    <Transform target="x" value="214 + 212 * sin(rad((340 + 40 * clamp((([HOUR_0_23] * 60 + [MINUTE]) - ([COMPLICATION.RANGED_VALUE_MIN] - 0)) / max([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 1), 0, 1))))" />
-    <Transform target="y" value="214 - 212 * cos(rad((340 + 40 * clamp((([HOUR_0_23] * 60 + [MINUTE]) - ([COMPLICATION.RANGED_VALUE_MIN] - 0)) / max([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 1), 0, 1))))" />
-    <Ellipse x="0" y="0" width="22" height="22"><Fill color="#ff000000" /></Ellipse>
-    <Ellipse x="3" y="3" width="16" height="16"><Fill color="#ffffd36e" /></Ellipse>
-    
-  </PartDraw>
+  <Group name="solPuntoG" x="0" y="0" width="22" height="22">
+    <Transform target="x" value="214 + 212 * sin(rad((340 + 40 * clamp((([HOUR_0_23] * 60 + [MINUTE]) - ([COMPLICATION.RANGED_VALUE_MIN] - 0)) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0, 1))))" />
+    <Transform target="y" value="214 - 212 * cos(rad((340 + 40 * clamp((([HOUR_0_23] * 60 + [MINUTE]) - ([COMPLICATION.RANGED_VALUE_MIN] - 0)) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0, 1))))" />
+    <PartDraw name="solPunto" x="0" y="0" width="22" height="22">
+      <Ellipse x="0" y="0" width="22" height="22"><Fill color="#ff000000" /></Ellipse>
+      <Ellipse x="3" y="3" width="16" height="16"><Fill color="#ffffd36e" /></Ellipse>
+      
+    </PartDraw>
+  </Group>
 </Group>
   </Default>
 </Condition>

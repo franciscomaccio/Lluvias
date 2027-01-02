@@ -105,17 +105,20 @@ final class Estado {
             // Ya paró: se ve el agua del día con su dato.
             return new Estado(0, lluviaTxt, sub, proxima.isEmpty() ? tempTxt + (maxmin.isEmpty() ? "" : "  " + maxmin) : proxima, mm, escala);
         }
-        if (!evento.isEmpty()) return new Estado(deNoche ? 101 : 100, tempTxt, evento, linea, mm, escala);
+        // Estrellas fugaces solo en Año Nuevo y las lluvias de estrellas; los otros días especiales dejan solo el mensaje.
+        boolean fugaz = evento.startsWith("¡Feliz año") || evento.toLowerCase(Locale.ROOT).contains("lluvia de estrellas");
+        if (fugaz) return new Estado(deNoche ? 101 : 100, tempTxt, evento, linea, mm, escala);
+        String ev = evento;
         long margen = 20 * 60000L;
-        if (sol[0] > 0 && Math.abs(ahora - sol[0]) < margen) return new Estado(80, tempTxt, "amanecer " + hora(sol[0]), linea, mm, escala);
-        if (sol[1] > 0 && Math.abs(ahora - sol[1]) < margen) return new Estado(80, tempTxt, "atardecer " + hora(sol[1]), linea, mm, escala);
+        if (sol[0] > 0 && Math.abs(ahora - sol[0]) < margen) return new Estado(80, tempTxt, ev.isEmpty() ? "amanecer " + hora(sol[0]) : ev, linea, mm, escala);
+        if (sol[1] > 0 && Math.abs(ahora - sol[1]) < margen) return new Estado(80, tempTxt, ev.isEmpty() ? "atardecer " + hora(sol[1]) : ev, linea, mm, escala);
         if (deNoche && hum < 85) {
             double[] f = Astro.faseLuna(ahora);
             int fase = (int) Math.round(f[2] / 45.0) % 8;
-            return new Estado(90 + fase, tempTxt, "noche despejada · luna " + Math.round(f[0] * 100) + "%", linea, mm, escala);
+            return new Estado(90 + fase, tempTxt, ev.isEmpty() ? "noche despejada · luna " + Math.round(f[0] * 100) + "%" : ev, linea, mm, escala);
         }
         String datos = (maxmin.isEmpty() ? "" : maxmin + " · ") + "viento " + Formato.viento(d);
-        return new Estado(0, tempTxt, datos, linea, mm, escala);
+        return new Estado(0, tempTxt, ev.isEmpty() ? datos : ev, linea, mm, escala);
     }
 
     private static double val(JSONObject d, String k, double def) {
