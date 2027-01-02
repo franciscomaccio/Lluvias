@@ -66,7 +66,7 @@ final class Datos {
         SimpleDateFormat fd = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
         fd.setTimeZone(c.getTimeZone());
         String dia = fd.format(c.getTime());
-        JSONObject antes = guardado(ctx);
+        JSONObject antes = guardadoCasa(ctx);
         try {
             JSONObject p = getJson("https://api.open-meteo.com/v1/forecast?latitude=-31.46&longitude=-64.36"
                     + "&daily=temperature_2m_max&hourly=precipitation_probability&forecast_hours=12"
@@ -89,8 +89,14 @@ final class Datos {
         return r;
     }
 
-    /** Lo último guardado, o null si todavía no hay nada. */
+    /** Lo que muestran las esferas: el clima de viaje si estás lejos de casa, si no la estación. */
     static JSONObject guardado(Context ctx) {
+        JSONObject v = Viaje.guardado(ctx);
+        return v != null ? v : guardadoCasa(ctx);
+    }
+
+    /** Lo último de la estación de casa, o null si todavía no hay nada. */
+    static JSONObject guardadoCasa(Context ctx) {
         String s = prefs(ctx).getString(CLAVE, null);
         if (s == null) return null;
         try { return new JSONObject(s); } catch (Exception e) { return null; }

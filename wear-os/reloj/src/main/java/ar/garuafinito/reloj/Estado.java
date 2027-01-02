@@ -18,7 +18,8 @@ final class Estado {
     static final double RAFAGA = 50, CALOR = 35, FRIO = 3;
 
     final int valor;
-    final String grande, chico, linea;
+    final String grande, chico;
+    String linea;
     /** Dato chico al lado del grande (la humedad cuando el grande es la temperatura). */
     String lado = "";
     final double mm, escala;
@@ -27,11 +28,23 @@ final class Estado {
         this.valor = valor; this.grande = grande; this.chico = chico; this.linea = linea; this.mm = mm; this.escala = escala;
     }
 
-    static Estado calcular(Context ctx) { return calcular(Datos.guardado(ctx), Extras.guardado(ctx), System.currentTimeMillis()); }
+    static Estado calcular(Context ctx) {
+        JSONObject d = Datos.guardado(ctx), x = Extras.guardado(ctx);
+        if (d != null && d.optBoolean("lejos")) {
+            // De viaje: lo de la estación (última lluvia, récord, alertas de Córdoba) no aplica; el evento del día sí.
+            JSONObject solo = new JSONObject();
+            try { solo.put("ev_dia", x.optString("ev_dia")); solo.put("ev_titulo", x.optString("ev_titulo")); } catch (Exception ignored) { }
+            x = solo;
+        }
+        return calcular(d, x, System.currentTimeMillis());
+    }
 
     static Estado calcular(JSONObject d, JSONObject x, long ahora) {
         Estado e = calcular0(d, x, ahora);
         if (e != null && e.grande.endsWith("°") && !Double.isNaN(Formato.num(d, "humidity"))) e.lado = "hum " + Formato.humedad(d);
+        if (e != null && d.optBoolean("lejos") && !d.optString("ciudad").isEmpty()
+                && (e.linea == null || e.linea.isEmpty() || e.linea.startsWith("Última") || e.linea.startsWith("Alerta")))
+            e.linea = d.optString("ciudad");
         return e;
     }
 

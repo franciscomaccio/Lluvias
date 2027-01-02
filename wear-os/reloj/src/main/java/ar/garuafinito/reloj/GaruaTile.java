@@ -41,7 +41,7 @@ public class GaruaTile extends TileService {
     @Override
     protected ListenableFuture<TileBuilders.Tile> onTileRequest(@NonNull RequestBuilders.TileRequest req) {
         Actualizar.programar(this);
-        JSONObject d = Datos.guardado(this);
+        JSONObject d = Datos.guardadoCasa(this);
         if (d == null) Actualizar.ahora(this);
         LayoutElementBuilders.LayoutElement raiz = d == null ? sinDatos() : conDatos(d);
 

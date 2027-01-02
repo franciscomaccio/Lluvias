@@ -42,6 +42,7 @@ public class Actualizar extends Worker {
         }
         try {
             Datos.actualizar(ctx);
+            try { Viaje.actualizar(ctx); } catch (Exception ignored) { }
             Extras.actualizar(ctx);
             avisar(ctx);
             return Result.success();
