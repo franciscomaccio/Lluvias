@@ -7,6 +7,8 @@
     <string name="slot_max">Máxima esperada</string>
     <string name="slot_sens">Sensación térmica</string>
     <string name="slot_hum">Humedad</string>
+    <string name="slot_arriba">Sol y luna</string>
+    <string name="slot_lluvia">Chance de lluvia</string>
     <string name="slot_sub">Detalle</string>
     <string name="slot_linea">Línea de abajo</string>
 </resources>

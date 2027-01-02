@@ -160,6 +160,29 @@ final class Astro {
         return out;
     }
 
+    static double altLuna(long ms) {
+        double[] l = lunaRaDec(dia(ms));
+        double a = altAz(l[0], l[1], ms)[0];
+        return a - deg(Math.asin(1 / l[2])) * Math.cos(rad(a));
+    }
+
+    /**
+     * El tramo en el cielo del astro que está arriba ahora: {tipo, salida, puesta} (tipo 1 = sol, 2 = luna),
+     * o null si no hay sol ni luna. Busca de a 5 minutos hasta 26 horas para atrás y para adelante.
+     */
+    static long[] tramoArriba(long ahora) {
+        int tipo;
+        if (altSol(ahora) + 0.833 >= 0) tipo = 1;
+        else if (altLuna(ahora) + 0.583 >= 0) tipo = 2;
+        else return null;
+        long paso = 5 * 60000L, lim = 26 * 3600000L, salida = ahora - lim, puesta = ahora + lim;
+        for (long t = ahora - paso; t > ahora - lim; t -= paso) if (alto(tipo, t) < 0) { salida = t + paso / 2; break; }
+        for (long t = ahora + paso; t < ahora + lim; t += paso) if (alto(tipo, t) < 0) { puesta = t - paso / 2; break; }
+        return new long[]{tipo, salida, puesta};
+    }
+
+    private static double alto(int tipo, long t) { return tipo == 1 ? altSol(t) + 0.833 : altLuna(t) + 0.583; }
+
     static double altSol(long ms) {
         double[] e = solRaDec(dia(ms));
         return altAz(e[0], e[1], ms)[0];

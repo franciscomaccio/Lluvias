@@ -557,9 +557,12 @@
 <PartText name="et_sens" x="170" y="256" width="110" height="20">
   <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="14" weight="MEDIUM" color="#ff9aa4b0">sensación</Font></Text>
 </PartText>
-<ComplicationSlot slotId="7" name="@string/slot_sens" displayName="@string/slot_sens" x="170" y="274" width="110" height="40" supportedTypes="RANGED_VALUE EMPTY" isCustomizable="FALSE">
+<PartText name="et_hum" x="262" y="256" width="110" height="20">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="14" weight="MEDIUM" color="#ff9aa4b0">humedad</Font></Text>
+</PartText>
+<ComplicationSlot slotId="7" name="@string/slot_sens" displayName="@string/slot_sens" x="170" y="274" width="202" height="40" supportedTypes="RANGED_VALUE EMPTY" isCustomizable="FALSE">
   <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="ar.garuafinito.reloj/ar.garuafinito.reloj.Pluvio2SensComplicacion" primaryProviderType="RANGED_VALUE" />
-  <BoundingBox x="0" y="0" width="110" height="40" />
+  <BoundingBox x="0" y="0" width="202" height="40" />
 <Complication type="RANGED_VALUE">
 <Condition>
   <Expressions>
@@ -678,43 +681,29 @@
 </PartText>
   </Default>
 </Condition>
-</Complication>
-  <Complication type="EMPTY" />
-</ComplicationSlot>
-<PartText name="et_hum" x="262" y="256" width="110" height="20">
-  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="14" weight="MEDIUM" color="#ff9aa4b0">humedad</Font></Text>
-</PartText>
-<ComplicationSlot slotId="8" name="@string/slot_hum" displayName="@string/slot_hum" x="262" y="274" width="110" height="40" supportedTypes="RANGED_VALUE EMPTY" isCustomizable="FALSE">
-  <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="ar.garuafinito.reloj/ar.garuafinito.reloj.Pluvio2HumComplicacion" primaryProviderType="RANGED_VALUE" />
-  <BoundingBox x="0" y="0" width="110" height="40" />
-<Complication type="RANGED_VALUE">
-<PartText name="hum" x="0" y="0" width="110" height="40">
-  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#fff2f6f8"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+<PartText name="hum" x="92" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#fff2f6f8"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text>
 </PartText>
 </Complication>
   <Complication type="EMPTY" />
 </ComplicationSlot>
-<ComplicationSlot slotId="4" name="@string/slot_sub" displayName="@string/slot_sub" x="20" y="324" width="410" height="26" supportedTypes="LONG_TEXT EMPTY" isCustomizable="FALSE">
-  <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="ar.garuafinito.reloj/ar.garuafinito.reloj.PluvioSubComplicacion" primaryProviderType="LONG_TEXT" />
-  <BoundingBox x="0" y="0" width="410" height="26" />
+<ComplicationSlot slotId="4" name="@string/slot_sub" displayName="@string/slot_sub" x="20" y="324" width="410" height="52" supportedTypes="LONG_TEXT EMPTY" isCustomizable="FALSE">
+  <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="ar.garuafinito.reloj/ar.garuafinito.reloj.Pluvio2TextosComplicacion" primaryProviderType="LONG_TEXT" />
+  <BoundingBox x="0" y="0" width="410" height="52" />
 <Complication type="LONG_TEXT">
 <PartText name="chico" x="0" y="0" width="410" height="26">
-  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="17" weight="MEDIUM" color="#ffc9d6df"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="17" weight="MEDIUM" color="#ffc9d6df"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text>
 </PartText>
-</Complication>
-  <Complication type="EMPTY" />
-</ComplicationSlot>
-<ComplicationSlot slotId="3" name="@string/slot_linea" displayName="@string/slot_linea" x="70" y="350" width="310" height="26" supportedTypes="LONG_TEXT EMPTY" isCustomizable="FALSE">
-  <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="ar.garuafinito.reloj/ar.garuafinito.reloj.PluvioLineaComplicacion" primaryProviderType="LONG_TEXT" />
-  <BoundingBox x="0" y="0" width="310" height="26" />
+<Group name="lineaG" x="0" y="0" width="410" height="52">
   <Variant mode="AMBIENT" target="alpha" value="0" />
-<Complication type="LONG_TEXT">
-<PartText name="linea" x="0" y="0" width="310" height="26">
+<PartText name="linea" x="50" y="26" width="310" height="26">
   <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="15" weight="MEDIUM" color="#ff7cc4ec"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
 </PartText>
+</Group>
 </Complication>
   <Complication type="EMPTY" />
 </ComplicationSlot>
+
 <Group name="bordes" x="0" y="0" width="450" height="450">
   <Variant mode="AMBIENT" target="alpha" value="0" />
   <PartDraw name="pasosArco" x="0" y="0" width="450" height="450">
@@ -786,5 +775,71 @@
   <Text align="START" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="23" weight="BOLD" color="#fff2f6f8"><Template>%s<Parameter expression="[BATTERY_PERCENT]" /></Template>%</Font></Text>
 </PartText>
 </Group>
+<PartDraw name="pistas" x="0" y="0" width="450" height="450">
+  <Variant mode="AMBIENT" target="alpha" value="0" />
+  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="340" endAngle="380"><Stroke color="#33ffffff" thickness="10" cap="ROUND" /></Arc>
+  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="32" endAngle="148"><Stroke color="#33ffffff" thickness="10" cap="ROUND" /></Arc>
+</PartDraw>
+<ComplicationSlot slotId="10" name="@string/slot_lluvia" displayName="@string/slot_lluvia" x="0" y="0" width="450" height="450" supportedTypes="RANGED_VALUE EMPTY" isCustomizable="FALSE">
+  <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="ar.garuafinito.reloj/ar.garuafinito.reloj.Pluvio2LluviaComplicacion" primaryProviderType="RANGED_VALUE" />
+  <BoundingBox x="0" y="0" width="450" height="450" />
+  <Variant mode="AMBIENT" target="alpha" value="0" />
+<Complication type="RANGED_VALUE">
+<PartDraw name="lluviaArco" x="0" y="0" width="450" height="450">
+  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="147.9" endAngle="148">
+    <Transform target="startAngle" value="147.9 - 1.16 * clamp([COMPLICATION.RANGED_VALUE_VALUE], 0, 100)" />
+    <Stroke color="#ff5aa8f0" thickness="10" cap="ROUND" />
+  </Arc>
+</PartDraw>
+</Complication>
+  <Complication type="EMPTY" />
+</ComplicationSlot>
+<ComplicationSlot slotId="9" name="@string/slot_arriba" displayName="@string/slot_arriba" x="0" y="0" width="450" height="450" supportedTypes="RANGED_VALUE EMPTY" isCustomizable="FALSE">
+  <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="ar.garuafinito.reloj/ar.garuafinito.reloj.Pluvio2ArribaComplicacion" primaryProviderType="RANGED_VALUE" />
+  <BoundingBox x="0" y="0" width="450" height="450" />
+  <Variant mode="AMBIENT" target="alpha" value="0" />
+<Complication type="RANGED_VALUE">
+<Condition>
+  <Expressions>
+    <Expression name="esLuna"><![CDATA[[COMPLICATION.RANGED_VALUE_MIN] >= 5000]]></Expression>
+  </Expressions>
+  <Compare expression="esLuna">
+<Group name="luna" x="0" y="0" width="450" height="450">
+  <PartDraw name="lunaArco" x="0" y="0" width="450" height="450">
+    <Arc centerX="225" centerY="225" width="424" height="424" startAngle="340" endAngle="340.1">
+      <Transform target="endAngle" value="340.1 + 40 * clamp((([HOUR_0_23] * 60 + [MINUTE]) - ([COMPLICATION.RANGED_VALUE_MIN] - 10000)) / max([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 1), 0, 1)" />
+      <Stroke color="#ffc9d6f0" thickness="10" cap="ROUND" />
+    </Arc>
+  </PartDraw>
+  <PartDraw name="lunaPunto" x="0" y="0" width="22" height="22">
+    <Transform target="x" value="214 + 212 * sin(rad((340 + 40 * clamp((([HOUR_0_23] * 60 + [MINUTE]) - ([COMPLICATION.RANGED_VALUE_MIN] - 10000)) / max([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 1), 0, 1))))" />
+    <Transform target="y" value="214 - 212 * cos(rad((340 + 40 * clamp((([HOUR_0_23] * 60 + [MINUTE]) - ([COMPLICATION.RANGED_VALUE_MIN] - 10000)) / max([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 1), 0, 1))))" />
+    <Ellipse x="0" y="0" width="22" height="22"><Fill color="#ff000000" /></Ellipse>
+    <Ellipse x="3" y="3" width="16" height="16"><Fill color="#ffe8eef8" /></Ellipse>
+    <Ellipse x="8" y="1" width="13" height="13"><Fill color="#ff000000" /></Ellipse>
+  </PartDraw>
+</Group>
+  </Compare>
+  <Default>
+<Group name="sol" x="0" y="0" width="450" height="450">
+  <PartDraw name="solArco" x="0" y="0" width="450" height="450">
+    <Arc centerX="225" centerY="225" width="424" height="424" startAngle="340" endAngle="340.1">
+      <Transform target="endAngle" value="340.1 + 40 * clamp((([HOUR_0_23] * 60 + [MINUTE]) - ([COMPLICATION.RANGED_VALUE_MIN] - 0)) / max([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 1), 0, 1)" />
+      <Stroke color="#ffffc35c" thickness="10" cap="ROUND" />
+    </Arc>
+  </PartDraw>
+  <PartDraw name="solPunto" x="0" y="0" width="22" height="22">
+    <Transform target="x" value="214 + 212 * sin(rad((340 + 40 * clamp((([HOUR_0_23] * 60 + [MINUTE]) - ([COMPLICATION.RANGED_VALUE_MIN] - 0)) / max([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 1), 0, 1))))" />
+    <Transform target="y" value="214 - 212 * cos(rad((340 + 40 * clamp((([HOUR_0_23] * 60 + [MINUTE]) - ([COMPLICATION.RANGED_VALUE_MIN] - 0)) / max([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 1), 0, 1))))" />
+    <Ellipse x="0" y="0" width="22" height="22"><Fill color="#ff000000" /></Ellipse>
+    <Ellipse x="3" y="3" width="16" height="16"><Fill color="#ffffd36e" /></Ellipse>
+    
+  </PartDraw>
+</Group>
+  </Default>
+</Condition>
+</Complication>
+  <Complication type="EMPTY" />
+</ComplicationSlot>
   </Scene>
 </WatchFace>

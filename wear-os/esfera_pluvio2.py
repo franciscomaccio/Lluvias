@@ -30,9 +30,13 @@ def numero(sid, nombre, prov, cx, etiqueta, con_color=True):
     return texto(f"et_{nombre}", x, 256, w, 20, 14, "#ff9aa4b0", etiqueta, "MEDIUM") + "\n" + \
         slot(sid, f"@string/slot_{nombre}", x, 274, w, 40, "RANGED_VALUE", prov, f'<Complication type="RANGED_VALUE">\n{cont}\n</Complication>')
 
+# Sensación y humedad van en la misma complicación (TEXT y TITLE): la esfera admite 8 como máximo.
+sens_cont = coloreado("sens", 0, 0, 110, 40, 30) + "\n" + texto("hum", 92, 0, 110, 40, 30, INK, TIT, "BLACK")
 fila = "\n".join([numero(6, "max", "Pluvio2MaxComplicacion", 133, "máx hoy"),
-                  numero(7, "sens", "Pluvio2SensComplicacion", 225, "sensación"),
-                  numero(8, "hum", "Pluvio2HumComplicacion", 317, "humedad", False)])
+                  texto("et_sens", 170, 256, 110, 20, 14, "#ff9aa4b0", "sensación", "MEDIUM"),
+                  texto("et_hum", 262, 256, 110, 20, 14, "#ff9aa4b0", "humedad", "MEDIUM"),
+                  slot(7, "@string/slot_sens", 170, 274, 202, 40, "RANGED_VALUE", "Pluvio2SensComplicacion",
+                       f'<Complication type="RANGED_VALUE">\n{sens_cont}\n</Complication>')])
 
 # Día arriba de la hora (columna a la izquierda), minutos grandes a la derecha con la altura de las dos.
 EJE = 205
@@ -40,10 +44,94 @@ dia = texto("dia", EJE - 200, 120, 194, 28, 20, CEL, "<Upper>" + tpl("%s %s %s",
 hh = texto("hh", EJE - 200, 146, 194, 96, 76, "#ffe8e8ee", tpl("%s", "[HOUR_0_23_Z]"), "BLACK", "END")
 mm = texto("mm", EJE + 4, 104, 240, 150, 132, INK, tpl("%s", "[MINUTE_Z]"), "BLACK", "START")
 
-sub2 = slot(4, "@string/slot_sub", 20, 324, 410, 26, "LONG_TEXT", "PluvioSubComplicacion",
-            '<Complication type="LONG_TEXT">\n' + texto("chico", 0, 0, 410, 26, 17, SOFT, TXT, "MEDIUM") + "\n</Complication>")
-linea2 = slot(3, "@string/slot_linea", 70, 350, 310, 26, "LONG_TEXT", "PluvioLineaComplicacion",
-              '<Complication type="LONG_TEXT">\n' + texto("linea", 0, 0, 310, 26, 15, CEL, TXT, "MEDIUM") + "\n</Complication>", ambient=0)
+# Los dos renglones de abajo en una sola complicación: TITLE = detalle, TEXT = línea celeste.
+sub2 = slot(4, "@string/slot_sub", 20, 324, 410, 52, "LONG_TEXT", "Pluvio2TextosComplicacion",
+            '<Complication type="LONG_TEXT">\n' + texto("chico", 0, 0, 410, 26, 17, SOFT, TIT, "MEDIUM") + "\n"
+            + '<Group name="lineaG" x="0" y="0" width="410" height="52">\n  <Variant mode="AMBIENT" target="alpha" value="0" />\n'
+            + texto("linea", 50, 26, 310, 26, 15, CEL, TXT, "MEDIUM") + "\n</Group>\n</Complication>")
+linea2 = ""
+
+# Barra de arriba: sol (o luna de noche) desde que sale hasta que se pone. La app da salida/puesta en minutos
+# desde la medianoche (MIN/MAX, la luna con +10000) y la esfera mueve el punto con la hora.
+AHORA = "([HOUR_0_23] * 60 + [MINUTE])"
+MINC, MAXC = "[COMPLICATION.RANGED_VALUE_MIN]", "[COMPLICATION.RANGED_VALUE_MAX]"
+def astro(nombre, off, col, punto):
+    f = f"clamp(({AHORA} - ({MINC} - {off})) / max({MAXC} - {MINC}, 1), 0, 1)"
+    ang = f"(340 + 40 * {f})"
+    return f'''<Group name="{nombre}" x="0" y="0" width="450" height="450">
+  <PartDraw name="{nombre}Arco" x="0" y="0" width="450" height="450">
+    <Arc centerX="225" centerY="225" width="424" height="424" startAngle="340" endAngle="340.1">
+      <Transform target="endAngle" value="340.1 + 40 * {f}" />
+      <Stroke color="{col}" thickness="10" cap="ROUND" />
+    </Arc>
+  </PartDraw>
+  <PartDraw name="{nombre}Punto" x="0" y="0" width="22" height="22">
+    <Transform target="x" value="214 + 212 * sin(rad({ang}))" />
+    <Transform target="y" value="214 - 212 * cos(rad({ang}))" />
+    <Ellipse x="0" y="0" width="22" height="22"><Fill color="#ff000000" /></Ellipse>
+    <Ellipse x="3" y="3" width="16" height="16"><Fill color="{punto}" /></Ellipse>
+    {'<Ellipse x="8" y="1" width="13" height="13"><Fill color="#ff000000" /></Ellipse>' if off else ''}
+  </PartDraw>
+</Group>'''
+arriba_cont = condicion([("esLuna", f"{MINC} >= 5000", astro("luna", 10000, "#ffc9d6f0", "#ffe8eef8"))],
+                        astro("sol", 0, "#ffffc35c", "#ffffd36e"))
+arriba_slot = slot(9, "@string/slot_arriba", 0, 0, 450, 450, "RANGED_VALUE", "Pluvio2ArribaComplicacion",
+                   f'<Complication type="RANGED_VALUE">\n{arriba_cont}\n</Complication>', ambient=0)
+# Barra de la derecha: chance de lluvia en las próximas 12 horas, se llena de abajo hacia arriba (sin número).
+lluvia_cont = f'''<PartDraw name="lluviaArco" x="0" y="0" width="450" height="450">
+  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="147.9" endAngle="148">
+    <Transform target="startAngle" value="147.9 - 1.16 * clamp({V}, 0, 100)" />
+    <Stroke color="#ff5aa8f0" thickness="10" cap="ROUND" />
+  </Arc>
+</PartDraw>'''
+lluvia_slot = slot(10, "@string/slot_lluvia", 0, 0, 450, 450, "RANGED_VALUE", "Pluvio2LluviaComplicacion",
+                   f'<Complication type="RANGED_VALUE">\n{lluvia_cont}\n</Complication>', ambient=0)
+pistas = '''<PartDraw name="pistas" x="0" y="0" width="450" height="450">
+  <Variant mode="AMBIENT" target="alpha" value="0" />
+  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="340" endAngle="380"><Stroke color="#33ffffff" thickness="10" cap="ROUND" /></Arc>
+  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="32" endAngle="148"><Stroke color="#33ffffff" thickness="10" cap="ROUND" /></Arc>
+</PartDraw>'''
+
+# Barra de arriba: sol (o luna de noche) desde que sale hasta que se pone. La app da salida/puesta en minutos
+# desde la medianoche (MIN/MAX, la luna con +10000) y la esfera mueve el punto con la hora.
+AHORA = "([HOUR_0_23] * 60 + [MINUTE])"
+MINC, MAXC = "[COMPLICATION.RANGED_VALUE_MIN]", "[COMPLICATION.RANGED_VALUE_MAX]"
+def astro(nombre, off, col, punto):
+    f = f"clamp(({AHORA} - ({MINC} - {off})) / max({MAXC} - {MINC}, 1), 0, 1)"
+    ang = f"(340 + 40 * {f})"
+    return f'''<Group name="{nombre}" x="0" y="0" width="450" height="450">
+  <PartDraw name="{nombre}Arco" x="0" y="0" width="450" height="450">
+    <Arc centerX="225" centerY="225" width="424" height="424" startAngle="340" endAngle="340.1">
+      <Transform target="endAngle" value="340.1 + 40 * {f}" />
+      <Stroke color="{col}" thickness="10" cap="ROUND" />
+    </Arc>
+  </PartDraw>
+  <PartDraw name="{nombre}Punto" x="0" y="0" width="22" height="22">
+    <Transform target="x" value="214 + 212 * sin(rad({ang}))" />
+    <Transform target="y" value="214 - 212 * cos(rad({ang}))" />
+    <Ellipse x="0" y="0" width="22" height="22"><Fill color="#ff000000" /></Ellipse>
+    <Ellipse x="3" y="3" width="16" height="16"><Fill color="{punto}" /></Ellipse>
+    {'<Ellipse x="8" y="1" width="13" height="13"><Fill color="#ff000000" /></Ellipse>' if off else ''}
+  </PartDraw>
+</Group>'''
+arriba_cont = condicion([("esLuna", f"{MINC} >= 5000", astro("luna", 10000, "#ffc9d6f0", "#ffe8eef8"))],
+                        astro("sol", 0, "#ffffc35c", "#ffffd36e"))
+arriba_slot = slot(9, "@string/slot_arriba", 0, 0, 450, 450, "RANGED_VALUE", "Pluvio2ArribaComplicacion",
+                   f'<Complication type="RANGED_VALUE">\n{arriba_cont}\n</Complication>', ambient=0)
+# Barra de la derecha: chance de lluvia en las próximas 12 horas, se llena de abajo hacia arriba (sin número).
+lluvia_cont = f'''<PartDraw name="lluviaArco" x="0" y="0" width="450" height="450">
+  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="147.9" endAngle="148">
+    <Transform target="startAngle" value="147.9 - 1.16 * clamp({V}, 0, 100)" />
+    <Stroke color="#ff5aa8f0" thickness="10" cap="ROUND" />
+  </Arc>
+</PartDraw>'''
+lluvia_slot = slot(10, "@string/slot_lluvia", 0, 0, 450, 450, "RANGED_VALUE", "Pluvio2LluviaComplicacion",
+                   f'<Complication type="RANGED_VALUE">\n{lluvia_cont}\n</Complication>', ambient=0)
+pistas = '''<PartDraw name="pistas" x="0" y="0" width="450" height="450">
+  <Variant mode="AMBIENT" target="alpha" value="0" />
+  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="340" endAngle="380"><Stroke color="#33ffffff" thickness="10" cap="ROUND" /></Arc>
+  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="32" endAngle="148"><Stroke color="#33ffffff" thickness="10" cap="ROUND" /></Arc>
+</PartDraw>'''
 
 xml = f'''<?xml version="1.0" encoding="utf-8"?>
 <!-- Generado por wear-os/esfera_pluvio2.py: no editar a mano. -->
@@ -61,6 +149,9 @@ xml = f'''<?xml version="1.0" encoding="utf-8"?>
 {sub2}
 {linea2}
 {abajo}
+{pistas}
+{lluvia_slot}
+{arriba_slot}
   </Scene>
 </WatchFace>
 '''

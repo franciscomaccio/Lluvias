@@ -59,7 +59,8 @@ public class Actualizar extends Worker {
                 PluvioDatoComplicacion.class, PluvioSubComplicacion.class, PluvioLineaComplicacion.class, CieloComplicacion.class, CieloTextoComplicacion.class,
                 CieloSolComplicacion.class, CieloLunaComplicacion.class, CieloMercurioComplicacion.class, CieloVenusComplicacion.class,
                 CieloMarteComplicacion.class, CieloJupiterComplicacion.class, CieloSaturnoComplicacion.class,
-                Pluvio2TempComplicacion.class, Pluvio2MaxComplicacion.class, Pluvio2SensComplicacion.class, Pluvio2HumComplicacion.class};
+                Pluvio2TempComplicacion.class, Pluvio2MaxComplicacion.class, Pluvio2SensComplicacion.class, Pluvio2HumComplicacion.class,
+                Pluvio2ArribaComplicacion.class, Pluvio2LluviaComplicacion.class, Pluvio2TextosComplicacion.class};
         for (Class<?> c : comps) {
             try {
                 ComplicationDataSourceUpdateRequester.create(ctx, new ComponentName(ctx, c)).requestUpdateAll();

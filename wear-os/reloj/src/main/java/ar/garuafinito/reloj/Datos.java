@@ -69,9 +69,14 @@ final class Datos {
         JSONObject antes = guardado(ctx);
         try {
             JSONObject p = getJson("https://api.open-meteo.com/v1/forecast?latitude=-31.46&longitude=-64.36"
-                    + "&daily=temperature_2m_max&timezone=America%2FArgentina%2FCordoba&forecast_days=1");
+                    + "&daily=temperature_2m_max&hourly=precipitation_probability&forecast_hours=12"
+                    + "&timezone=America%2FArgentina%2FCordoba&forecast_days=1");
             r.put("pron_max_c", p.getJSONObject("daily").getJSONArray("temperature_2m_max").getDouble(0));
             r.put("pron_dia", dia);
+            JSONArray pp = p.getJSONObject("hourly").getJSONArray("precipitation_probability");
+            double mx = 0;
+            for (int i = 0; i < pp.length(); i++) if (!pp.isNull(i)) mx = Math.max(mx, pp.getDouble(i));
+            r.put("pron_lluvia12", mx);
         } catch (Exception e) {
             if (antes != null && dia.equals(antes.optString("pron_dia")) && antes.has("pron_max_c")) {
                 r.put("pron_max_c", antes.optDouble("pron_max_c"));

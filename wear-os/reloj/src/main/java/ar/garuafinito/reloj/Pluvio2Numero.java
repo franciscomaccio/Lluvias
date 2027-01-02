@@ -15,16 +15,23 @@ public abstract class Pluvio2Numero extends ComplicacionDirecta {
     /** El número, o NaN si no hay. */
     protected abstract double valor(JSONObject d);
     protected abstract String texto(double v);
+    /** Texto extra (TITLE), o null. */
+    protected String titulo(JSONObject d) { return null; }
+    protected float min() { return MIN; }
+    protected float max() { return MAX; }
 
     @Override protected ComplicationData datos(boolean preview) {
         JSONObject d = preview ? Formato.ejemplo() : Datos.guardado(this);
         if (d == null) return null;
         double v = valor(d);
         if (Double.isNaN(v)) return null;
-        float f = (float) Math.max(MIN, Math.min(MAX, v));
+        float f = (float) Math.max(min(), Math.min(max(), v));
         String t = texto(v);
-        return new RangedValueComplicationData.Builder(f, MIN, MAX, plano(t))
-                .setText(plano(t)).setTapAction(Complicacion.abrir(this)).build();
+        RangedValueComplicationData.Builder b = new RangedValueComplicationData.Builder(f, min(), max(), plano(t))
+                .setText(plano(t)).setTapAction(Complicacion.abrir(this));
+        String ti = titulo(d);
+        if (ti != null) b.setTitle(plano(ti));
+        return b.build();
     }
 
     static String grados(double v, int dec) { return Formato.fmt(v, dec) + "°"; }
