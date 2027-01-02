@@ -1,0 +1,793 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generado por wear-os/esfera_pluvio2.py: no editar a mano. -->
+<WatchFace width="450" height="450">
+  <Metadata key="CLOCK_TYPE" value="DIGITAL" />
+  <Metadata key="PREVIEW_TIME" value="10:54:00" />
+  <Scene backgroundColor="#ff000000">
+<ComplicationSlot slotId="0" name="@string/slot_estado" displayName="@string/slot_estado" x="0" y="0" width="450" height="450" supportedTypes="RANGED_VALUE EMPTY" isCustomizable="FALSE">
+  <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="ar.garuafinito.reloj/ar.garuafinito.reloj.PluvioEstadoComplicacion" primaryProviderType="RANGED_VALUE" />
+  <BoundingBox x="0" y="0" width="450" height="450" />
+  <Variant mode="AMBIENT" target="alpha" value="0" />
+<Complication type="RANGED_VALUE">
+<Condition>
+  <Expressions>
+    <Expression name="lluvia"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] >= 10 && [COMPLICATION.RANGED_VALUE_VALUE] < 20]]></Expression>
+    <Expression name="lluviaViento"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] >= 20 && [COMPLICATION.RANGED_VALUE_VALUE] < 30]]></Expression>
+    <Expression name="tormentaLluvia"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] == 31]]></Expression>
+    <Expression name="tormenta"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] >= 30 && [COMPLICATION.RANGED_VALUE_VALUE] < 40]]></Expression>
+    <Expression name="rafagas"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] >= 40 && [COMPLICATION.RANGED_VALUE_VALUE] < 50]]></Expression>
+    <Expression name="calor"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] >= 50 && [COMPLICATION.RANGED_VALUE_VALUE] < 60]]></Expression>
+    <Expression name="frio"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] >= 60 && [COMPLICATION.RANGED_VALUE_VALUE] < 70]]></Expression>
+    <Expression name="niebla"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] >= 70 && [COMPLICATION.RANGED_VALUE_VALUE] < 80]]></Expression>
+    <Expression name="atardecer"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] >= 80 && [COMPLICATION.RANGED_VALUE_VALUE] < 90]]></Expression>
+    <Expression name="especial"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] >= 100 && [COMPLICATION.RANGED_VALUE_VALUE] < 110]]></Expression>
+    <Expression name="recordLluvia"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] == 111]]></Expression>
+    <Expression name="record"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] >= 110 && [COMPLICATION.RANGED_VALUE_VALUE] < 120]]></Expression>
+  </Expressions>
+  <Compare expression="lluvia">
+<PartAnimatedImage name="a_lluvia" x="0" y="0" width="450" height="450">
+  <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" loopCount="8" beforePlaying="FIRST_FRAME" afterPlaying="FIRST_FRAME" />
+  <AnimatedImage resource="lluvia" format="WEBP" />
+</PartAnimatedImage>
+  </Compare>
+  <Compare expression="lluviaViento">
+<PartAnimatedImage name="a_lluvia_viento" x="0" y="0" width="450" height="450">
+  <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" loopCount="8" beforePlaying="FIRST_FRAME" afterPlaying="FIRST_FRAME" />
+  <AnimatedImage resource="lluvia_viento" format="WEBP" />
+</PartAnimatedImage>
+  </Compare>
+  <Compare expression="tormentaLluvia">
+<Group name="tor1" x="0" y="0" width="450" height="450">
+<PartImage name="i_fondo_tormenta_0_0" x="0" y="0" width="450" height="450"><Image resource="fondo_tormenta" /></PartImage><PartAnimatedImage name="a_lluvia" x="0" y="0" width="450" height="450">
+  <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" loopCount="8" beforePlaying="FIRST_FRAME" afterPlaying="FIRST_FRAME" />
+  <AnimatedImage resource="lluvia" format="WEBP" />
+</PartAnimatedImage><PartAnimatedImage name="a_rayo" x="0" y="0" width="450" height="450">
+  <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" loopCount="3" beforePlaying="FIRST_FRAME" afterPlaying="FIRST_FRAME" />
+  <AnimatedImage resource="rayo" format="WEBP" />
+</PartAnimatedImage>
+</Group>
+  </Compare>
+  <Compare expression="tormenta">
+<Group name="tor0" x="0" y="0" width="450" height="450">
+<PartImage name="i_fondo_tormenta_0_0" x="0" y="0" width="450" height="450"><Image resource="fondo_tormenta" /></PartImage><PartAnimatedImage name="a_rayo" x="0" y="0" width="450" height="450">
+  <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" loopCount="3" beforePlaying="FIRST_FRAME" afterPlaying="FIRST_FRAME" />
+  <AnimatedImage resource="rayo" format="WEBP" />
+</PartAnimatedImage>
+</Group>
+  </Compare>
+  <Compare expression="rafagas">
+<PartAnimatedImage name="a_viento" x="0" y="0" width="450" height="450">
+  <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" loopCount="6" beforePlaying="FIRST_FRAME" afterPlaying="FIRST_FRAME" />
+  <AnimatedImage resource="viento" format="WEBP" />
+</PartAnimatedImage>
+  </Compare>
+  <Compare expression="calor">
+<Group name="cal" x="0" y="0" width="450" height="450">
+<PartImage name="i_fondo_calor_0_0" x="0" y="0" width="450" height="450"><Image resource="fondo_calor" /></PartImage><PartAnimatedImage name="a_calor" x="0" y="0" width="450" height="450">
+  <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" loopCount="5" beforePlaying="FIRST_FRAME" afterPlaying="FIRST_FRAME" />
+  <AnimatedImage resource="calor" format="WEBP" />
+</PartAnimatedImage>
+</Group>
+  </Compare>
+  <Compare expression="frio">
+<Group name="fri" x="0" y="0" width="450" height="450">
+<PartImage name="i_fondo_frio_0_0" x="0" y="0" width="450" height="450"><Image resource="fondo_frio" /></PartImage><PartAnimatedImage name="a_frio" x="0" y="0" width="450" height="450">
+  <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" loopCount="5" beforePlaying="FIRST_FRAME" afterPlaying="FIRST_FRAME" />
+  <AnimatedImage resource="frio" format="WEBP" />
+</PartAnimatedImage>
+</Group>
+  </Compare>
+  <Compare expression="niebla">
+<PartAnimatedImage name="a_niebla" x="0" y="0" width="450" height="450">
+  <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" loopCount="3" beforePlaying="FIRST_FRAME" afterPlaying="FIRST_FRAME" />
+  <AnimatedImage resource="niebla" format="WEBP" />
+</PartAnimatedImage>
+  </Compare>
+  <Compare expression="atardecer">
+<PartImage name="i_fondo_atardecer_0_0" x="0" y="0" width="450" height="450"><Image resource="fondo_atardecer" /></PartImage>
+  </Compare>
+  <Compare expression="especial">
+<PartAnimatedImage name="a_fugaces" x="0" y="0" width="450" height="450">
+  <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" loopCount="3" beforePlaying="FIRST_FRAME" afterPlaying="FIRST_FRAME" />
+  <AnimatedImage resource="fugaces" format="WEBP" />
+</PartAnimatedImage>
+  </Compare>
+  <Compare expression="recordLluvia">
+<Group name="rec1" x="0" y="0" width="450" height="450">
+<PartAnimatedImage name="a_lluvia" x="0" y="0" width="450" height="450">
+  <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" loopCount="8" beforePlaying="FIRST_FRAME" afterPlaying="FIRST_FRAME" />
+  <AnimatedImage resource="lluvia" format="WEBP" />
+</PartAnimatedImage><PartAnimatedImage name="a_brillo" x="0" y="0" width="450" height="450">
+  <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" loopCount="6" beforePlaying="FIRST_FRAME" afterPlaying="FIRST_FRAME" />
+  <AnimatedImage resource="brillo" format="WEBP" />
+</PartAnimatedImage><PartDraw name="badge" x="125" y="346" width="200" height="28">
+  <RoundRectangle x="0" y="0" width="200" height="28" cornerRadiusX="14" cornerRadiusY="14"><Fill color="#ffffd54a" /></RoundRectangle>
+</PartDraw><PartText name="badgeTxt" x="125" y="346" width="200" height="28">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="16" weight="BLACK" color="#ff2a1a00">¡RÉCORD DEL AÑO!</Font></Text>
+</PartText>
+</Group>
+  </Compare>
+  <Compare expression="record">
+<Group name="rec0" x="0" y="0" width="450" height="450">
+<PartAnimatedImage name="a_brillo" x="0" y="0" width="450" height="450">
+  <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" loopCount="6" beforePlaying="FIRST_FRAME" afterPlaying="FIRST_FRAME" />
+  <AnimatedImage resource="brillo" format="WEBP" />
+</PartAnimatedImage><PartDraw name="badge" x="125" y="346" width="200" height="28">
+  <RoundRectangle x="0" y="0" width="200" height="28" cornerRadiusX="14" cornerRadiusY="14"><Fill color="#ffffd54a" /></RoundRectangle>
+</PartDraw><PartText name="badgeTxt" x="125" y="346" width="200" height="28">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="16" weight="BLACK" color="#ff2a1a00">¡RÉCORD DEL AÑO!</Font></Text>
+</PartText>
+</Group>
+  </Compare>
+</Condition>
+</Complication>
+  <Complication type="EMPTY" />
+</ComplicationSlot>
+<ComplicationSlot slotId="1" name="@string/slot_agua" displayName="@string/slot_agua" x="0" y="0" width="450" height="450" supportedTypes="RANGED_VALUE EMPTY" isCustomizable="FALSE">
+  <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="ar.garuafinito.reloj/ar.garuafinito.reloj.PluvioAguaComplicacion" primaryProviderType="RANGED_VALUE" />
+  <BoundingBox x="0" y="0" width="450" height="450" />
+<Complication type="RANGED_VALUE">
+<Condition>
+  <Expressions>
+    <Expression name="hayAgua"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] > 0]]></Expression>
+  </Expressions>
+  <Compare expression="hayAgua">
+<Group name="nivel" x="0" y="450" width="450" height="490">
+  <Transform target="y" value="428 - clamp(450 * [COMPLICATION.RANGED_VALUE_VALUE] / [COMPLICATION.RANGED_VALUE_MAX], 0, 450)" />
+  <Variant mode="AMBIENT" target="alpha" value="70" />
+  <PartAnimatedImage name="a_ola" x="0" y="0" width="450" height="40">
+    <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" loopCount="6" beforePlaying="FIRST_FRAME" afterPlaying="FIRST_FRAME" />
+    <AnimatedImage resource="ola" format="WEBP" />
+  </PartAnimatedImage>
+  <PartImage name="i_agua_0_38" x="0" y="38" width="450" height="452"><Image resource="agua" /></PartImage>
+</Group>
+<Condition>
+  <Expressions>
+    <Expression name="esc10"><![CDATA[[COMPLICATION.RANGED_VALUE_MAX] == 10]]></Expression>
+    <Expression name="esc25"><![CDATA[[COMPLICATION.RANGED_VALUE_MAX] == 25]]></Expression>
+    <Expression name="esc50"><![CDATA[[COMPLICATION.RANGED_VALUE_MAX] == 50]]></Expression>
+    <Expression name="esc100"><![CDATA[[COMPLICATION.RANGED_VALUE_MAX] == 100]]></Expression>
+  </Expressions>
+  <Compare expression="esc10">
+<Group name="regla10" x="0" y="0" width="450" height="450">
+<PartDraw name="r10_2" x="390" y="359" width="20" height="3"><Line startX="0" startY="1" endX="18" endY="1"><Stroke color="#99ffffff" thickness="2" /></Line></PartDraw>
+<PartText name="rt10_2" x="340" y="349" width="46" height="22">
+  <Text align="END" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="13" weight="MEDIUM" color="#bbffffff">2</Font></Text>
+</PartText>
+<PartDraw name="r10_4" x="390" y="269" width="20" height="3"><Line startX="0" startY="1" endX="18" endY="1"><Stroke color="#99ffffff" thickness="2" /></Line></PartDraw>
+<PartText name="rt10_4" x="340" y="259" width="46" height="22">
+  <Text align="END" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="13" weight="MEDIUM" color="#bbffffff">4</Font></Text>
+</PartText>
+<PartDraw name="r10_6" x="390" y="179" width="20" height="3"><Line startX="0" startY="1" endX="18" endY="1"><Stroke color="#99ffffff" thickness="2" /></Line></PartDraw>
+<PartText name="rt10_6" x="340" y="169" width="46" height="22">
+  <Text align="END" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="13" weight="MEDIUM" color="#bbffffff">6</Font></Text>
+</PartText>
+<PartDraw name="r10_8" x="390" y="89" width="20" height="3"><Line startX="0" startY="1" endX="18" endY="1"><Stroke color="#99ffffff" thickness="2" /></Line></PartDraw>
+<PartText name="rt10_8" x="340" y="79" width="46" height="22">
+  <Text align="END" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="13" weight="MEDIUM" color="#bbffffff">8</Font></Text>
+</PartText>
+
+</Group>
+  </Compare>
+  <Compare expression="esc25">
+<Group name="regla25" x="0" y="0" width="450" height="450">
+<PartDraw name="r25_2" x="390" y="359" width="20" height="3"><Line startX="0" startY="1" endX="18" endY="1"><Stroke color="#99ffffff" thickness="2" /></Line></PartDraw>
+<PartText name="rt25_2" x="340" y="349" width="46" height="22">
+  <Text align="END" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="13" weight="MEDIUM" color="#bbffffff">5</Font></Text>
+</PartText>
+<PartDraw name="r25_4" x="390" y="269" width="20" height="3"><Line startX="0" startY="1" endX="18" endY="1"><Stroke color="#99ffffff" thickness="2" /></Line></PartDraw>
+<PartText name="rt25_4" x="340" y="259" width="46" height="22">
+  <Text align="END" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="13" weight="MEDIUM" color="#bbffffff">10</Font></Text>
+</PartText>
+<PartDraw name="r25_6" x="390" y="179" width="20" height="3"><Line startX="0" startY="1" endX="18" endY="1"><Stroke color="#99ffffff" thickness="2" /></Line></PartDraw>
+<PartText name="rt25_6" x="340" y="169" width="46" height="22">
+  <Text align="END" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="13" weight="MEDIUM" color="#bbffffff">15</Font></Text>
+</PartText>
+<PartDraw name="r25_8" x="390" y="89" width="20" height="3"><Line startX="0" startY="1" endX="18" endY="1"><Stroke color="#99ffffff" thickness="2" /></Line></PartDraw>
+<PartText name="rt25_8" x="340" y="79" width="46" height="22">
+  <Text align="END" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="13" weight="MEDIUM" color="#bbffffff">20</Font></Text>
+</PartText>
+
+</Group>
+  </Compare>
+  <Compare expression="esc50">
+<Group name="regla50" x="0" y="0" width="450" height="450">
+<PartDraw name="r50_2" x="390" y="359" width="20" height="3"><Line startX="0" startY="1" endX="18" endY="1"><Stroke color="#99ffffff" thickness="2" /></Line></PartDraw>
+<PartText name="rt50_2" x="340" y="349" width="46" height="22">
+  <Text align="END" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="13" weight="MEDIUM" color="#bbffffff">10</Font></Text>
+</PartText>
+<PartDraw name="r50_4" x="390" y="269" width="20" height="3"><Line startX="0" startY="1" endX="18" endY="1"><Stroke color="#99ffffff" thickness="2" /></Line></PartDraw>
+<PartText name="rt50_4" x="340" y="259" width="46" height="22">
+  <Text align="END" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="13" weight="MEDIUM" color="#bbffffff">20</Font></Text>
+</PartText>
+<PartDraw name="r50_6" x="390" y="179" width="20" height="3"><Line startX="0" startY="1" endX="18" endY="1"><Stroke color="#99ffffff" thickness="2" /></Line></PartDraw>
+<PartText name="rt50_6" x="340" y="169" width="46" height="22">
+  <Text align="END" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="13" weight="MEDIUM" color="#bbffffff">30</Font></Text>
+</PartText>
+<PartDraw name="r50_8" x="390" y="89" width="20" height="3"><Line startX="0" startY="1" endX="18" endY="1"><Stroke color="#99ffffff" thickness="2" /></Line></PartDraw>
+<PartText name="rt50_8" x="340" y="79" width="46" height="22">
+  <Text align="END" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="13" weight="MEDIUM" color="#bbffffff">40</Font></Text>
+</PartText>
+
+</Group>
+  </Compare>
+  <Compare expression="esc100">
+<Group name="regla100" x="0" y="0" width="450" height="450">
+<PartDraw name="r100_2" x="390" y="359" width="20" height="3"><Line startX="0" startY="1" endX="18" endY="1"><Stroke color="#99ffffff" thickness="2" /></Line></PartDraw>
+<PartText name="rt100_2" x="340" y="349" width="46" height="22">
+  <Text align="END" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="13" weight="MEDIUM" color="#bbffffff">20</Font></Text>
+</PartText>
+<PartDraw name="r100_4" x="390" y="269" width="20" height="3"><Line startX="0" startY="1" endX="18" endY="1"><Stroke color="#99ffffff" thickness="2" /></Line></PartDraw>
+<PartText name="rt100_4" x="340" y="259" width="46" height="22">
+  <Text align="END" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="13" weight="MEDIUM" color="#bbffffff">40</Font></Text>
+</PartText>
+<PartDraw name="r100_6" x="390" y="179" width="20" height="3"><Line startX="0" startY="1" endX="18" endY="1"><Stroke color="#99ffffff" thickness="2" /></Line></PartDraw>
+<PartText name="rt100_6" x="340" y="169" width="46" height="22">
+  <Text align="END" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="13" weight="MEDIUM" color="#bbffffff">60</Font></Text>
+</PartText>
+<PartDraw name="r100_8" x="390" y="89" width="20" height="3"><Line startX="0" startY="1" endX="18" endY="1"><Stroke color="#99ffffff" thickness="2" /></Line></PartDraw>
+<PartText name="rt100_8" x="340" y="79" width="46" height="22">
+  <Text align="END" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="13" weight="MEDIUM" color="#bbffffff">80</Font></Text>
+</PartText>
+
+</Group>
+  </Compare>
+</Condition>
+  </Compare>
+</Condition>
+</Complication>
+  <Complication type="EMPTY" />
+</ComplicationSlot>
+<ComplicationSlot slotId="5" name="@string/slot_temp" displayName="@string/slot_temp" x="75" y="52" width="300" height="58" supportedTypes="RANGED_VALUE EMPTY" isCustomizable="FALSE">
+  <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="ar.garuafinito.reloj/ar.garuafinito.reloj.Pluvio2TempComplicacion" primaryProviderType="RANGED_VALUE" />
+  <BoundingBox x="0" y="0" width="300" height="58" />
+<Complication type="RANGED_VALUE">
+<Condition>
+  <Expressions>
+    <Expression name="temp0"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 1]]></Expression>
+    <Expression name="temp2"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 3]]></Expression>
+    <Expression name="temp4"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 5]]></Expression>
+    <Expression name="temp6"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 7]]></Expression>
+    <Expression name="temp8"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 9]]></Expression>
+    <Expression name="temp10"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 11]]></Expression>
+    <Expression name="temp12"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 13]]></Expression>
+    <Expression name="temp14"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 15]]></Expression>
+    <Expression name="temp16"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 17]]></Expression>
+    <Expression name="temp18"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 19]]></Expression>
+    <Expression name="temp20"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 21]]></Expression>
+    <Expression name="temp22"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 23]]></Expression>
+    <Expression name="temp24"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 25]]></Expression>
+    <Expression name="temp26"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 27]]></Expression>
+    <Expression name="temp28"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 29]]></Expression>
+    <Expression name="temp30"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 31]]></Expression>
+    <Expression name="temp32"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 33]]></Expression>
+    <Expression name="temp34"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 35]]></Expression>
+  </Expressions>
+  <Compare expression="temp0">
+<PartText name="tempT0" x="0" y="0" width="300" height="58">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="46" weight="BLACK" color="#ff5a8cff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="temp2">
+<PartText name="tempT2" x="0" y="0" width="300" height="58">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="46" weight="BLACK" color="#ff5898ff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="temp4">
+<PartText name="tempT4" x="0" y="0" width="300" height="58">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="46" weight="BLACK" color="#ff56a4ff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="temp6">
+<PartText name="tempT6" x="0" y="0" width="300" height="58">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="46" weight="BLACK" color="#ff54b0ff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="temp8">
+<PartText name="tempT8" x="0" y="0" width="300" height="58">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="46" weight="BLACK" color="#ff52bcff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="temp10">
+<PartText name="tempT10" x="0" y="0" width="300" height="58">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="46" weight="BLACK" color="#ff50c8ff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="temp12">
+<PartText name="tempT12" x="0" y="0" width="300" height="58">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="46" weight="BLACK" color="#ff52cde5"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="temp14">
+<PartText name="tempT14" x="0" y="0" width="300" height="58">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="46" weight="BLACK" color="#ff55d2ca"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="temp16">
+<PartText name="tempT16" x="0" y="0" width="300" height="58">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="46" weight="BLACK" color="#ff58d7b0"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="temp18">
+<PartText name="tempT18" x="0" y="0" width="300" height="58">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="46" weight="BLACK" color="#ff5adc96"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="temp20">
+<PartText name="tempT20" x="0" y="0" width="300" height="58">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="46" weight="BLACK" color="#ff8cdc7f"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="temp22">
+<PartText name="tempT22" x="0" y="0" width="300" height="58">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="46" weight="BLACK" color="#ffbedc67"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="temp24">
+<PartText name="tempT24" x="0" y="0" width="300" height="58">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="46" weight="BLACK" color="#fff0dc50"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="temp26">
+<PartText name="tempT26" x="0" y="0" width="300" height="58">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="46" weight="BLACK" color="#fff5c546"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="temp28">
+<PartText name="tempT28" x="0" y="0" width="300" height="58">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="46" weight="BLACK" color="#fffaad3c"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="temp30">
+<PartText name="tempT30" x="0" y="0" width="300" height="58">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="46" weight="BLACK" color="#ffff9632"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="temp32">
+<PartText name="tempT32" x="0" y="0" width="300" height="58">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="46" weight="BLACK" color="#ffff7b35"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="temp34">
+<PartText name="tempT34" x="0" y="0" width="300" height="58">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="46" weight="BLACK" color="#ffff6139"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Default>
+<PartText name="tempT36" x="0" y="0" width="300" height="58">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="46" weight="BLACK" color="#ffff463c"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Default>
+</Condition>
+</Complication>
+  <Complication type="EMPTY" />
+</ComplicationSlot>
+<PartText name="dia" x="5" y="120" width="194" height="28">
+  <Text align="END" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="20" weight="BOLD" color="#ff7cc4ec"><Upper><Template>%s %s %s<Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template></Upper></Font></Text>
+</PartText>
+<PartText name="hh" x="5" y="146" width="194" height="96">
+  <Text align="END" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="76" weight="BLACK" color="#ffe8e8ee"><Template>%s<Parameter expression="[HOUR_0_23_Z]" /></Template></Font></Text>
+</PartText>
+<PartText name="mm" x="209" y="104" width="240" height="150">
+  <Text align="START" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="132" weight="BLACK" color="#fff2f6f8"><Template>%s<Parameter expression="[MINUTE_Z]" /></Template></Font></Text>
+</PartText>
+<PartText name="et_max" x="78" y="256" width="110" height="20">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="14" weight="MEDIUM" color="#ff9aa4b0">máx hoy</Font></Text>
+</PartText>
+<ComplicationSlot slotId="6" name="@string/slot_max" displayName="@string/slot_max" x="78" y="274" width="110" height="40" supportedTypes="RANGED_VALUE EMPTY" isCustomizable="FALSE">
+  <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="ar.garuafinito.reloj/ar.garuafinito.reloj.Pluvio2MaxComplicacion" primaryProviderType="RANGED_VALUE" />
+  <BoundingBox x="0" y="0" width="110" height="40" />
+<Complication type="RANGED_VALUE">
+<Condition>
+  <Expressions>
+    <Expression name="max0"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 1]]></Expression>
+    <Expression name="max2"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 3]]></Expression>
+    <Expression name="max4"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 5]]></Expression>
+    <Expression name="max6"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 7]]></Expression>
+    <Expression name="max8"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 9]]></Expression>
+    <Expression name="max10"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 11]]></Expression>
+    <Expression name="max12"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 13]]></Expression>
+    <Expression name="max14"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 15]]></Expression>
+    <Expression name="max16"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 17]]></Expression>
+    <Expression name="max18"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 19]]></Expression>
+    <Expression name="max20"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 21]]></Expression>
+    <Expression name="max22"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 23]]></Expression>
+    <Expression name="max24"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 25]]></Expression>
+    <Expression name="max26"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 27]]></Expression>
+    <Expression name="max28"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 29]]></Expression>
+    <Expression name="max30"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 31]]></Expression>
+    <Expression name="max32"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 33]]></Expression>
+    <Expression name="max34"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 35]]></Expression>
+  </Expressions>
+  <Compare expression="max0">
+<PartText name="maxT0" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ff5a8cff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="max2">
+<PartText name="maxT2" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ff5898ff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="max4">
+<PartText name="maxT4" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ff56a4ff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="max6">
+<PartText name="maxT6" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ff54b0ff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="max8">
+<PartText name="maxT8" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ff52bcff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="max10">
+<PartText name="maxT10" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ff50c8ff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="max12">
+<PartText name="maxT12" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ff52cde5"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="max14">
+<PartText name="maxT14" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ff55d2ca"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="max16">
+<PartText name="maxT16" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ff58d7b0"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="max18">
+<PartText name="maxT18" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ff5adc96"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="max20">
+<PartText name="maxT20" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ff8cdc7f"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="max22">
+<PartText name="maxT22" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ffbedc67"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="max24">
+<PartText name="maxT24" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#fff0dc50"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="max26">
+<PartText name="maxT26" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#fff5c546"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="max28">
+<PartText name="maxT28" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#fffaad3c"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="max30">
+<PartText name="maxT30" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ffff9632"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="max32">
+<PartText name="maxT32" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ffff7b35"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="max34">
+<PartText name="maxT34" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ffff6139"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Default>
+<PartText name="maxT36" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ffff463c"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Default>
+</Condition>
+</Complication>
+  <Complication type="EMPTY" />
+</ComplicationSlot>
+<PartText name="et_sens" x="170" y="256" width="110" height="20">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="14" weight="MEDIUM" color="#ff9aa4b0">sensación</Font></Text>
+</PartText>
+<PartText name="et_hum" x="262" y="256" width="110" height="20">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="14" weight="MEDIUM" color="#ff9aa4b0">humedad</Font></Text>
+</PartText>
+<ComplicationSlot slotId="7" name="@string/slot_sens" displayName="@string/slot_sens" x="170" y="274" width="202" height="40" supportedTypes="RANGED_VALUE EMPTY" isCustomizable="FALSE">
+  <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="ar.garuafinito.reloj/ar.garuafinito.reloj.Pluvio2SensComplicacion" primaryProviderType="RANGED_VALUE" />
+  <BoundingBox x="0" y="0" width="202" height="40" />
+<Complication type="RANGED_VALUE">
+<Condition>
+  <Expressions>
+    <Expression name="sens0"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 1]]></Expression>
+    <Expression name="sens2"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 3]]></Expression>
+    <Expression name="sens4"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 5]]></Expression>
+    <Expression name="sens6"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 7]]></Expression>
+    <Expression name="sens8"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 9]]></Expression>
+    <Expression name="sens10"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 11]]></Expression>
+    <Expression name="sens12"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 13]]></Expression>
+    <Expression name="sens14"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 15]]></Expression>
+    <Expression name="sens16"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 17]]></Expression>
+    <Expression name="sens18"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 19]]></Expression>
+    <Expression name="sens20"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 21]]></Expression>
+    <Expression name="sens22"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 23]]></Expression>
+    <Expression name="sens24"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 25]]></Expression>
+    <Expression name="sens26"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 27]]></Expression>
+    <Expression name="sens28"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 29]]></Expression>
+    <Expression name="sens30"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 31]]></Expression>
+    <Expression name="sens32"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 33]]></Expression>
+    <Expression name="sens34"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] < 35]]></Expression>
+  </Expressions>
+  <Compare expression="sens0">
+<PartText name="sensT0" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ff5a8cff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="sens2">
+<PartText name="sensT2" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ff5898ff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="sens4">
+<PartText name="sensT4" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ff56a4ff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="sens6">
+<PartText name="sensT6" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ff54b0ff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="sens8">
+<PartText name="sensT8" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ff52bcff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="sens10">
+<PartText name="sensT10" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ff50c8ff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="sens12">
+<PartText name="sensT12" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ff52cde5"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="sens14">
+<PartText name="sensT14" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ff55d2ca"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="sens16">
+<PartText name="sensT16" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ff58d7b0"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="sens18">
+<PartText name="sensT18" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ff5adc96"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="sens20">
+<PartText name="sensT20" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ff8cdc7f"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="sens22">
+<PartText name="sensT22" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ffbedc67"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="sens24">
+<PartText name="sensT24" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#fff0dc50"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="sens26">
+<PartText name="sensT26" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#fff5c546"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="sens28">
+<PartText name="sensT28" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#fffaad3c"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="sens30">
+<PartText name="sensT30" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ffff9632"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="sens32">
+<PartText name="sensT32" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ffff7b35"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Compare expression="sens34">
+<PartText name="sensT34" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ffff6139"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Compare>
+  <Default>
+<PartText name="sensT36" x="0" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#ffff463c"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+  </Default>
+</Condition>
+<PartText name="hum" x="92" y="0" width="110" height="40">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="30" weight="BLACK" color="#fff2f6f8"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text>
+</PartText>
+</Complication>
+  <Complication type="EMPTY" />
+</ComplicationSlot>
+<ComplicationSlot slotId="4" name="@string/slot_sub" displayName="@string/slot_sub" x="20" y="324" width="410" height="52" supportedTypes="LONG_TEXT EMPTY" isCustomizable="FALSE">
+  <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="ar.garuafinito.reloj/ar.garuafinito.reloj.Pluvio2TextosComplicacion" primaryProviderType="LONG_TEXT" />
+  <BoundingBox x="0" y="0" width="410" height="52" />
+<Complication type="LONG_TEXT">
+<PartText name="chico" x="0" y="0" width="410" height="26">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="17" weight="MEDIUM" color="#ffc9d6df"><Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template></Font></Text>
+</PartText>
+<Group name="lineaG" x="0" y="0" width="410" height="52">
+  <Variant mode="AMBIENT" target="alpha" value="0" />
+<PartText name="linea" x="50" y="26" width="310" height="26">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="15" weight="MEDIUM" color="#ff7cc4ec"><Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template></Font></Text>
+</PartText>
+</Group>
+</Complication>
+  <Complication type="EMPTY" />
+</ComplicationSlot>
+
+<Group name="bordes" x="0" y="0" width="450" height="450">
+  <Variant mode="AMBIENT" target="alpha" value="0" />
+  <PartDraw name="pasosArco" x="0" y="0" width="450" height="450">
+  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="220" endAngle="328"><Stroke color="#33ffffff" thickness="10" cap="ROUND" /></Arc>
+  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="220" endAngle="220.1">
+    <Transform target="endAngle" value="220+0.1 + 1.0800 * clamp([STEP_PERCENT], 0, 100)" />
+    <Stroke color="#ffffb070" thickness="10" cap="ROUND" />
+  </Arc>
+  </PartDraw>
+<Condition>
+  <Expressions>
+    <Expression name="bajo"><![CDATA[[BATTERY_PERCENT] <= 20]]></Expression>
+  </Expressions>
+  <Compare expression="bajo">
+<PartDraw name="batArcoBajo" x="0" y="0" width="450" height="450">
+  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="160" endAngle="200"><Stroke color="#33ffffff" thickness="10" cap="ROUND" /></Arc>
+  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="160" endAngle="160.1">
+    <Transform target="endAngle" value="160+0.1 + 0.4000 * [BATTERY_PERCENT]" />
+    <Stroke color="#ffff6b6b" thickness="10" cap="ROUND" />
+  </Arc>
+</PartDraw>
+  </Compare>
+  <Default>
+<PartDraw name="batArco" x="0" y="0" width="450" height="450">
+  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="160" endAngle="200"><Stroke color="#33ffffff" thickness="10" cap="ROUND" /></Arc>
+  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="160" endAngle="160.1">
+    <Transform target="endAngle" value="160+0.1 + 0.4000 * [BATTERY_PERCENT]" />
+    <Stroke color="#ff7fe0b4" thickness="10" cap="ROUND" />
+  </Arc>
+</PartDraw>
+  </Default>
+</Condition>
+<Condition>
+  <Expressions>
+    <Expression name="meta"><![CDATA[[STEP_GOAL] > 0 && [STEP_COUNT] >= [STEP_GOAL]]]></Expression>
+  </Expressions>
+  <Compare expression="meta">
+<Group name="metaOk" x="0" y="0" width="450" height="450">
+<PartAnimatedImage name="a_meta" x="0" y="0" width="450" height="450">
+  <AnimationController play="ON_VISIBLE TAP" repeat="TRUE" loopCount="4" beforePlaying="FIRST_FRAME" afterPlaying="FIRST_FRAME" />
+  <AnimatedImage resource="meta" format="WEBP" />
+</PartAnimatedImage><PartText name="metaTxt" x="100" y="56" width="250" height="26">
+  <Text align="CENTER" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="15" weight="BLACK" color="#ffffb070">¡META CUMPLIDA!</Font></Text>
+</PartText>
+</Group>
+  </Compare>
+</Condition>
+<PartText name="pasos" x="2" y="380" width="168" height="34">
+  <Text align="END" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="23" weight="BOLD" color="#ffffb070"><Template>%s<Parameter expression="[STEP_COUNT]" /></Template></Font></Text>
+</PartText>
+  <PartImage name="corazon" x="180" y="388" width="22" height="20"><Image resource="corazon" /></PartImage>
+<Condition>
+  <Expressions>
+    <Expression name="sinPulso"><![CDATA[[HEART_RATE] <= 0]]></Expression>
+  </Expressions>
+  <Compare expression="sinPulso">
+<PartText name="pulso0" x="207" y="380" width="56" height="34">
+  <Text align="START" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="23" weight="BOLD" color="#fff2f6f8">--</Font></Text>
+</PartText>
+  </Compare>
+  <Default>
+<PartText name="pulso" x="207" y="380" width="56" height="34">
+  <Text align="START" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="23" weight="BOLD" color="#fff2f6f8"><Template>%s<Parameter expression="[HEART_RATE]" /></Template></Font></Text>
+</PartText>
+  </Default>
+</Condition>
+  <PartDraw name="pila" x="266" y="387" width="11" height="20"><RoundRectangle x="0" y="0" width="11" height="20" cornerRadiusX="2" cornerRadiusY="2"><Fill color="#ff7fe0b4" /></RoundRectangle></PartDraw>
+<PartText name="bat" x="283" y="380" width="90" height="34">
+  <Text align="START" ellipsis="TRUE"><Font family="SYNC_TO_DEVICE" size="23" weight="BOLD" color="#fff2f6f8"><Template>%s<Parameter expression="[BATTERY_PERCENT]" /></Template>%</Font></Text>
+</PartText>
+</Group>
+<PartDraw name="pistas" x="0" y="0" width="450" height="450">
+  <Variant mode="AMBIENT" target="alpha" value="0" />
+  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="340" endAngle="380"><Stroke color="#33ffffff" thickness="10" cap="ROUND" /></Arc>
+  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="32" endAngle="140"><Stroke color="#33ffffff" thickness="10" cap="ROUND" /></Arc>
+</PartDraw>
+<ComplicationSlot slotId="10" name="@string/slot_lluvia" displayName="@string/slot_lluvia" x="0" y="0" width="450" height="450" supportedTypes="RANGED_VALUE EMPTY" isCustomizable="FALSE">
+  <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="ar.garuafinito.reloj/ar.garuafinito.reloj.Pluvio2LluviaComplicacion" primaryProviderType="RANGED_VALUE" />
+  <BoundingBox x="0" y="0" width="450" height="450" />
+  <Variant mode="AMBIENT" target="alpha" value="0" />
+<Complication type="RANGED_VALUE">
+<PartDraw name="lluviaArco" x="0" y="0" width="450" height="450">
+  <Arc centerX="225" centerY="225" width="424" height="424" startAngle="139.9" endAngle="140">
+    <Transform target="startAngle" value="139.9 - 1.08 * clamp([COMPLICATION.RANGED_VALUE_VALUE], 0, 100)" />
+    <Stroke color="#ff5aa8f0" thickness="10" cap="ROUND" />
+  </Arc>
+</PartDraw>
+</Complication>
+  <Complication type="EMPTY" />
+</ComplicationSlot>
+<ComplicationSlot slotId="9" name="@string/slot_arriba" displayName="@string/slot_arriba" x="0" y="0" width="450" height="450" supportedTypes="RANGED_VALUE EMPTY" isCustomizable="FALSE">
+  <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="ar.garuafinito.reloj/ar.garuafinito.reloj.Pluvio2ArribaComplicacion" primaryProviderType="RANGED_VALUE" />
+  <BoundingBox x="0" y="0" width="450" height="450" />
+  <Variant mode="AMBIENT" target="alpha" value="0" />
+<Complication type="RANGED_VALUE">
+<Condition>
+  <Expressions>
+    <Expression name="esLuna"><![CDATA[[COMPLICATION.RANGED_VALUE_MIN] >= 5000]]></Expression>
+  </Expressions>
+  <Compare expression="esLuna">
+<Group name="luna" x="0" y="0" width="450" height="450">
+  <PartDraw name="lunaArco" x="0" y="0" width="450" height="450">
+    <Arc centerX="225" centerY="225" width="424" height="424" startAngle="340" endAngle="340.1">
+      <Transform target="endAngle" value="340.1 + 40 * clamp((([HOUR_0_23] * 60 + [MINUTE]) - ([COMPLICATION.RANGED_VALUE_MIN] - 10000)) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0, 1)" />
+      <Stroke color="#ffc9d6f0" thickness="10" cap="ROUND" />
+    </Arc>
+  </PartDraw>
+  <Group name="lunaPuntoG" x="0" y="0" width="22" height="22">
+    <Transform target="x" value="214 + 212 * sin(rad((340 + 40 * clamp((([HOUR_0_23] * 60 + [MINUTE]) - ([COMPLICATION.RANGED_VALUE_MIN] - 10000)) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0, 1))))" />
+    <Transform target="y" value="214 - 212 * cos(rad((340 + 40 * clamp((([HOUR_0_23] * 60 + [MINUTE]) - ([COMPLICATION.RANGED_VALUE_MIN] - 10000)) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0, 1))))" />
+    <PartDraw name="lunaPunto" x="0" y="0" width="22" height="22">
+      <Ellipse x="0" y="0" width="22" height="22"><Fill color="#ff000000" /></Ellipse>
+      <Ellipse x="3" y="3" width="16" height="16"><Fill color="#ffe8eef8" /></Ellipse>
+      <Ellipse x="8" y="1" width="13" height="13"><Fill color="#ff000000" /></Ellipse>
+    </PartDraw>
+  </Group>
+</Group>
+  </Compare>
+  <Default>
+<Group name="sol" x="0" y="0" width="450" height="450">
+  <PartDraw name="solArco" x="0" y="0" width="450" height="450">
+    <Arc centerX="225" centerY="225" width="424" height="424" startAngle="340" endAngle="340.1">
+      <Transform target="endAngle" value="340.1 + 40 * clamp((([HOUR_0_23] * 60 + [MINUTE]) - ([COMPLICATION.RANGED_VALUE_MIN] - 0)) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0, 1)" />
+      <Stroke color="#ffffc35c" thickness="10" cap="ROUND" />
+    </Arc>
+  </PartDraw>
+  <Group name="solPuntoG" x="0" y="0" width="22" height="22">
+    <Transform target="x" value="214 + 212 * sin(rad((340 + 40 * clamp((([HOUR_0_23] * 60 + [MINUTE]) - ([COMPLICATION.RANGED_VALUE_MIN] - 0)) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0, 1))))" />
+    <Transform target="y" value="214 - 212 * cos(rad((340 + 40 * clamp((([HOUR_0_23] * 60 + [MINUTE]) - ([COMPLICATION.RANGED_VALUE_MIN] - 0)) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0, 1))))" />
+    <PartDraw name="solPunto" x="0" y="0" width="22" height="22">
+      <Ellipse x="0" y="0" width="22" height="22"><Fill color="#ff000000" /></Ellipse>
+      <Ellipse x="3" y="3" width="16" height="16"><Fill color="#ffffd36e" /></Ellipse>
+      
+    </PartDraw>
+  </Group>
+</Group>
+  </Default>
+</Condition>
+</Complication>
+  <Complication type="EMPTY" />
+</ComplicationSlot>
+  </Scene>
+</WatchFace>

@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generado por wear-os/esferas.py: no editar a mano. -->
+<WatchFace width="450" height="450">
+  <Metadata key="CLOCK_TYPE" value="DIGITAL" />
+  <Metadata key="PREVIEW_TIME" value="19:40:00" />
+  <UserConfigurations>
+    <ColorConfiguration id="themeColor" displayName="@string/cfg_color" defaultValue="celeste">
+      <ColorOption id="celeste" displayName="@string/color_celeste" colors="#ff7cc4ec #ff12324a #ff0e2a3a" />
+      <ColorOption id="atardecer" displayName="@string/color_atardecer" colors="#ffffb070 #ff3a2412 #ff2e1d10" />
+      <ColorOption id="menta" displayName="@string/color_menta" colors="#ff7fe0b4 #ff0f3326 #ff0c2a1f" />
+      <ColorOption id="lila" displayName="@string/color_lila" colors="#ffc9a2ff #ff2a1f45 #ff221a38" />
+      <ColorOption id="rosa" displayName="@string/color_rosa" colors="#ffff8fa8 #ff3d1824 #ff33141e" />
+    </ColorConfiguration>
+    <BooleanConfiguration id="pulsaciones" displayName="@string/cfg_pulso" defaultValue="TRUE" />
+  </UserConfigurations>
+  <Scene backgroundColor="#ff000000">
+    <Group name="arcos" x="0" y="0" width="450" height="450">
+      <Variant mode="AMBIENT" target="alpha" value="0" />
+      <PartDraw name="arcosBorde" x="0" y="0" width="450" height="450">
+        <Arc centerX="225" centerY="225" width="424" height="424" startAngle="200" endAngle="340">
+          <Stroke color="#ff1c2a33" thickness="8" cap="ROUND" />
+        </Arc>
+        <Arc centerX="225" centerY="225" width="424" height="424" startAngle="200" endAngle="200.1">
+          <Transform target="endAngle" value="200+0.1 + 1.4000 * clamp([STEP_PERCENT], 0, 100)" />
+          <Stroke color="[CONFIGURATION.themeColor.0]" thickness="8" cap="ROUND" />
+        </Arc>
+        <Arc centerX="225" centerY="225" width="424" height="424" startAngle="20" endAngle="160">
+          <Stroke color="#ff1c2a33" thickness="8" cap="ROUND" />
+        </Arc>
+        <Arc centerX="225" centerY="225" width="424" height="424" startAngle="20" endAngle="20.1">
+          <Transform target="endAngle" value="20+0.1 + 1.4000 * [BATTERY_PERCENT]" />
+          <Stroke color="#ff4fd18b" thickness="8" cap="ROUND" />
+        </Arc>
+      </PartDraw>
+    </Group>
+      <PartText name="horas" x="60" y="104" width="170" height="104">
+        <Text align="START">
+          <Font family="SYNC_TO_DEVICE" size="104" weight="BLACK" color="#fff2f6f8"><Template>%s<Parameter expression="[HOUR_0_23_Z]" /></Template></Font>
+        </Text>
+      </PartText>
+      <PartText name="minutos" x="60" y="200" width="170" height="104">
+        <Text align="START">
+          <Font family="SYNC_TO_DEVICE" size="104" weight="BLACK" color="[CONFIGURATION.themeColor.0]"><Template>%s<Parameter expression="[MINUTE_Z]" /></Template></Font>
+        </Text>
+      </PartText>
+      <PartText name="fecha" x="66" y="312" width="170" height="30">
+        <Text align="START">
+          <Font family="SYNC_TO_DEVICE" size="19" weight="SEMI_BOLD" color="#ff9fb4c3"><Upper><Template>%s %s %s<Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template></Upper></Font>
+        </Text>
+      </PartText>
+    <ComplicationSlot slotId="0" name="@string/slot_fila1" displayName="@string/slot_fila1"
+        x="226" y="122" width="136" height="42" supportedTypes="SHORT_TEXT EMPTY">
+      <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY"
+          primaryProvider="ar.garuafinito.reloj/ar.garuafinito.reloj.TempComplicacion" primaryProviderType="SHORT_TEXT" />
+      <BoundingRoundBox x="0" y="0" width="136" height="42" cornerRadius="21" />
+      <Variant mode="AMBIENT" target="alpha" value="150" />
+      <Complication type="SHORT_TEXT">
+        <PartDraw name="fondo" x="0" y="0" width="136" height="42">
+          <RoundRectangle x="0" y="0" width="136" height="42" cornerRadiusX="21" cornerRadiusY="21">
+            <Fill color="#ff0c1820" />
+          </RoundRectangle>
+        </PartDraw>
+        <PartImage name="ico" x="14" y="9" width="24" height="24" tintColor="[CONFIGURATION.themeColor.0]">
+          <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+        </PartImage>
+        <PartText name="texto" x="44" y="2" width="86" height="38">
+          <Text align="START" ellipsis="TRUE">
+            <Font family="SYNC_TO_DEVICE" size="21" weight="BOLD" color="#fff2f6f8">
+              <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+            </Font>
+            <Font family="SYNC_TO_DEVICE" size="13" weight="NORMAL" color="#ff9fb4c3">
+              <Template> %s<Parameter expression="[COMPLICATION.TITLE]" /></Template>
+            </Font>
+          </Text>
+        </PartText>
+      </Complication>
+      <Complication type="EMPTY" />
+    </ComplicationSlot>
+    <ComplicationSlot slotId="1" name="@string/slot_fila2" displayName="@string/slot_fila2"
+        x="226" y="170" width="136" height="42" supportedTypes="SHORT_TEXT EMPTY">
+      <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY"
+          primaryProvider="ar.garuafinito.reloj/ar.garuafinito.reloj.LluviaOMaxMinComplicacion" primaryProviderType="SHORT_TEXT" />
+      <BoundingRoundBox x="0" y="0" width="136" height="42" cornerRadius="21" />
+      <Variant mode="AMBIENT" target="alpha" value="150" />
+      <Complication type="SHORT_TEXT">
+        <PartDraw name="fondo" x="0" y="0" width="136" height="42">
+          <RoundRectangle x="0" y="0" width="136" height="42" cornerRadiusX="21" cornerRadiusY="21">
+            <Fill color="#ff0c1820" />
+          </RoundRectangle>
+        </PartDraw>
+        <PartImage name="ico" x="14" y="9" width="24" height="24" tintColor="[CONFIGURATION.themeColor.0]">
+          <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+        </PartImage>
+        <PartText name="texto" x="44" y="2" width="86" height="38">
+          <Text align="START" ellipsis="TRUE">
+            <Font family="SYNC_TO_DEVICE" size="21" weight="BOLD" color="#fff2f6f8">
+              <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+            </Font>
+            <Font family="SYNC_TO_DEVICE" size="13" weight="NORMAL" color="#ff9fb4c3">
+              <Template> %s<Parameter expression="[COMPLICATION.TITLE]" /></Template>
+            </Font>
+          </Text>
+        </PartText>
+      </Complication>
+      <Complication type="EMPTY" />
+    </ComplicationSlot>
+    <ComplicationSlot slotId="2" name="@string/slot_fila4" displayName="@string/slot_fila4"
+        x="226" y="266" width="136" height="42" supportedTypes="SHORT_TEXT EMPTY">
+      <DefaultProviderPolicy defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="SHORT_TEXT" />
+      <BoundingRoundBox x="0" y="0" width="136" height="42" cornerRadius="21" />
+      <Variant mode="AMBIENT" target="alpha" value="150" />
+      <Complication type="SHORT_TEXT">
+        <PartDraw name="fondo" x="0" y="0" width="136" height="42">
+          <RoundRectangle x="0" y="0" width="136" height="42" cornerRadiusX="21" cornerRadiusY="21">
+            <Fill color="#ff0c1820" />
+          </RoundRectangle>
+        </PartDraw>
+        <PartImage name="ico" x="14" y="9" width="24" height="24" tintColor="[CONFIGURATION.themeColor.0]">
+          <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+        </PartImage>
+        <PartText name="texto" x="44" y="2" width="86" height="38">
+          <Text align="START" ellipsis="TRUE">
+            <Font family="SYNC_TO_DEVICE" size="21" weight="BOLD" color="#fff2f6f8">
+              <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+            </Font>
+            <Font family="SYNC_TO_DEVICE" size="13" weight="NORMAL" color="#ff9fb4c3">
+              <Template> %s<Parameter expression="[COMPLICATION.TITLE]" /></Template>
+            </Font>
+          </Text>
+        </PartText>
+      </Complication>
+      <Complication type="EMPTY" />
+    </ComplicationSlot>
+    <BooleanConfiguration id="pulsaciones">
+      <BooleanOption id="TRUE">
+        <Group name="filaPulso" x="226" y="218" width="136" height="42">
+          <Variant mode="AMBIENT" target="alpha" value="150" />
+          <PartDraw name="fondoPulso" x="0" y="0" width="136" height="42">
+            <RoundRectangle x="0" y="0" width="136" height="42" cornerRadiusX="21" cornerRadiusY="21">
+              <Fill color="#ff0c1820" />
+            </RoundRectangle>
+          </PartDraw>
+          <PartImage name="corazon" x="14" y="12" width="20" height="18">
+            <Image resource="corazon" />
+          </PartImage>
+          <Condition>
+            <Expressions>
+              <Expression name="sinPulso"><![CDATA[[HEART_RATE] <= 0]]></Expression>
+            </Expressions>
+            <Compare expression="sinPulso">
+              <PartText name="pulsoNada" x="44" y="2" width="86" height="38">
+                <Text align="START"><Font family="SYNC_TO_DEVICE" size="21" weight="BOLD" color="#fff2f6f8">--</Font></Text>
+              </PartText>
+            </Compare>
+            <Default>
+              <PartText name="pulso" x="44" y="2" width="86" height="38">
+                <Text align="START">
+                  <Font family="SYNC_TO_DEVICE" size="21" weight="BOLD" color="#fff2f6f8"><Template>%s<Parameter expression="[HEART_RATE]" /></Template></Font>
+                  <Font family="SYNC_TO_DEVICE" size="13" weight="NORMAL" color="#ff9fb4c3"> ppm</Font>
+                </Text>
+              </PartText>
+            </Default>
+          </Condition>
+        </Group>
+      </BooleanOption>
+    </BooleanConfiguration>
+    <ComplicationSlot slotId="3" name="@string/slot_linea" displayName="@string/slot_linea"
+        x="222" y="318" width="150" height="28" supportedTypes="LONG_TEXT SHORT_TEXT EMPTY">
+      <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY"
+          primaryProvider="ar.garuafinito.reloj/ar.garuafinito.reloj.ExtraCortaComplicacion" primaryProviderType="LONG_TEXT" />
+      <BoundingRoundBox x="0" y="0" width="150" height="28" cornerRadius="14" />
+      <Variant mode="AMBIENT" target="alpha" value="150" />
+      <Complication type="LONG_TEXT">
+        <PartText name="largo" x="0" y="0" width="150" height="28">
+          <Text align="CENTER" ellipsis="TRUE">
+            <Font family="SYNC_TO_DEVICE" size="15" weight="MEDIUM" color="#fff2f6f8">
+              <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+            </Font>
+          </Text>
+        </PartText>
+      </Complication>
+      <Complication type="SHORT_TEXT">
+        <PartText name="corto" x="0" y="0" width="150" height="28">
+          <Text align="CENTER" ellipsis="TRUE">
+            <Font family="SYNC_TO_DEVICE" size="15" weight="MEDIUM" color="#fff2f6f8">
+              <Template>%s %s<Parameter expression="[COMPLICATION.TITLE]" /><Parameter expression="[COMPLICATION.TEXT]" /></Template>
+            </Font>
+          </Text>
+        </PartText>
+      </Complication>
+      <Complication type="EMPTY" />
+    </ComplicationSlot>
+  </Scene>
+</WatchFace>

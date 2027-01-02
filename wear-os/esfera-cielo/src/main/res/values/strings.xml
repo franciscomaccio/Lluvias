@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Chaparrón cielo</string>
+    <string name="slot_mapa">Mapa del cielo</string>
+    <string name="slot_linea">Sol y luna</string>
+</resources>

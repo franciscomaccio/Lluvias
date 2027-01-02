@@ -1,0 +1,50 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'ar.garuafinito.reloj'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'ar.garuafinito.reloj'
+        minSdk 30
+        targetSdk 35
+        versionCode((project.findProperty('versionCode') ?: '1') as int)
+        versionName "1.0." + (project.findProperty('versionCode') ?: '1')
+    }
+
+    signingConfigs {
+        release {
+            // La misma clave fija del widget, para que cada APK nuevo se instale encima.
+            storeFile file('../../android-widget/app/clima-tejas.jks')
+            storePassword 'climatejas'
+            keyAlias 'climatejas'
+            keyPassword 'climatejas'
+        }
+    }
+
+    buildTypes {
+        release {
+            // R8 achica el APK (las librerías de Wear pesan mucho para un reloj).
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.work:work-runtime:2.9.1'
+    implementation 'androidx.wear.watchface:watchface-complications-data-source:1.2.1'
+    implementation 'androidx.wear.tiles:tiles:1.4.1'
+    implementation 'androidx.wear.protolayout:protolayout:1.2.1'
+    implementation 'androidx.wear:wear-remote-interactions:1.1.0'
+    implementation 'androidx.concurrent:concurrent-futures:1.2.0'
+}
